@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import hmac
 import json
+import re
 import sqlite3
+import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import quote
 
 from .verifier import (
+    FORBIDDEN_CONTROL_CODEPOINTS,
     IslamicVerificationError,
     SHA256_HEX_PATTERN,
     compute_file_sha256,
@@ -18,6 +21,9 @@ from .verifier import (
     validate_verse_key,
     verify_verse_integrity,
 )
+
+_DIACRITICS_OR_TATWEEL = re.compile(r"[\u0640\u064b-\u065f\u0670]")
+_FTS_TOKEN_RE = re.compile(r"[^\W_]+", re.UNICODE)
 
 REQUIRED_M1_TABLES: frozenset[str] = frozenset(
     {
@@ -71,6 +77,79 @@ class VerifiedVerse:
     verse_source_id: str
     verse_sha256: str
     translations: tuple[VerseTranslation, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class WordMorphology:
+    surah_number: int
+    ayah_number: int
+    word_position: int
+    surface_arabic: str
+    lemma: str | None
+    root_arabic: str | None
+    pos_tag: str
+    segments: tuple[dict[str, object], ...]
+    syntax_role: str | None
+    gloss_id: str | None
+    gloss_en: str | None
+    source_id: str
+
+
+@dataclass(frozen=True, slots=True)
+class VerifiedHadith:
+    hadith_id: str
+    collection: str
+    book_name: str | None
+    hadith_number: str
+    matan_arabic: str
+    sanad_summary: str | None
+    translation_id: str
+    grade: str
+    grader_source: str
+    takhrij_notes: str | None
+    source_id: str
+
+
+@dataclass(frozen=True, slots=True)
+class VerifiedTafsirEntry:
+    entry_id: str
+    surah_number: int
+    ayah_start: int
+    ayah_end: int
+    book_title: str
+    scholar_name: str
+    entry_type: str
+    content_text: str
+    lang: str
+    source_id: str
+
+
+@dataclass(frozen=True, slots=True)
+class VerifiedScholarlyPosition:
+    position_id: str
+    topic_slug: str
+    classification: str
+    summary: str
+    scholar_or_madhhab: str
+    citation_ref: str
+
+
+def _sanitize_fts_query(query: str) -> str:
+    tokens = _FTS_TOKEN_RE.findall(query.strip())
+    if not tokens:
+        return ""
+    return " AND ".join(f'"{tok}"' for tok in tokens[:12])
+
+
+def _normalize_root_query(root_arabic: str) -> str:
+    if not isinstance(root_arabic, str):
+        return ""
+    for ch in root_arabic:
+        if ord(ch) in FORBIDDEN_CONTROL_CODEPOINTS:
+            raise CorpusIntegrityError("forbidden control character in root query")
+    normalized = unicodedata.normalize("NFC", root_arabic).strip()
+    cleaned = _DIACRITICS_OR_TATWEEL.sub("", normalized)
+    return "".join(ch for ch in cleaned if not ch.isspace())
 
 
 def _require_non_empty_str(raw: dict[str, object], field: str) -> str:
@@ -359,3 +438,467 @@ class IslamicCorpus:
             key: self.get_verse(key[0], key[1], lang=lang)
             for key in validated_keys
         }
+
+    def _has_table(self, table_name: str) -> bool:
+        row = self._conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type IN ('table', 'view') AND name = ?",
+            (table_name,),
+        ).fetchone()
+        return row is not None
+
+    def list_surahs(self) -> tuple[dict[str, object], ...]:
+        """List metadata for surahs present in the verified corpus."""
+
+        try:
+            rows = self._conn.execute(
+                """
+                SELECT
+                    surah_number,
+                    name_arabic,
+                    name_latin,
+                    name_id,
+                    revelation_place,
+                    ayah_count
+                FROM surahs
+                ORDER BY surah_number ASC
+                """
+            ).fetchall()
+        except sqlite3.Error as exc:
+            raise CorpusIntegrityError("failed to list surahs") from exc
+        return tuple(dict(row) for row in rows)
+
+    def get_sources_manifest(self) -> tuple[dict[str, object], ...]:
+        """Return active provenance and license entries from sources_manifest."""
+
+        try:
+            rows = self._conn.execute(
+                """
+                SELECT
+                    source_id,
+                    category,
+                    title,
+                    author_or_org,
+                    edition_version,
+                    license,
+                    license_notes,
+                    source_url,
+                    sha256,
+                    verified_by,
+                    verified_at,
+                    status
+                FROM sources_manifest
+                WHERE status = 'active'
+                ORDER BY category ASC, source_id ASC
+                """
+            ).fetchall()
+        except sqlite3.Error as exc:
+            raise CorpusIntegrityError("failed to query sources_manifest") from exc
+        return tuple(dict(row) for row in rows)
+
+    def _row_to_morphology(self, row: sqlite3.Row) -> WordMorphology:
+        try:
+            parsed = json.loads(row["morphology_json"])
+            raw_segments = parsed.get("segments", []) if isinstance(parsed, dict) else []
+            segments = tuple(item for item in raw_segments if isinstance(item, dict))
+        except (TypeError, ValueError) as exc:
+            raise CorpusIntegrityError("malformed morphology_json in corpus") from exc
+
+        return WordMorphology(
+            surah_number=row["surah_number"],
+            ayah_number=row["ayah_number"],
+            word_position=row["word_position"],
+            surface_arabic=row["surface_arabic"],
+            lemma=row["lemma"],
+            root_arabic=row["root_arabic"],
+            pos_tag=row["pos_tag"],
+            segments=segments,
+            syntax_role=row["syntax_role"],
+            gloss_id=row["gloss_id"],
+            gloss_en=row["gloss_en"],
+            source_id=row["source_id"],
+        )
+
+    def get_verse_morphology(
+        self,
+        surah_number: int,
+        ayah_number: int,
+    ) -> tuple[WordMorphology, ...]:
+        """Return word-by-word morphology, lemma, root, and syntax for one verse."""
+
+        surah, ayah = validate_verse_key(surah_number, ayah_number)
+        if not self._has_table("quran_word_morphology"):
+            return ()
+
+        try:
+            rows = self._conn.execute(
+                """
+                SELECT
+                    m.surah_number,
+                    m.ayah_number,
+                    m.word_position,
+                    m.surface_arabic,
+                    m.lemma,
+                    m.root_arabic,
+                    m.pos_tag,
+                    m.morphology_json,
+                    m.syntax_role,
+                    m.gloss_id,
+                    m.gloss_en,
+                    m.source_id
+                FROM quran_word_morphology AS m
+                JOIN sources_manifest AS sm ON sm.source_id = m.source_id
+                WHERE m.surah_number = ?
+                  AND m.ayah_number = ?
+                  AND sm.status = 'active'
+                ORDER BY m.word_position ASC
+                """,
+                (surah, ayah),
+            ).fetchall()
+        except sqlite3.Error as exc:
+            raise CorpusIntegrityError("failed to query verse morphology") from exc
+        return tuple(self._row_to_morphology(row) for row in rows)
+
+    def find_by_root(
+        self,
+        root_arabic: str,
+        *,
+        limit: int = 50,
+    ) -> tuple[WordMorphology, ...]:
+        """Find Quranic word occurrences sharing an Arabic root (judhur)."""
+
+        if not self._has_table("quran_word_morphology"):
+            return ()
+        normalized_root = _normalize_root_query(root_arabic)
+        if not normalized_root:
+            return ()
+        bounded_limit = max(1, min(int(limit), 100))
+
+        try:
+            rows = self._conn.execute(
+                """
+                SELECT
+                    m.surah_number,
+                    m.ayah_number,
+                    m.word_position,
+                    m.surface_arabic,
+                    m.lemma,
+                    m.root_arabic,
+                    m.pos_tag,
+                    m.morphology_json,
+                    m.syntax_role,
+                    m.gloss_id,
+                    m.gloss_en,
+                    m.source_id
+                FROM quran_word_morphology AS m
+                JOIN sources_manifest AS sm ON sm.source_id = m.source_id
+                WHERE m.root_arabic = ?
+                  AND sm.status = 'active'
+                ORDER BY m.surah_number ASC, m.ayah_number ASC, m.word_position ASC
+                LIMIT ?
+                """,
+                (normalized_root, bounded_limit),
+            ).fetchall()
+        except sqlite3.Error as exc:
+            raise CorpusIntegrityError("failed to query morphology by root") from exc
+        return tuple(self._row_to_morphology(row) for row in rows)
+
+    def search_translations(
+        self,
+        query: str,
+        *,
+        lang: str = "id",
+        limit: int = 20,
+    ) -> tuple[VerifiedVerse, ...]:
+        """Search verified translations and return SHA-256 verified verses."""
+
+        fts_query = _sanitize_fts_query(query)
+        if not fts_query:
+            return ()
+        bounded_limit = max(1, min(int(limit), 50))
+
+        try:
+            if self._has_table("quran_translations_fts"):
+                rows = self._conn.execute(
+                    """
+                    SELECT DISTINCT surah_number, ayah_number
+                    FROM quran_translations_fts
+                    WHERE lang = ? AND quran_translations_fts MATCH ?
+                    ORDER BY rank ASC, surah_number ASC, ayah_number ASC
+                    LIMIT ?
+                    """,
+                    (lang, fts_query, bounded_limit),
+                ).fetchall()
+            else:
+                tokens = _FTS_TOKEN_RE.findall(query.strip())[:12]
+                like_clauses = " AND ".join(
+                    "lower(t.translation_text) LIKE lower(?)" for _ in tokens
+                )
+                params: list[object] = [lang, *(f"%{tok}%" for tok in tokens), bounded_limit]
+                rows = self._conn.execute(
+                    f"""
+                    SELECT DISTINCT t.surah_number, t.ayah_number
+                    FROM quran_translations AS t
+                    JOIN sources_manifest AS sm ON sm.source_id = t.source_id
+                    WHERE t.lang = ?
+                      AND sm.status = 'active'
+                      AND {like_clauses}
+                    ORDER BY t.surah_number ASC, t.ayah_number ASC
+                    LIMIT ?
+                    """,
+                    tuple(params),
+                ).fetchall()
+        except sqlite3.Error as exc:
+            raise CorpusIntegrityError("failed to search translations") from exc
+
+        results: list[VerifiedVerse] = []
+        for row in rows:
+            verse = self.get_verse(row["surah_number"], row["ayah_number"], lang=lang)
+            if verse is not None:
+                results.append(verse)
+        return tuple(results)
+
+    def _row_to_hadith(self, row: sqlite3.Row) -> VerifiedHadith:
+        return VerifiedHadith(
+            hadith_id=row["hadith_id"],
+            collection=row["collection"],
+            book_name=row["book_name"],
+            hadith_number=row["hadith_number"],
+            matan_arabic=row["matan_arabic"],
+            sanad_summary=row["sanad_summary"],
+            translation_id=row["translation_id"],
+            grade=row["grade"],
+            grader_source=row["grader_source"],
+            takhrij_notes=row["takhrij_notes"],
+            source_id=row["source_id"],
+        )
+
+    def get_hadith(
+        self,
+        collection: str,
+        hadith_number: str,
+    ) -> VerifiedHadith | None:
+        """Fetch one verified approved shahih/hasan hadith by collection and number."""
+
+        if not self._has_table("hadiths"):
+            return None
+        col = collection.strip().lower()
+        num = str(hadith_number).strip()
+        if not col or not num:
+            return None
+
+        try:
+            row = self._conn.execute(
+                """
+                SELECT
+                    h.hadith_id,
+                    h.collection,
+                    h.book_name,
+                    h.hadith_number,
+                    h.matan_arabic,
+                    h.sanad_summary,
+                    h.translation_id,
+                    h.grade,
+                    h.grader_source,
+                    h.takhrij_notes,
+                    h.source_id
+                FROM hadiths AS h
+                JOIN sources_manifest AS sm ON sm.source_id = h.source_id
+                WHERE lower(h.collection) = ?
+                  AND h.hadith_number = ?
+                  AND h.grade IN ('shahih', 'hasan')
+                  AND h.review_status = 'approved'
+                  AND sm.status = 'active'
+                """,
+                (col, num),
+            ).fetchone()
+        except sqlite3.Error as exc:
+            raise CorpusIntegrityError("failed to query verified hadith") from exc
+        return self._row_to_hadith(row) if row is not None else None
+
+    def search_hadiths(
+        self,
+        query: str,
+        *,
+        collection: str | None = None,
+        limit: int = 10,
+    ) -> tuple[VerifiedHadith, ...]:
+        """Search approved shahih/hasan hadiths by Indonesian translation text."""
+
+        if not self._has_table("hadiths"):
+            return ()
+        fts_query = _sanitize_fts_query(query)
+        if not fts_query:
+            return ()
+        bounded_limit = max(1, min(int(limit), 50))
+        col_filter = collection.strip().lower() if isinstance(collection, str) and collection.strip() else None
+
+        try:
+            if self._has_table("hadiths_fts"):
+                sql = """
+                    SELECT
+                        h.hadith_id,
+                        h.collection,
+                        h.book_name,
+                        h.hadith_number,
+                        h.matan_arabic,
+                        h.sanad_summary,
+                        h.translation_id,
+                        h.grade,
+                        h.grader_source,
+                        h.takhrij_notes,
+                        h.source_id
+                    FROM hadiths_fts AS f
+                    JOIN hadiths AS h ON h.hadith_id = f.hadith_id
+                    JOIN sources_manifest AS sm ON sm.source_id = h.source_id
+                    WHERE hadiths_fts MATCH ?
+                      AND h.grade IN ('shahih', 'hasan')
+                      AND h.review_status = 'approved'
+                      AND sm.status = 'active'
+                """
+                params: list[object] = [fts_query]
+                if col_filter is not None:
+                    sql += " AND lower(h.collection) = ?"
+                    params.append(col_filter)
+                sql += (
+                    " ORDER BY f.rank ASC, h.collection ASC,"
+                    " CAST(h.hadith_number AS INTEGER) ASC, h.hadith_number ASC LIMIT ?"
+                )
+                params.append(bounded_limit)
+                rows = self._conn.execute(sql, tuple(params)).fetchall()
+            else:
+                tokens = _FTS_TOKEN_RE.findall(query.strip())[:12]
+                like_clauses = " AND ".join(
+                    "lower(h.translation_id) LIKE lower(?)" for _ in tokens
+                )
+                sql = f"""
+                    SELECT
+                        h.hadith_id,
+                        h.collection,
+                        h.book_name,
+                        h.hadith_number,
+                        h.matan_arabic,
+                        h.sanad_summary,
+                        h.translation_id,
+                        h.grade,
+                        h.grader_source,
+                        h.takhrij_notes,
+                        h.source_id
+                    FROM hadiths AS h
+                    JOIN sources_manifest AS sm ON sm.source_id = h.source_id
+                    WHERE h.grade IN ('shahih', 'hasan')
+                      AND h.review_status = 'approved'
+                      AND sm.status = 'active'
+                      AND {like_clauses}
+                """
+                params = [f"%{tok}%" for tok in tokens]
+                if col_filter is not None:
+                    sql += " AND lower(h.collection) = ?"
+                    params.append(col_filter)
+                sql += (
+                    " ORDER BY h.collection ASC, CAST(h.hadith_number AS INTEGER) ASC,"
+                    " h.hadith_number ASC LIMIT ?"
+                )
+                params.append(bounded_limit)
+                rows = self._conn.execute(sql, tuple(params)).fetchall()
+        except sqlite3.Error as exc:
+            raise CorpusIntegrityError("failed to search verified hadiths") from exc
+        return tuple(self._row_to_hadith(row) for row in rows)
+
+    def get_tafsir(
+        self,
+        surah_number: int,
+        ayah_number: int,
+    ) -> tuple[VerifiedTafsirEntry, ...]:
+        """Return approved tafsir / asbabun nuzul entries covering one verse."""
+
+        surah, ayah = validate_verse_key(surah_number, ayah_number)
+        if not self._has_table("tafsir_entries"):
+            return ()
+
+        try:
+            rows = self._conn.execute(
+                """
+                SELECT
+                    t.entry_id,
+                    t.surah_number,
+                    t.ayah_start,
+                    t.ayah_end,
+                    t.book_title,
+                    t.scholar_name,
+                    t.entry_type,
+                    t.content_text,
+                    t.lang,
+                    t.source_id
+                FROM tafsir_entries AS t
+                JOIN sources_manifest AS sm ON sm.source_id = t.source_id
+                WHERE t.surah_number = ?
+                  AND t.ayah_start <= ?
+                  AND t.ayah_end >= ?
+                  AND t.review_status = 'approved'
+                  AND sm.status = 'active'
+                ORDER BY t.entry_type ASC, t.entry_id ASC
+                """,
+                (surah, ayah, ayah),
+            ).fetchall()
+        except sqlite3.Error as exc:
+            raise CorpusIntegrityError("failed to query tafsir entries") from exc
+
+        return tuple(
+            VerifiedTafsirEntry(
+                entry_id=row["entry_id"],
+                surah_number=row["surah_number"],
+                ayah_start=row["ayah_start"],
+                ayah_end=row["ayah_end"],
+                book_title=row["book_title"],
+                scholar_name=row["scholar_name"],
+                entry_type=row["entry_type"],
+                content_text=row["content_text"],
+                lang=row["lang"],
+                source_id=row["source_id"],
+            )
+            for row in rows
+        )
+
+    def get_scholarly_positions(
+        self,
+        topic_slug: str,
+    ) -> tuple[VerifiedScholarlyPosition, ...]:
+        """Return approved scholarly positions (preserving ijma' vs ikhtilaf separation)."""
+
+        if not self._has_table("scholarly_positions"):
+            return ()
+        slug = topic_slug.strip().lower()
+        if not slug:
+            return ()
+
+        try:
+            rows = self._conn.execute(
+                """
+                SELECT
+                    position_id,
+                    topic_slug,
+                    classification,
+                    summary,
+                    scholar_or_madhhab,
+                    citation_ref
+                FROM scholarly_positions
+                WHERE lower(topic_slug) = ?
+                  AND review_status = 'approved'
+                ORDER BY position_id ASC
+                """,
+                (slug,),
+            ).fetchall()
+        except sqlite3.Error as exc:
+            raise CorpusIntegrityError("failed to query scholarly positions") from exc
+
+        return tuple(
+            VerifiedScholarlyPosition(
+                position_id=row["position_id"],
+                topic_slug=row["topic_slug"],
+                classification=row["classification"],
+                summary=row["summary"],
+                scholar_or_madhhab=row["scholar_or_madhhab"],
+                citation_ref=row["citation_ref"],
+            )
+            for row in rows
+        )

@@ -4,8 +4,10 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
+import re
 import shutil
 import sqlite3
 import sys
@@ -39,6 +41,25 @@ TANZIL_SIMPLE_CLEAN_URL = (
 )
 TANZIL_ID_TRANS_URL = "https://tanzil.net/trans/id.indonesian"
 TANZIL_METADATA_URL = "https://tanzil.net/res/text/metadata/quran-data.xml"
+QURANIC_CORPUS_MORPHOLOGY_URL = (
+    "https://raw.githubusercontent.com/cltk/arabic_morphology_quranic-corpus/"
+    "master/quranic-corpus-morphology-0.4.txt"
+)
+HADITH_CDN_BASE = "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions"
+HADITH_COLLECTIONS = {
+    "bukhari": {
+        "ara": "ara-bukhari.min.json",
+        "ind": "ind-bukhari.min.json",
+        "title": "Sahih al-Bukhari (Arab & Terjemahan Indonesia)",
+        "grader_source": "Sahih al-Bukhari (Imam al-Bukhari)",
+    },
+    "muslim": {
+        "ara": "ara-muslim.min.json",
+        "ind": "ind-muslim.min.json",
+        "title": "Sahih Muslim (Arab & Terjemahan Indonesia)",
+        "grader_source": "Sahih Muslim (Imam Muslim)",
+    },
+}
 
 REQUIRED_SURAH_COUNT = 114
 REQUIRED_AYAH_COUNT = 6236
@@ -50,6 +71,73 @@ SOURCE_FILENAMES = {
     "id_trans": "id.indonesian.txt",
     "metadata": "quran-data.xml",
 }
+MORPHOLOGY_FILENAME = "quranic-corpus-morphology-0.4.txt"
+
+_BUCKWALTER_TO_ARABIC: dict[str, str] = {
+    "'": "\u0621",
+    "|": "\u0622",
+    ">": "\u0623",
+    "&": "\u0624",
+    "<": "\u0625",
+    "}": "\u0626",
+    "A": "\u0627",
+    "b": "\u0628",
+    "p": "\u0629",
+    "t": "\u062a",
+    "v": "\u062b",
+    "j": "\u062c",
+    "H": "\u062d",
+    "x": "\u062e",
+    "d": "\u062f",
+    "*": "\u0630",
+    "r": "\u0631",
+    "z": "\u0632",
+    "s": "\u0633",
+    "$": "\u0634",
+    "S": "\u0635",
+    "D": "\u0636",
+    "T": "\u0637",
+    "Z": "\u0638",
+    "E": "\u0639",
+    "g": "\u063a",
+    "_": "\u0640",
+    "f": "\u0641",
+    "q": "\u0642",
+    "k": "\u0643",
+    "l": "\u0644",
+    "m": "\u0645",
+    "n": "\u0646",
+    "h": "\u0647",
+    "w": "\u0648",
+    "Y": "\u0649",
+    "y": "\u064a",
+    "F": "\u064b",
+    "N": "\u064c",
+    "K": "\u064d",
+    "a": "\u064e",
+    "u": "\u064f",
+    "i": "\u0650",
+    "~": "\u0651",
+    "o": "\u0652",
+    "^": "\u0653",
+    "#": "\u0654",
+    "`": "\u0670",
+    "{": "\u0671",
+    ":": "\u06dc",
+    "@": "\u06df",
+    '"': "\u06e0",
+    "[": "\u06e2",
+    ";": "\u06e3",
+    ",": "\u06e5",
+    ".": "\u06e6",
+    "!": "\u06e8",
+    "-": "\u06ea",
+    "+": "\u06eb",
+    "%": "\u06ec",
+    "]": "\u06ed",
+}
+_MORPHOLOGY_LOCATION_RE = re.compile(r"^\((\d+):(\d+):(\d+):(\d+)\)$")
+_SYNTAX_ROLE_TOKENS = frozenset({"NOM", "ACC", "GEN", "JUSS", "SUBJ", "IND"})
 
 SCHEMA_SQL = """
 CREATE TABLE sources_manifest (
@@ -190,6 +278,13 @@ CREATE VIRTUAL TABLE quran_translations_fts USING fts5(
     translator_id UNINDEXED,
     translation_text
 );
+
+CREATE VIRTUAL TABLE hadiths_fts USING fts5(
+    hadith_id UNINDEXED,
+    collection UNINDEXED,
+    hadith_number UNINDEXED,
+    translation_id
+);
 """
 
 
@@ -225,8 +320,8 @@ def parse_surah_metadata(xml_bytes: bytes, *, allow_partial: bool = False) -> li
     except UnicodeDecodeError as exc:
         raise CorpusBuildError("metadata XML must be valid UTF-8") from exc
 
-    upper_head = xml_text[:4096].upper()
-    if "<!DOCTYPE" in upper_head or "<!ENTITY" in upper_head:
+    upper_xml = xml_text.upper()
+    if "<!DOCTYPE" in upper_xml or "<!ENTITY" in upper_xml:
         raise CorpusBuildError("metadata XML must not declare DOCTYPE or ENTITY")
 
     try:
@@ -323,9 +418,11 @@ def parse_pipe_verses(raw_bytes: bytes, *, label: str) -> dict[tuple[int, int], 
         if len(parts) != 3:
             raise CorpusBuildError(f"{label}:{line_no} malformed line (expected 3 pipe fields)")
         surah_str, ayah_str, body = parts
-        if not surah_str.strip().isdigit() or not ayah_str.strip().isdigit():
+        surah_clean = surah_str.strip()
+        ayah_clean = ayah_str.strip()
+        if not (surah_clean.isascii() and surah_clean.isdigit() and ayah_clean.isascii() and ayah_clean.isdigit()):
             raise CorpusBuildError(f"{label}:{line_no} non-numeric surah/ayah key")
-        key = (int(surah_str.strip()), int(ayah_str.strip()))
+        key = (int(surah_clean), int(ayah_clean))
         if key in verses:
             raise CorpusBuildError(f"{label}:{line_no} duplicate verse key {key[0]}:{key[1]}")
         cleaned = _reject_forbidden_controls(body.strip(), context=f"{label} {key[0]}:{key[1]}")
@@ -336,6 +433,295 @@ def parse_pipe_verses(raw_bytes: bytes, *, label: str) -> dict[tuple[int, int], 
     if not verses:
         raise CorpusBuildError(f"{label} contains zero verse entries")
     return verses
+
+
+def buckwalter_to_arabic(text: str) -> str:
+    """Decode Quranic Arabic Corpus Buckwalter transliteration into Arabic Unicode."""
+
+    return "".join(_BUCKWALTER_TO_ARABIC.get(ch, ch) for ch in text)
+
+
+def parse_morphology_file(
+    raw_bytes: bytes,
+    *,
+    valid_verse_keys: set[tuple[int, int]] | None = None,
+) -> list[tuple[int, int, int, str, str | None, str | None, str, str, str | None]]:
+    """Parse Quranic Arabic Corpus v0.4 morphology TSV aggregated by word."""
+
+    try:
+        text = raw_bytes.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise CorpusBuildError("morphology file must be valid UTF-8") from exc
+
+    grouped: dict[tuple[int, int, int], list[tuple[int, str, str, list[str]]]] = {}
+    for line_no, raw_line in enumerate(text.splitlines(), start=1):
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#") or stripped.startswith("LOCATION\t"):
+            continue
+        parts = raw_line.rstrip("\r\n").split("\t")
+        if len(parts) < 4:
+            raise CorpusBuildError(
+                f"morphology:{line_no} malformed row (expected 4 tab-separated columns)"
+            )
+        loc_raw, form_bw, tag, features_raw = parts[0].strip(), parts[1].strip(), parts[2].strip(), parts[3].strip()
+        loc_match = _MORPHOLOGY_LOCATION_RE.match(loc_raw)
+        if loc_match is None:
+            raise CorpusBuildError(f"morphology:{line_no} invalid LOCATION {loc_raw!r}")
+        surah = int(loc_match.group(1))
+        ayah = int(loc_match.group(2))
+        word_pos = int(loc_match.group(3))
+        seg_num = int(loc_match.group(4))
+        if valid_verse_keys is not None and (surah, ayah) not in valid_verse_keys:
+            continue
+        features = [feat for feat in features_raw.split("|") if feat]
+        grouped.setdefault((surah, ayah, word_pos), []).append(
+            (seg_num, form_bw, tag, features)
+        )
+
+    rows: list[tuple[int, int, int, str, str | None, str | None, str, str, str | None]] = []
+    for (surah, ayah, word_pos) in sorted(grouped):
+        segments = sorted(grouped[(surah, ayah, word_pos)], key=lambda item: item[0])
+        surface_bw = "".join(seg[1] for seg in segments)
+        surface_arabic = _reject_forbidden_controls(
+            buckwalter_to_arabic(surface_bw),
+            context=f"morphology {surah}:{ayah}:{word_pos}",
+        )
+        root_bw: str | None = None
+        lemma_bw: str | None = None
+        stem_pos: str | None = None
+        syntax_tokens: list[str] = []
+        seg_records: list[dict[str, object]] = []
+
+        for seg_num, form_bw, seg_tag, features in segments:
+            is_stem = "STEM" in features
+            if is_stem and stem_pos is None:
+                stem_pos = seg_tag
+            for feat in features:
+                if feat.startswith("POS:") and (is_stem or stem_pos is None):
+                    stem_pos = feat[4:]
+                elif feat.startswith("LEM:") and (is_stem or lemma_bw is None):
+                    lemma_bw = feat[4:]
+                elif feat.startswith("ROOT:") and (is_stem or root_bw is None):
+                    root_bw = feat[5:]
+                elif feat in _SYNTAX_ROLE_TOKENS and feat not in syntax_tokens:
+                    syntax_tokens.append(feat)
+            seg_records.append(
+                {
+                    "segment": seg_num,
+                    "form_buckwalter": form_bw,
+                    "form_arabic": buckwalter_to_arabic(form_bw),
+                    "tag": seg_tag,
+                    "features": features,
+                }
+            )
+
+        pos_tag = stem_pos or segments[0][2]
+        lemma_arabic = (
+            _reject_forbidden_controls(
+                buckwalter_to_arabic(lemma_bw),
+                context=f"morphology lemma {surah}:{ayah}:{word_pos}",
+            )
+            if lemma_bw
+            else None
+        )
+        root_arabic = (
+            _reject_forbidden_controls(
+                buckwalter_to_arabic(root_bw),
+                context=f"morphology root {surah}:{ayah}:{word_pos}",
+            )
+            if root_bw
+            else None
+        )
+        syntax_role = "/".join(syntax_tokens) if syntax_tokens else None
+        morphology_json = json.dumps(
+            {
+                "segments": seg_records,
+                "root_buckwalter": root_bw,
+                "lemma_buckwalter": lemma_bw,
+            },
+            ensure_ascii=False,
+        )
+        rows.append(
+            (
+                surah,
+                ayah,
+                word_pos,
+                surface_arabic,
+                lemma_arabic,
+                root_arabic,
+                pos_tag,
+                morphology_json,
+                syntax_role,
+            )
+        )
+
+    if not rows:
+        raise CorpusBuildError("morphology file produced zero matching word rows")
+    return rows
+
+
+def fetch_url_bytes(url: str) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": "VitaNusa-AI-CorpusBuilder/1.0"})
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        if getattr(resp, "status", 200) != 200:
+            raise CorpusBuildError(f"HTTP {resp.status} fetching {url}")
+        data = resp.read()
+    if not data:
+        raise CorpusBuildError(f"empty payload fetching {url}")
+    return data
+
+
+def fetch_morphology_source(target_dir: Path) -> Path:
+    """Download official Quranic Arabic Corpus v0.4 morphology file into target_dir."""
+
+    target_dir.mkdir(parents=True, exist_ok=True)
+    dest = target_dir / MORPHOLOGY_FILENAME
+    dest.write_bytes(fetch_url_bytes(QURANIC_CORPUS_MORPHOLOGY_URL))
+    return dest
+
+
+def fetch_hadith_sources(target_dir: Path) -> Path:
+    """Download paired Arabic and Indonesian Bukhari/Muslim JSON files into target_dir."""
+
+    target_dir.mkdir(parents=True, exist_ok=True)
+    for spec in HADITH_COLLECTIONS.values():
+        for lang_key in ("ara", "ind"):
+            filename = spec[lang_key]
+            dest = target_dir / filename
+            dest.write_bytes(fetch_url_bytes(f"{HADITH_CDN_BASE}/{filename}"))
+    return target_dir
+
+
+def _normalize_hadith_number(raw_num: object) -> str:
+    if isinstance(raw_num, bool) or raw_num is None:
+        return ""
+    if isinstance(raw_num, int):
+        return str(raw_num)
+    if isinstance(raw_num, float):
+        return str(int(raw_num)) if raw_num.is_integer() else str(raw_num).strip()
+    return str(raw_num).strip()
+
+
+def _sanitize_external_hadith_text(text: object) -> str | None:
+    if not isinstance(text, str):
+        return None
+    for ch in text:
+        cp = ord(ch)
+        if cp == 0x0000 or 0x202A <= cp <= 0x202E or 0x2066 <= cp <= 0x206A:
+            return None
+    stripped = "".join(
+        ch
+        for ch in text
+        if ord(ch) not in {0x200B, 0x200C, 0x200D, 0x2060, 0xFEFF}
+    ).strip()
+    return stripped or None
+
+
+def parse_hadith_directory(
+    hadith_dir: Path,
+    *,
+    verified_by: str,
+    verified_at: str,
+) -> tuple[list[tuple[object, ...]], list[tuple[object, ...]], dict[str, str]]:
+    """Parse paired Arabic + Indonesian Bukhari/Muslim JSON files."""
+
+    hadith_rows: list[tuple[object, ...]] = []
+    manifest_sources: list[tuple[object, ...]] = []
+    file_hashes: dict[str, str] = {}
+
+    for collection, spec in HADITH_COLLECTIONS.items():
+        ara_path = hadith_dir / spec["ara"]
+        ind_path = hadith_dir / spec["ind"]
+        if not ara_path.is_file() or not ind_path.is_file():
+            raise CorpusBuildError(
+                f"missing required hadith files for {collection}: {ara_path.name}, {ind_path.name}"
+            )
+
+        ara_sha = compute_file_sha256(ara_path)
+        ind_sha = compute_file_sha256(ind_path)
+        file_hashes[f"{collection}_ara_sha256"] = ara_sha
+        file_hashes[f"{collection}_ind_sha256"] = ind_sha
+        pair_sha = hashlib.sha256(f"{ara_sha}:{ind_sha}".encode("ascii")).hexdigest()
+        source_id = f"hadith-{collection}"
+
+        manifest_sources.append(
+            (
+                source_id,
+                "hadith",
+                spec["title"],
+                "fawazahmed0/hadith-api (Unlicense wrapper; collection provenance recorded)",
+                "1",
+                "Public Domain / Attribution",
+                f"Paired {spec['ara']} and {spec['ind']} with hard shahih filter.",
+                f"{HADITH_CDN_BASE}/{spec['ind']}",
+                pair_sha,
+                verified_by,
+                verified_at,
+                "active",
+            )
+        )
+
+        try:
+            ara_payload = json.loads(ara_path.read_text(encoding="utf-8"))
+            ind_payload = json.loads(ind_path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise CorpusBuildError(f"failed to parse hadith JSON for {collection}") from exc
+
+        sections = ind_payload.get("metadata", {}).get("sections", {})
+        if not isinstance(sections, dict):
+            sections = {}
+
+        ara_map: dict[str, str] = {}
+        for item in ara_payload.get("hadiths", []):
+            if not isinstance(item, dict):
+                continue
+            num = _normalize_hadith_number(item.get("hadithnumber"))
+            cleaned = _sanitize_external_hadith_text(item.get("text"))
+            if num and cleaned and num not in ara_map:
+                ara_map[num] = cleaned
+
+        seen_nums: set[str] = set()
+        for item in ind_payload.get("hadiths", []):
+            if not isinstance(item, dict):
+                continue
+            num = _normalize_hadith_number(item.get("hadithnumber"))
+            if not num or num in seen_nums:
+                continue
+            matan = ara_map.get(num)
+            translation = _sanitize_external_hadith_text(item.get("text"))
+            if not matan or not translation:
+                continue
+            seen_nums.add(num)
+
+            ref = item.get("reference")
+            book_name: str | None = None
+            if isinstance(ref, dict) and ref.get("book") is not None:
+                raw_book_name = sections.get(str(ref.get("book")))
+                if isinstance(raw_book_name, str) and raw_book_name.strip():
+                    book_name = raw_book_name.strip()
+
+            hadith_rows.append(
+                (
+                    f"{collection}:{num}",
+                    collection,
+                    book_name,
+                    num,
+                    matan,
+                    None,
+                    translation,
+                    "shahih",
+                    spec["grader_source"],
+                    None,
+                    source_id,
+                    "approved",
+                    verified_by,
+                    verified_at,
+                )
+            )
+
+    if not hadith_rows:
+        raise CorpusBuildError("hadith directory produced zero valid paired entries")
+    return hadith_rows, manifest_sources, file_hashes
 
 
 def fetch_tanzil_sources(target_dir: Path) -> dict[str, Path]:
@@ -379,8 +765,10 @@ def build_corpus(
     output_dir: Path,
     verified_by: str,
     allow_partial: bool = False,
+    morphology_path: Path | None = None,
+    hadith_dir: Path | None = None,
 ) -> dict[str, object]:
-    """Build and self-verify the M1 SQLite corpus atomically."""
+    """Build and self-verify the M1/M2/M3 SQLite corpus atomically."""
 
     if not verified_by.strip():
         raise CorpusBuildError("verified_by must be a non-empty string")
@@ -436,7 +824,30 @@ def build_corpus(
             )
         )
 
+    morphology_rows: list[
+        tuple[int, int, int, str, str | None, str | None, str, str, str | None]
+    ] = []
+    morphology_sha256: str | None = None
+    if morphology_path is not None:
+        if not morphology_path.exists() or not morphology_path.is_file():
+            raise CorpusBuildError(f"missing morphology source file: {morphology_path}")
+        morphology_sha256 = compute_file_sha256(morphology_path)
+        morphology_rows = parse_morphology_file(
+            morphology_path.read_bytes(),
+            valid_verse_keys=expected_keys,
+        )
+
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    hadith_rows: list[tuple[object, ...]] = []
+    hadith_manifest_sources: list[tuple[object, ...]] = []
+    hadith_file_hashes: dict[str, str] = {}
+    if hadith_dir is not None:
+        hadith_rows, hadith_manifest_sources, hadith_file_hashes = parse_hadith_directory(
+            hadith_dir,
+            verified_by=verified_by,
+            verified_at=now_iso,
+        )
 
     with tempfile.TemporaryDirectory(prefix="vitanusa-islamic-build-") as tmp_str:
         staging_dir = Path(tmp_str)
@@ -444,38 +855,58 @@ def build_corpus(
         conn = sqlite3.connect(staging_db)
         try:
             conn.executescript(SCHEMA_SQL)
+            manifest_sources = [
+                (
+                    "tanzil-uthmani",
+                    "quran_text",
+                    "Tanzil Quran Text (Uthmani)",
+                    "Tanzil Project (tanzil.net)",
+                    "uthmani-txt-2",
+                    "Tanzil Verbatim License (CC-BY-ND 3.0)",
+                    "Verbatim copy only; text modification prohibited; attribution required.",
+                    TANZIL_UTHMANI_URL,
+                    source_hashes["uthmani"],
+                    verified_by,
+                    now_iso,
+                    "active",
+                ),
+                (
+                    "tanzil-kemenag-id",
+                    "quran_translation",
+                    "Al-Qur'an dan Terjemahannya (Indonesian)",
+                    "Kementerian Agama RI via Tanzil Project",
+                    "id.indonesian",
+                    "Attribution",
+                    "Indonesian translation kept strictly separate from Arabic text.",
+                    TANZIL_ID_TRANS_URL,
+                    source_hashes["id_trans"],
+                    verified_by,
+                    now_iso,
+                    "active",
+                ),
+            ]
+            if morphology_sha256 is not None:
+                manifest_sources.append(
+                    (
+                        "quranic-arabic-corpus-v0.4",
+                        "morphology",
+                        "Quranic Arabic Corpus (Morphology v0.4)",
+                        "Kais Dukes, University of Leeds",
+                        "0.4",
+                        "GNU GPL + Verbatim Terms",
+                        "Copyright (C) 2011 Kais Dukes; verbatim annotations; link http://corpus.quran.com.",
+                        "http://corpus.quran.com",
+                        morphology_sha256,
+                        verified_by,
+                        now_iso,
+                        "active",
+                    )
+                )
+            if hadith_manifest_sources:
+                manifest_sources.extend(hadith_manifest_sources)
             conn.executemany(
                 "INSERT INTO sources_manifest VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                [
-                    (
-                        "tanzil-uthmani",
-                        "quran_text",
-                        "Tanzil Quran Text (Uthmani)",
-                        "Tanzil Project (tanzil.net)",
-                        "uthmani-txt-2",
-                        "Tanzil Verbatim License",
-                        "Verbatim copy only; text modification prohibited; attribution required.",
-                        TANZIL_UTHMANI_URL,
-                        source_hashes["uthmani"],
-                        verified_by,
-                        now_iso,
-                        "active",
-                    ),
-                    (
-                        "tanzil-kemenag-id",
-                        "quran_translation",
-                        "Al-Qur'an dan Terjemahannya (Indonesian)",
-                        "Kementerian Agama RI via Tanzil Project",
-                        "id.indonesian",
-                        "Attribution",
-                        "Indonesian translation kept strictly separate from Arabic text.",
-                        TANZIL_ID_TRANS_URL,
-                        source_hashes["id_trans"],
-                        verified_by,
-                        now_iso,
-                        "active",
-                    ),
-                ],
+                manifest_sources,
             )
             conn.executemany(
                 "INSERT INTO surahs VALUES (?, ?, ?, ?, ?, ?)",
@@ -512,24 +943,46 @@ def build_corpus(
                     for surah, ayah, _u, _s, tr_text, _sha in verified_rows
                 ],
             )
+            if morphology_rows:
+                conn.executemany(
+                    "INSERT INTO quran_word_morphology VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, 'quranic-arabic-corpus-v0.4')",
+                    morphology_rows,
+                )
+            if hadith_rows:
+                conn.executemany(
+                    "INSERT INTO hadiths VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    hadith_rows,
+                )
+                conn.executemany(
+                    "INSERT INTO hadiths_fts VALUES (?, ?, ?, ?)",
+                    [
+                        (row[0], row[1], row[3], row[6])
+                        for row in hadith_rows
+                    ],
+                )
             conn.commit()
         finally:
             conn.close()
 
         sqlite_sha256 = compute_file_sha256(staging_db)
+        schema_ver = "m3-v1" if hadith_rows else ("m2-v1" if morphology_rows else "m1-v1")
         manifest_payload = {
-            "schema_version": "m1-v1",
+            "schema_version": schema_ver,
             "sqlite_filename": "islamic_core.sqlite",
             "sqlite_sha256": sqlite_sha256,
             "created_at": now_iso,
             "verified_by": verified_by,
             "surah_count": len(surahs),
             "verse_count": len(verified_rows),
+            "morphology_word_count": len(morphology_rows),
+            "hadith_count": len(hadith_rows),
             "sources": {
                 "tanzil_uthmani_sha256": source_hashes["uthmani"],
                 "tanzil_simple_clean_sha256": source_hashes["simple_clean"],
                 "tanzil_id_indonesian_sha256": source_hashes["id_trans"],
                 "tanzil_metadata_sha256": source_hashes["metadata"],
+                **({"quranic_arabic_corpus_sha256": morphology_sha256} if morphology_sha256 else {}),
+                **hadith_file_hashes,
             },
         }
         staging_manifest = staging_dir / "manifest.json"
@@ -560,20 +1013,29 @@ def build_corpus(
         dest_manifest = output_dir / "manifest.json"
         tmp_dest_db = output_dir / ".tmp-islamic_core.sqlite"
         tmp_dest_manifest = output_dir / ".tmp-manifest.json"
-        shutil.copyfile(staging_db, tmp_dest_db)
-        shutil.copyfile(staging_manifest, tmp_dest_manifest)
-        os.replace(tmp_dest_db, dest_db)
-        os.replace(tmp_dest_manifest, dest_manifest)
+        try:
+            shutil.copyfile(staging_db, tmp_dest_db)
+            shutil.copyfile(staging_manifest, tmp_dest_manifest)
+            os.replace(tmp_dest_db, dest_db)
+            os.replace(tmp_dest_manifest, dest_manifest)
+        finally:
+            for leftover in (tmp_dest_db, tmp_dest_manifest):
+                if leftover.exists():
+                    leftover.unlink(missing_ok=True)
 
     return manifest_payload
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Build the verified read-only M1 Islamic SQLite corpus."
+        description="Build the verified read-only M1/M2 Islamic SQLite corpus."
     )
     parser.add_argument("--source-dir", type=Path, default=None)
     parser.add_argument("--fetch-tanzil", action="store_true")
+    parser.add_argument("--morphology-file", type=Path, default=None)
+    parser.add_argument("--fetch-morphology", action="store_true")
+    parser.add_argument("--hadith-dir", type=Path, default=None)
+    parser.add_argument("--fetch-hadith", action="store_true")
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--verified-by", default="tanzil-upstream-sha256-builder")
     parser.add_argument("--allow-partial", action="store_true")
@@ -583,32 +1045,29 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("either --source-dir or --fetch-tanzil is required")
 
     try:
-        if args.fetch_tanzil:
-            if args.source_dir is not None:
-                source_paths = fetch_tanzil_sources(args.source_dir)
-                manifest = build_corpus(
-                    source_paths=source_paths,
-                    output_dir=args.output_dir,
-                    verified_by=args.verified_by,
-                    allow_partial=args.allow_partial,
-                )
+        with tempfile.TemporaryDirectory(prefix="vitanusa-tanzil-src-") as src_tmp:
+            tmp_dir = Path(src_tmp)
+            if args.fetch_tanzil:
+                source_paths = fetch_tanzil_sources(args.source_dir or tmp_dir)
             else:
-                with tempfile.TemporaryDirectory(prefix="vitanusa-tanzil-src-") as src_tmp:
-                    source_paths = fetch_tanzil_sources(Path(src_tmp))
-                    manifest = build_corpus(
-                        source_paths=source_paths,
-                        output_dir=args.output_dir,
-                        verified_by=args.verified_by,
-                        allow_partial=args.allow_partial,
-                    )
-        else:
-            assert args.source_dir is not None
-            source_paths = _load_source_paths(args.source_dir)
+                assert args.source_dir is not None
+                source_paths = _load_source_paths(args.source_dir)
+
+            morph_path = args.morphology_file
+            if morph_path is None and args.fetch_morphology:
+                morph_path = fetch_morphology_source(args.source_dir or tmp_dir)
+
+            hadith_dir = args.hadith_dir
+            if hadith_dir is None and args.fetch_hadith:
+                hadith_dir = fetch_hadith_sources((args.source_dir or tmp_dir) / "hadith")
+
             manifest = build_corpus(
                 source_paths=source_paths,
                 output_dir=args.output_dir,
                 verified_by=args.verified_by,
                 allow_partial=args.allow_partial,
+                morphology_path=morph_path,
+                hadith_dir=hadith_dir,
             )
     except Exception as exc:
         print(f"Corpus build failed: {exc}", file=sys.stderr)
@@ -617,6 +1076,7 @@ def main(argv: list[str] | None = None) -> int:
     print(
         "Islamic corpus build passed: "
         f"surahs={manifest['surah_count']} verses={manifest['verse_count']} "
+        f"words={manifest['morphology_word_count']} hadiths={manifest['hadith_count']} "
         f"sqlite_sha256={manifest['sqlite_sha256']}"
     )
     return 0

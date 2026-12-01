@@ -265,6 +265,79 @@ class IslamicCorpusTests(unittest.TestCase):
             with self.assertRaises(CorpusUnavailableError):
                 IslamicCorpus.open(root)
 
+    def test_list_surahs_sources_morphology_root_and_translation_search(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            db_path = _build_fixture_corpus(root)
+            conn = sqlite3.connect(db_path)
+            try:
+                conn.executescript(
+                    """
+                    CREATE TABLE quran_word_morphology (
+                        surah_number    INTEGER NOT NULL,
+                        ayah_number     INTEGER NOT NULL,
+                        word_position   INTEGER NOT NULL,
+                        surface_arabic  TEXT NOT NULL,
+                        lemma           TEXT,
+                        root_arabic     TEXT,
+                        pos_tag         TEXT NOT NULL,
+                        morphology_json TEXT NOT NULL,
+                        syntax_role     TEXT,
+                        gloss_id        TEXT,
+                        gloss_en        TEXT,
+                        source_id       TEXT NOT NULL,
+                        PRIMARY KEY (surah_number, ayah_number, word_position)
+                    );
+                    """
+                )
+                conn.execute(
+                    """
+                    INSERT INTO sources_manifest VALUES (
+                        'qac-test', 'morphology', 'Synthetic Morphology',
+                        'Test Fixture', '0.4', 'GNU GPL', 'Test only',
+                        'http://corpus.quran.com', '2222', 'reviewer-test',
+                        '2026-12-01T00:00:00Z', 'active'
+                    )
+                    """
+                )
+                conn.execute(
+                    """
+                    INSERT INTO quran_word_morphology VALUES (
+                        2, 168, 1, 'تجربة', 'تجربة', 'جرب', 'N',
+                        '{"segments": [{"segment": 1, "form_arabic": "تجربة", "tag": "N", "features": ["STEM", "GEN"]}]}',
+                        'GEN', NULL, NULL, 'qac-test'
+                    )
+                    """
+                )
+                conn.commit()
+            finally:
+                conn.close()
+
+            manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+            manifest["sqlite_sha256"] = compute_file_sha256(db_path)
+            (root / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+            with IslamicCorpus.open(root) as corpus:
+                surahs = corpus.list_surahs()
+                self.assertEqual(len(surahs), 1)
+                self.assertEqual(surahs[0]["surah_number"], 2)
+
+                sources = corpus.get_sources_manifest()
+                self.assertEqual(len(sources), 3)
+
+                words = corpus.get_verse_morphology(2, 168)
+                self.assertEqual(len(words), 1)
+                self.assertEqual(words[0].root_arabic, "جرب")
+                self.assertEqual(words[0].syntax_role, "GEN")
+
+                root_hits = corpus.find_by_root("جَـرَب")
+                self.assertEqual(len(root_hits), 1)
+                self.assertEqual(root_hits[0].ayah_number, 168)
+
+                search_hits = corpus.search_translations("sintetis 168", lang="id")
+                self.assertEqual(len(search_hits), 1)
+                self.assertEqual(search_hits[0].ayah_number, 168)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sqlite3
 import sys
 import tempfile
@@ -162,6 +163,105 @@ class BuildIslamicCorpusTests(unittest.TestCase):
             finally:
                 conn.close()
             self.assertEqual(rows, [(1, 1), (1, 2)])
+
+    def test_buckwalter_and_morphology_file_build(self) -> None:
+        self.assertEqual(builder.buckwalter_to_arabic("rHm"), "رحم")
+        self.assertEqual(builder.buckwalter_to_arabic("bi"), "بِ")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "src"
+            out = root / "out"
+            _write_synthetic_sources(src)
+            morph_file = src / "quranic-corpus-morphology-0.4.txt"
+            morph_file.write_text(
+                "\n".join(
+                    [
+                        "# Synthetic test subset",
+                        "LOCATION\tFORM\tTAG\tFEATURES",
+                        "(1:1:1:1)\tbi\tP\tPREFIX|bi+",
+                        "(1:1:1:2)\tsomi\tN\tSTEM|POS:N|LEM:{som|ROOT:smw|M|GEN",
+                        "(1:2:1:1)\tr~aHiymi\tADJ\tSTEM|POS:ADJ|LEM:r~aHiym|ROOT:rHm|MS|GEN",
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            rc = builder.main(
+                [
+                    "--source-dir",
+                    str(src),
+                    "--morphology-file",
+                    str(morph_file),
+                    "--output-dir",
+                    str(out),
+                    "--allow-partial",
+                ]
+            )
+            self.assertEqual(rc, 0)
+
+            with IslamicCorpus.open(out) as corpus:
+                words = corpus.get_verse_morphology(1, 1)
+                self.assertEqual(len(words), 1)
+                self.assertEqual(words[0].root_arabic, "سمو")
+                self.assertEqual(words[0].pos_tag, "N")
+                self.assertEqual(words[0].syntax_role, "GEN")
+                self.assertEqual(len(words[0].segments), 2)
+
+                rhm = corpus.find_by_root("رحم")
+                self.assertEqual(len(rhm), 1)
+                self.assertEqual((rhm[0].surah_number, rhm[0].ayah_number), (1, 2))
+
+    def test_hadith_directory_build_and_fts_search(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "src"
+            hadith_dir = root / "hadith"
+            out = root / "out"
+            _write_synthetic_sources(src)
+            hadith_dir.mkdir(parents=True, exist_ok=True)
+
+            for col in ("bukhari", "muslim"):
+                ara = {
+                    "metadata": {"name": col.title(), "sections": {"1": "Kitab Awal"}},
+                    "hadiths": [
+                        {"hadithnumber": 1, "text": f"تجربة متن حديث {col}", "reference": {"book": 1, "hadith": 1}},
+                        {"hadithnumber": 2, "text": "", "reference": {"book": 1, "hadith": 2}},
+                    ],
+                }
+                ind = {
+                    "metadata": {"name": col.title(), "sections": {"1": "Kitab Awal"}},
+                    "hadiths": [
+                        {"hadithnumber": 1, "text": f"Terjemahan hadits sintetis tentang niat {col}.", "reference": {"book": 1, "hadith": 1}},
+                        {"hadithnumber": 2, "text": "Harus dilewati karena matan Arab kosong.", "reference": {"book": 1, "hadith": 2}},
+                    ],
+                }
+                (hadith_dir / f"ara-{col}.min.json").write_text(json.dumps(ara), encoding="utf-8")
+                (hadith_dir / f"ind-{col}.min.json").write_text(json.dumps(ind), encoding="utf-8")
+
+            rc = builder.main(
+                [
+                    "--source-dir",
+                    str(src),
+                    "--hadith-dir",
+                    str(hadith_dir),
+                    "--output-dir",
+                    str(out),
+                    "--allow-partial",
+                ]
+            )
+            self.assertEqual(rc, 0)
+
+            with IslamicCorpus.open(out) as corpus:
+                h = corpus.get_hadith("bukhari", "1")
+                self.assertIsNotNone(h)
+                assert h is not None
+                self.assertEqual(h.grade, "shahih")
+                self.assertEqual(h.book_name, "Kitab Awal")
+                self.assertIsNone(corpus.get_hadith("bukhari", "2"))
+
+                hits = corpus.search_hadiths("niat")
+                self.assertEqual(len(hits), 2)
 
 
 if __name__ == "__main__":
