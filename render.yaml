@@ -3,7 +3,7 @@ services:
     name: vitanusa-ai-backend
     runtime: python
     rootDir: backend
-    buildCommand: pip install -r requirements.txt && python3 ../scripts/build_islamic_corpus.py --fetch-tanzil --fetch-morphology --fetch-hadith --hadith-curation-manifest ../docs/architecture/hadith-curation-manifest.json --output-dir data/islamic --verified-by "render-build-pipeline"
+    buildCommand: pip install -r requirements.txt && python3 ../scripts/build_islamic_corpus.py --fetch-tanzil --fetch-morphology --fetch-hadith --source-pins ../docs/architecture/islamic-source-pins.json --hadith-curation-manifest ../docs/architecture/hadith-curation-manifest.json --output-dir data/islamic --built-by "render-build-pipeline"
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --no-proxy-headers
     plan: free
     envVars:

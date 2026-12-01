@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import hmac
 import json
 import os
 import re
@@ -41,11 +42,15 @@ TANZIL_SIMPLE_CLEAN_URL = (
 )
 TANZIL_ID_TRANS_URL = "https://tanzil.net/trans/id.indonesian"
 TANZIL_METADATA_URL = "https://tanzil.net/res/text/metadata/quran-data.xml"
+QURANIC_CORPUS_COMMIT = "b5abd4d8fadd775f3329f34cbe10531fac71e391"
 QURANIC_CORPUS_MORPHOLOGY_URL = (
     "https://raw.githubusercontent.com/cltk/arabic_morphology_quranic-corpus/"
-    "master/quranic-corpus-morphology-0.4.txt"
+    f"{QURANIC_CORPUS_COMMIT}/quranic-corpus-morphology-0.4.txt"
 )
-HADITH_CDN_BASE = "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions"
+HADITH_API_COMMIT = "df57907be35291c91ad6a6691180e22ca9920784"
+HADITH_CDN_BASE = (
+    f"https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@{HADITH_API_COMMIT}/editions"
+)
 HADITH_COLLECTIONS = {
     "bukhari": {
         "ara": "ara-bukhari.min.json",
@@ -610,6 +615,83 @@ def fetch_hadith_sources(target_dir: Path) -> Path:
     return target_dir
 
 
+_AUTOMATED_REVIEWER_TOKENS = (
+    "pipeline",
+    "render-build",
+    "github-actions",
+    "automated",
+    "builder",
+    "ci-runner",
+    "cron",
+    "workflow",
+)
+
+
+def _validate_human_reviewer(reviewer: object, *, context: str) -> str:
+    value = str(reviewer or "").strip()
+    if not value:
+        raise CorpusBuildError(f"{context} must record a non-empty human reviewed_by identity")
+    lowered = value.lower()
+    if any(token in lowered for token in _AUTOMATED_REVIEWER_TOKENS):
+        raise CorpusBuildError(
+            f"{context} reviewed_by cannot be an automated build/pipeline identity: {value}"
+        )
+    return value
+
+
+def load_source_pins(pins_path: Path) -> tuple[dict[str, object], str]:
+    """Load and validate immutable upstream revisions and SHA-256 reference pins."""
+
+    if not pins_path.exists() or not pins_path.is_file():
+        raise CorpusBuildError(f"missing source pins manifest: {pins_path}")
+    try:
+        payload = json.loads(pins_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise CorpusBuildError(f"invalid source pins JSON: {pins_path}") from exc
+    if not isinstance(payload, dict) or payload.get("schema_version") != 1:
+        raise CorpusBuildError("source pins manifest must have schema_version=1")
+    _validate_human_reviewer(payload.get("reviewed_by"), context="source pins manifest")
+    if not str(payload.get("reviewed_at") or "").strip():
+        raise CorpusBuildError("source pins manifest must record reviewed_at")
+    files = payload.get("files")
+    if not isinstance(files, dict) or not files:
+        raise CorpusBuildError("source pins manifest must declare files SHA-256 map")
+
+    revisions = payload.get("upstream_revisions")
+    if isinstance(revisions, dict):
+        pinned_qac = str(revisions.get("quranic_arabic_corpus_commit") or "").strip()
+        if pinned_qac and not hmac.compare_digest(pinned_qac, QURANIC_CORPUS_COMMIT):
+            raise CorpusBuildError(
+                f"source pins quranic_arabic_corpus_commit mismatch: {pinned_qac}"
+            )
+        pinned_hadith = str(revisions.get("hadith_api_commit") or "").strip()
+        if pinned_hadith and not hmac.compare_digest(pinned_hadith, HADITH_API_COMMIT):
+            raise CorpusBuildError(
+                f"source pins hadith_api_commit mismatch: {pinned_hadith}"
+            )
+    return payload, compute_file_sha256(pins_path)
+
+
+def _verify_pinned_sha256(
+    pin_key: str,
+    actual_sha256: str,
+    source_pins: dict[str, object] | None,
+) -> None:
+    if source_pins is None:
+        return
+    files = source_pins.get("files")
+    if not isinstance(files, dict):
+        raise CorpusBuildError("source pins manifest missing files mapping")
+    expected = str(files.get(pin_key) or "").strip().lower()
+    if len(expected) != 64:
+        raise CorpusBuildError(f"missing pinned SHA-256 reference for '{pin_key}'")
+    if not hmac.compare_digest(actual_sha256.lower(), expected):
+        raise CorpusBuildError(
+            f"SHA-256 mismatch for '{pin_key}' against pinned edition "
+            f"(expected {expected[:12]}..., got {actual_sha256[:12]}...)"
+        )
+
+
 def load_hadith_curation_manifest(manifest_path: Path) -> tuple[dict[str, object], str]:
     """Load and validate an explicit human curation manifest JSON file."""
 
@@ -621,9 +703,12 @@ def load_hadith_curation_manifest(manifest_path: Path) -> tuple[dict[str, object
         raise CorpusBuildError(f"invalid hadith curation manifest JSON: {manifest_path}") from exc
     if not isinstance(payload, dict) or payload.get("schema_version") != 1:
         raise CorpusBuildError("hadith curation manifest must have schema_version=1")
+    _validate_human_reviewer(payload.get("reviewed_by"), context="hadith curation manifest")
+    if not str(payload.get("reviewed_at") or "").strip():
+        raise CorpusBuildError("hadith curation manifest must record reviewed_at")
     collections = payload.get("collections")
-    if not isinstance(collections, dict) or not str(payload.get("reviewed_by") or "").strip():
-        raise CorpusBuildError("hadith curation manifest must declare reviewed_by and collections")
+    if not isinstance(collections, dict):
+        raise CorpusBuildError("hadith curation manifest must declare collections")
     return payload, compute_file_sha256(manifest_path)
 
 
@@ -709,12 +794,24 @@ def _classify_hadith_entry(
             return "unknown", scholar_names, "draft", takhrij_notes
 
         final_grade = "hasan" if "hasan" in buckets else "shahih"
-        review_status = (
-            "approved"
-            if policy in {"per_entry_grades_conservative", "collection_shahihayn_curated"}
-            else "draft"
-        )
-        return final_grade, scholar_names, review_status, takhrij_notes
+        distinct_graders = {
+            re.sub(r"\s+", " ", scholar.strip().lower())
+            for scholar, _ in parsed_grades
+            if scholar.strip()
+        }
+        if policy == "per_entry_grades_conservative":
+            min_graders = max(1, int((curation_entry or {}).get("min_graders", 2)))
+            if len(distinct_graders) < min_graders:
+                return (
+                    final_grade,
+                    scholar_names,
+                    "draft",
+                    f"{takhrij_notes} [held: {len(distinct_graders)} recorded grader(s) < min_graders={min_graders}]",
+                )
+            return final_grade, scholar_names, "approved", takhrij_notes
+        if policy == "collection_shahihayn_curated":
+            return final_grade, scholar_names, "approved", takhrij_notes
+        return final_grade, scholar_names, "draft", takhrij_notes
 
     if policy == "collection_shahihayn_curated" and collection in {"bukhari", "muslim"}:
         grader_source = str(
@@ -737,10 +834,11 @@ def _classify_hadith_entry(
 def parse_hadith_directory(
     hadith_dir: Path,
     *,
-    verified_by: str,
-    verified_at: str,
+    source_reviewed_by: str,
+    source_reviewed_at: str,
     allow_partial: bool = False,
     curation_manifest: dict[str, object] | None = None,
+    source_pins: dict[str, object] | None = None,
 ) -> tuple[list[tuple[object, ...]], list[tuple[object, ...]], dict[str, str]]:
     """Parse paired Arabic + Indonesian Kutubus Sittah JSON files with conservative grading."""
 
@@ -753,6 +851,16 @@ def parse_hadith_directory(
         and isinstance(curation_manifest.get("collections"), dict)
         else {}
     )
+    curation_reviewed_by = (
+        str(curation_manifest.get("reviewed_by") or "").strip()
+        if isinstance(curation_manifest, dict)
+        else ""
+    ) or None
+    curation_reviewed_at = (
+        str(curation_manifest.get("reviewed_at") or "").strip()
+        if isinstance(curation_manifest, dict)
+        else ""
+    ) or None
 
     for collection, spec in HADITH_COLLECTIONS.items():
         ara_path = hadith_dir / spec["ara"]
@@ -766,6 +874,8 @@ def parse_hadith_directory(
 
         ara_sha = compute_file_sha256(ara_path)
         ind_sha = compute_file_sha256(ind_path)
+        _verify_pinned_sha256(f"{collection}_ara", ara_sha, source_pins)
+        _verify_pinned_sha256(f"{collection}_ind", ind_sha, source_pins)
         file_hashes[f"{collection}_ara_sha256"] = ara_sha
         file_hashes[f"{collection}_ind_sha256"] = ind_sha
         pair_sha = hashlib.sha256(f"{ara_sha}:{ind_sha}".encode("ascii")).hexdigest()
@@ -773,6 +883,8 @@ def parse_hadith_directory(
         raw_curation = curation_collections.get(collection)
         curation_entry = raw_curation if isinstance(raw_curation, dict) else None
         policy_label = str((curation_entry or {}).get("policy") or "unverified_no_manifest")
+        manifest_ver_by = curation_reviewed_by or source_reviewed_by
+        manifest_ver_at = curation_reviewed_at or source_reviewed_at
 
         manifest_sources.append(
             (
@@ -780,13 +892,13 @@ def parse_hadith_directory(
                 "hadith",
                 spec["title"],
                 "fawazahmed0/hadith-api (Unlicense wrapper; collection provenance recorded)",
-                "1",
+                HADITH_API_COMMIT,
                 "Public Domain / Attribution",
                 f"Paired {spec['ara']} and {spec['ind']}; curation policy={policy_label}.",
                 f"{HADITH_CDN_BASE}/{spec['ind']}",
                 pair_sha,
-                verified_by,
-                verified_at,
+                manifest_ver_by,
+                manifest_ver_at,
                 "active",
             )
         )
@@ -855,8 +967,8 @@ def parse_hadith_directory(
                     takhrij_notes,
                     source_id,
                     review_status,
-                    verified_by if review_status == "approved" else None,
-                    verified_at if review_status == "approved" else None,
+                    curation_reviewed_by if review_status == "approved" else None,
+                    curation_reviewed_at if review_status == "approved" else None,
                 )
             )
 
@@ -904,19 +1016,53 @@ def build_corpus(
     *,
     source_paths: dict[str, Path],
     output_dir: Path,
-    verified_by: str,
+    built_by: str = "local-corpus-builder",
+    verified_by: str | None = None,
     allow_partial: bool = False,
     morphology_path: Path | None = None,
     hadith_dir: Path | None = None,
     hadith_curation_manifest_path: Path | None = None,
+    source_pins_path: Path | None = None,
 ) -> dict[str, object]:
     """Build and self-verify the M1/M2/M3 SQLite corpus atomically."""
 
-    if not verified_by.strip():
-        raise CorpusBuildError("verified_by must be a non-empty string")
+    effective_built_by = (verified_by or built_by).strip()
+    if not effective_built_by:
+        raise CorpusBuildError("built_by must be a non-empty string")
+
+    if not allow_partial and source_pins_path is None:
+        raise CorpusBuildError(
+            "strict corpus build requires --source-pins with human-reviewed SHA-256 digests"
+        )
+
+    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    source_pins: dict[str, object] | None = None
+    source_pins_sha256: str | None = None
+    if source_pins_path is not None:
+        source_pins, source_pins_sha256 = load_source_pins(source_pins_path)
+
+    pins_reviewed_by = (
+        str(source_pins["reviewed_by"]).strip()
+        if source_pins is not None
+        else "unreviewed-local-build"
+    )
+    pins_reviewed_at = (
+        str(source_pins["reviewed_at"]).strip()
+        if source_pins is not None
+        else now_iso
+    )
+
+    source_hashes = {key: compute_file_sha256(path) for key, path in source_paths.items()}
+    pin_key_map = {
+        "uthmani": "tanzil_uthmani",
+        "simple_clean": "tanzil_simple_clean",
+        "id_trans": "tanzil_id_indonesian",
+        "metadata": "tanzil_metadata",
+    }
+    for key, pin_key in pin_key_map.items():
+        _verify_pinned_sha256(pin_key, source_hashes[key], source_pins)
 
     raw_bytes = {key: path.read_bytes() for key, path in source_paths.items()}
-    source_hashes = {key: compute_file_sha256(path) for key, path in source_paths.items()}
 
     surahs = parse_surah_metadata(raw_bytes["metadata"], allow_partial=allow_partial)
     uthmani = parse_pipe_verses(raw_bytes["uthmani"], label="quran-uthmani")
@@ -974,29 +1120,31 @@ def build_corpus(
         if not morphology_path.exists() or not morphology_path.is_file():
             raise CorpusBuildError(f"missing morphology source file: {morphology_path}")
         morphology_sha256 = compute_file_sha256(morphology_path)
+        _verify_pinned_sha256("quranic_arabic_corpus", morphology_sha256, source_pins)
         morphology_rows = parse_morphology_file(
             morphology_path.read_bytes(),
             valid_verse_keys=expected_keys,
         )
-
-    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     hadith_rows: list[tuple[object, ...]] = []
     hadith_manifest_sources: list[tuple[object, ...]] = []
     hadith_file_hashes: dict[str, str] = {}
     curation_manifest_sha256: str | None = None
     curation_manifest: dict[str, object] | None = None
+    curation_reviewed_by: str | None = None
     if hadith_curation_manifest_path is not None:
         curation_manifest, curation_manifest_sha256 = load_hadith_curation_manifest(
             hadith_curation_manifest_path
         )
+        curation_reviewed_by = str(curation_manifest["reviewed_by"]).strip()
     if hadith_dir is not None:
         hadith_rows, hadith_manifest_sources, hadith_file_hashes = parse_hadith_directory(
             hadith_dir,
-            verified_by=verified_by,
-            verified_at=now_iso,
+            source_reviewed_by=pins_reviewed_by,
+            source_reviewed_at=pins_reviewed_at,
             allow_partial=allow_partial,
             curation_manifest=curation_manifest,
+            source_pins=source_pins,
         )
     approved_hadith_rows = [
         row
@@ -1021,8 +1169,8 @@ def build_corpus(
                     "Verbatim copy only; text modification prohibited; attribution required.",
                     TANZIL_UTHMANI_URL,
                     source_hashes["uthmani"],
-                    verified_by,
-                    now_iso,
+                    pins_reviewed_by,
+                    pins_reviewed_at,
                     "active",
                 ),
                 (
@@ -1035,8 +1183,8 @@ def build_corpus(
                     "Indonesian translation kept strictly separate from Arabic text.",
                     TANZIL_ID_TRANS_URL,
                     source_hashes["id_trans"],
-                    verified_by,
-                    now_iso,
+                    pins_reviewed_by,
+                    pins_reviewed_at,
                     "active",
                 ),
             ]
@@ -1047,13 +1195,13 @@ def build_corpus(
                         "morphology",
                         "Quranic Arabic Corpus (Morphology v0.4)",
                         "Kais Dukes, University of Leeds",
-                        "0.4",
+                        QURANIC_CORPUS_COMMIT,
                         "GNU GPL + Verbatim Terms",
                         "Copyright (C) 2011 Kais Dukes; verbatim annotations; link http://corpus.quran.com.",
                         "http://corpus.quran.com",
                         morphology_sha256,
-                        verified_by,
-                        now_iso,
+                        pins_reviewed_by,
+                        pins_reviewed_at,
                         "active",
                     )
                 )
@@ -1127,7 +1275,15 @@ def build_corpus(
             "sqlite_filename": "islamic_core.sqlite",
             "sqlite_sha256": sqlite_sha256,
             "created_at": now_iso,
-            "verified_by": verified_by,
+            "verified_by": curation_reviewed_by or pins_reviewed_by,
+            "built_at": now_iso,
+            "built_by": effective_built_by,
+            "source_pins_reviewed_by": pins_reviewed_by,
+            "hadith_curation_reviewed_by": curation_reviewed_by,
+            "upstream_revisions": {
+                "quranic_arabic_corpus_commit": QURANIC_CORPUS_COMMIT,
+                "hadith_api_commit": HADITH_API_COMMIT,
+            },
             "surah_count": len(surahs),
             "verse_count": len(verified_rows),
             "morphology_word_count": len(morphology_rows),
@@ -1139,6 +1295,7 @@ def build_corpus(
                 "tanzil_id_indonesian_sha256": source_hashes["id_trans"],
                 "tanzil_metadata_sha256": source_hashes["metadata"],
                 **({"quranic_arabic_corpus_sha256": morphology_sha256} if morphology_sha256 else {}),
+                **({"source_pins_sha256": source_pins_sha256} if source_pins_sha256 else {}),
                 **(
                     {"hadith_curation_manifest_sha256": curation_manifest_sha256}
                     if curation_manifest_sha256
@@ -1198,9 +1355,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--fetch-morphology", action="store_true")
     parser.add_argument("--hadith-dir", type=Path, default=None)
     parser.add_argument("--fetch-hadith", action="store_true")
+    parser.add_argument("--source-pins", type=Path, default=None)
     parser.add_argument("--hadith-curation-manifest", type=Path, default=None)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
-    parser.add_argument("--verified-by", default="tanzil-upstream-sha256-builder")
+    parser.add_argument("--built-by", default="local-corpus-builder")
+    parser.add_argument("--verified-by", default=None, help="Deprecated alias for --built-by")
     parser.add_argument("--allow-partial", action="store_true")
     args = parser.parse_args(argv)
 
@@ -1227,11 +1386,13 @@ def main(argv: list[str] | None = None) -> int:
             manifest = build_corpus(
                 source_paths=source_paths,
                 output_dir=args.output_dir,
+                built_by=args.built_by,
                 verified_by=args.verified_by,
                 allow_partial=args.allow_partial,
                 morphology_path=morph_path,
                 hadith_dir=hadith_dir,
                 hadith_curation_manifest_path=args.hadith_curation_manifest,
+                source_pins_path=args.source_pins,
             )
     except Exception as exc:
         print(f"Corpus build failed: {exc}", file=sys.stderr)

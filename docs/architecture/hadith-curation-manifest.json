@@ -1,34 +1,39 @@
 {
   "schema_version": 1,
-  "reviewed_by": "owner-authorized-curation-2026-12-01",
-  "reviewed_at": "2026-12-01T22:28:18+07:00",
-  "notes": "Explicit human curation manifest governing Kutubus Sittah ingestion. Per-entry scholarly grades are strictly enforced wherever supplied upstream; collections omitting per-entry grades require explicit collection-level approval and otherwise remain grade='unknown', review_status='draft'.",
+  "reviewed_by": "abdu7-bot (repository owner)",
+  "reviewed_at": "2026-12-01T23:31:45+07:00",
+  "approval_basis": "Repository-owner collection policy approval over immutable upstream commits; per-entry Sunan ratings reflect upstream scholarly grades recorded by fawazahmed0/hadith-api (never automated build pipeline or LLM judgement).",
+  "notes": "Explicit human curation manifest governing Kutubus Sittah ingestion. Sunan entries require at least min_graders=2 distinct recorded scholarly graders with zero daif/maudhu/unknown ratings; entries with fewer graders or disputed/weak/unknown ratings remain draft with full takhrij_notes preserved.",
   "collections": {
     "bukhari": {
       "policy": "collection_shahihayn_curated",
       "grader_source": "Shahih al-Bukhari (Imam al-Bukhari; kurasi koleksi Shahihayn)",
-      "evidence_basis": "Upstream fawazahmed0/hadith-api omits per-entry grades for Shahihayn; approved via explicit human curation manifest as canonical Shahih al-Bukhari."
+      "evidence_basis": "Upstream fawazahmed0/hadith-api@df57907be35291c91ad6a6691180e22ca9920784 omits per-entry grades for Shahihayn; approved via repository-owner collection policy as canonical Shahih al-Bukhari."
     },
     "muslim": {
       "policy": "collection_shahihayn_curated",
       "grader_source": "Shahih Muslim (Imam Muslim; kurasi koleksi Shahihayn)",
-      "evidence_basis": "Upstream fawazahmed0/hadith-api omits per-entry grades for Shahihayn; approved via explicit human curation manifest as canonical Shahih Muslim."
+      "evidence_basis": "Upstream fawazahmed0/hadith-api@df57907be35291c91ad6a6691180e22ca9920784 omits per-entry grades for Shahihayn; approved via repository-owner collection policy as canonical Shahih Muslim."
     },
     "abudawud": {
       "policy": "per_entry_grades_conservative",
-      "evidence_basis": "Upstream fawazahmed0/hadith-api per-entry scholarly grades (Al-Albani, Shuaib Al Arnaut, Muhammad Muhyi Al-Din Abdul Hamid, Zubair Ali Zai); only entries unanimously rated Sahih/Hasan with zero Daif/Mawdu/Unknown ratings are approved."
+      "min_graders": 2,
+      "evidence_basis": "Requires >= 2 distinct recorded scholarly graders in pinned fawazahmed0/hadith-api@df57907be35291c91ad6a6691180e22ca9920784 (Al-Albani, Shuaib Al Arnaut, Muhammad Muhyi Al-Din Abdul Hamid, Zubair Ali Zai) with all recorded ratings shahih/hasan and zero daif/maudhu/unknown ratings; entries with < 2 graders or any weak/disputed/unknown rating stay draft."
     },
     "tirmidhi": {
       "policy": "per_entry_grades_conservative",
-      "evidence_basis": "Upstream fawazahmed0/hadith-api per-entry scholarly grades (Al-Albani, Ahmad Muhammad Shakir, Bashar Awad Maarouf, Zubair Ali Zai); only entries unanimously rated Sahih/Hasan with zero Daif/Mawdu/Unknown ratings are approved."
+      "min_graders": 2,
+      "evidence_basis": "Requires >= 2 distinct recorded scholarly graders in pinned fawazahmed0/hadith-api@df57907be35291c91ad6a6691180e22ca9920784 (Al-Albani, Ahmad Muhammad Shakir, Bashar Awad Maarouf, Zubair Ali Zai) with all recorded ratings shahih/hasan and zero daif/maudhu/unknown ratings; entries with < 2 graders or any weak/disputed/unknown rating stay draft."
     },
     "nasai": {
       "policy": "per_entry_grades_conservative",
-      "evidence_basis": "Upstream fawazahmed0/hadith-api per-entry scholarly grades (Al-Albani, Abu Ghuddah, Zubair Ali Zai); only entries unanimously rated Sahih/Hasan with zero Daif/Mawdu/Unknown ratings are approved."
+      "min_graders": 2,
+      "evidence_basis": "Requires >= 2 distinct recorded scholarly graders in pinned fawazahmed0/hadith-api@df57907be35291c91ad6a6691180e22ca9920784 (Al-Albani, Abu Ghuddah, Zubair Ali Zai) with all recorded ratings shahih/hasan and zero daif/maudhu/unknown ratings; entries with < 2 graders or any weak/disputed/unknown rating stay draft."
     },
     "ibnmajah": {
       "policy": "per_entry_grades_conservative",
-      "evidence_basis": "Upstream fawazahmed0/hadith-api per-entry scholarly grades (Al-Albani, Muhammad Fouad Abd al-Baqi, Shuaib Al Arnaut, Zubair Ali Zai); only entries unanimously rated Sahih/Hasan with zero Daif/Mawdu/Unknown ratings are approved."
+      "min_graders": 2,
+      "evidence_basis": "Requires >= 2 distinct recorded scholarly graders in pinned fawazahmed0/hadith-api@df57907be35291c91ad6a6691180e22ca9920784 (Al-Albani, Muhammad Fouad Abd al-Baqi, Shuaib Al Arnaut, Zubair Ali Zai) with all recorded ratings shahih/hasan and zero daif/maudhu/unknown ratings; entries with < 2 graders or any weak/disputed/unknown rating stay draft."
     }
   }
 }

@@ -251,6 +251,7 @@ class BuildIslamicCorpusTests(unittest.TestCase):
                             {"hadithnumber": 12, "text": "تجربة حديث مختلف فيه"},
                             {"hadithnumber": 13, "text": "تجربة حديث موضوع"},
                             {"hadithnumber": 14, "text": "تجربة حديث بلا درجة"},
+                            {"hadithnumber": 15, "text": "تجربة حديث مقيم واحد"},
                         ],
                     }
                 ),
@@ -264,7 +265,10 @@ class BuildIslamicCorpusTests(unittest.TestCase):
                             {
                                 "hadithnumber": 10,
                                 "text": "Terjemahan sunan shahih tentang niat.",
-                                "grades": [{"name": "Al-Albani", "grade": "Sahih"}],
+                                "grades": [
+                                    {"name": "Al-Albani", "grade": "Sahih"},
+                                    {"name": "Shuaib Al Arnaut", "grade": "Sahih"},
+                                ],
                                 "reference": {"book": 1, "hadith": 10},
                             },
                             {
@@ -296,6 +300,12 @@ class BuildIslamicCorpusTests(unittest.TestCase):
                                 "text": "Terjemahan sunan tanpa metadata grade.",
                                 "reference": {"book": 1, "hadith": 14},
                             },
+                            {
+                                "hadithnumber": 15,
+                                "text": "Terjemahan sunan dengan satu penilai saja tentang niat.",
+                                "grades": [{"name": "Al-Albani", "grade": "Sahih"}],
+                                "reference": {"book": 1, "hadith": 15},
+                            },
                         ],
                     }
                 ),
@@ -320,7 +330,10 @@ class BuildIslamicCorpusTests(unittest.TestCase):
                 self.assertIsNone(corpus.get_hadith("abudawud", "10"))
                 self.assertEqual(corpus.search_hadiths("niat"), ())
 
-            # 2) With curation manifest, approved Shahih/Hasan pass while Daif/Mawdu/Unknown remain excluded.
+            # 2) With curation manifest + --built-by pipeline:
+            #    - Bukhari/Muslim + >=2-grader Shahih/Hasan pass;
+            #    - single-grader (#15), Daif (#12), Mawdu (#13), Unknown (#14) stay excluded;
+            #    - hadiths.verified_by keeps human reviewed_by, NOT --built-by.
             rc_curated = builder.main(
                 [
                     "--source-dir",
@@ -329,12 +342,38 @@ class BuildIslamicCorpusTests(unittest.TestCase):
                     str(hadith_dir),
                     "--hadith-curation-manifest",
                     str(manifest_path),
+                    "--built-by",
+                    "render-build-pipeline",
                     "--output-dir",
                     str(out_curated),
                     "--allow-partial",
                 ]
             )
             self.assertEqual(rc_curated, 0)
+
+            manifest_json = json.loads((out_curated / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest_json["built_by"], "render-build-pipeline")
+            self.assertEqual(manifest_json["hadith_curation_reviewed_by"], "abdu7-bot (repository owner)")
+
+            conn = sqlite3.connect(out_curated / "islamic_core.sqlite")
+            try:
+                verified_by_vals = {
+                    row[0]
+                    for row in conn.execute(
+                        "SELECT DISTINCT verified_by FROM hadiths WHERE review_status='approved'"
+                    ).fetchall()
+                }
+                self.assertEqual(verified_by_vals, {"abdu7-bot (repository owner)"})
+                single_grader_row = conn.execute(
+                    "SELECT review_status, takhrij_notes, verified_by FROM hadiths WHERE hadith_id='abudawud:15'"
+                ).fetchone()
+                self.assertIsNotNone(single_grader_row)
+                assert single_grader_row is not None
+                self.assertEqual(single_grader_row[0], "draft")
+                self.assertIn("min_graders=2", single_grader_row[1])
+                self.assertIsNone(single_grader_row[2])
+            finally:
+                conn.close()
 
             with IslamicCorpus.open(out_curated) as corpus:
                 h_buk = corpus.get_hadith("bukhari", "1")
@@ -352,13 +391,97 @@ class BuildIslamicCorpusTests(unittest.TestCase):
                 self.assertEqual(h_abu_10.grade, "shahih")
                 self.assertEqual(h_abu_11.grade, "hasan")
 
-                # Disputed (Daif), fabricated (Mawdu), and ungraded (Unknown) stay excluded.
+                # Disputed (Daif), fabricated (Mawdu), ungraded (Unknown), and single-grader (#15) stay excluded.
                 self.assertIsNone(corpus.get_hadith("abudawud", "12"))
                 self.assertIsNone(corpus.get_hadith("abudawud", "13"))
                 self.assertIsNone(corpus.get_hadith("abudawud", "14"))
+                self.assertIsNone(corpus.get_hadith("abudawud", "15"))
 
                 hits = corpus.search_hadiths("niat")
                 self.assertEqual(len(hits), 3)
+
+    def test_source_pins_enforced_and_automated_reviewer_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "src"
+            out = root / "out"
+            _write_synthetic_sources(src)
+
+            pins_ok = {
+                "schema_version": 1,
+                "reviewed_by": "abdu7-bot (repository owner)",
+                "reviewed_at": "2026-12-01T23:31:45+07:00",
+                "files": {
+                    "tanzil_uthmani": builder.compute_file_sha256(src / "quran-uthmani.txt"),
+                    "tanzil_simple_clean": builder.compute_file_sha256(src / "quran-simple-clean.txt"),
+                    "tanzil_id_indonesian": builder.compute_file_sha256(src / "id.indonesian.txt"),
+                    "tanzil_metadata": builder.compute_file_sha256(src / "quran-data.xml"),
+                },
+            }
+            pins_path = root / "pins.json"
+            pins_path.write_text(json.dumps(pins_ok), encoding="utf-8")
+
+            # Valid matching pins succeed even with --built-by pipeline.
+            rc = builder.main(
+                [
+                    "--source-dir",
+                    str(src),
+                    "--source-pins",
+                    str(pins_path),
+                    "--built-by",
+                    "render-build-pipeline",
+                    "--output-dir",
+                    str(out),
+                    "--allow-partial",
+                ]
+            )
+            self.assertEqual(rc, 0)
+            manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["built_by"], "render-build-pipeline")
+            self.assertEqual(manifest["source_pins_reviewed_by"], "abdu7-bot (repository owner)")
+
+            # Strict mode without --source-pins must fail closed.
+            out_strict = root / "out-strict"
+            rc_no_pins = builder.main(["--source-dir", str(src), "--output-dir", str(out_strict)])
+            self.assertEqual(rc_no_pins, 1)
+            self.assertFalse(out_strict.exists())
+
+            # Tampered SHA-256 against pin fails closed before writing output.
+            bad_pins = dict(pins_ok)
+            bad_pins["files"] = {**pins_ok["files"], "tanzil_uthmani": "0" * 64}
+            bad_pins_path = root / "bad-pins.json"
+            bad_pins_path.write_text(json.dumps(bad_pins), encoding="utf-8")
+            out_bad = root / "out-bad"
+            rc_mismatch = builder.main(
+                [
+                    "--source-dir",
+                    str(src),
+                    "--source-pins",
+                    str(bad_pins_path),
+                    "--output-dir",
+                    str(out_bad),
+                    "--allow-partial",
+                ]
+            )
+            self.assertEqual(rc_mismatch, 1)
+            self.assertFalse(out_bad.exists())
+
+            # Automated pipeline token inside reviewed_by must fail closed.
+            bot_pins = {**pins_ok, "reviewed_by": "render-build-pipeline"}
+            bot_pins_path = root / "bot-pins.json"
+            bot_pins_path.write_text(json.dumps(bot_pins), encoding="utf-8")
+            rc_bot = builder.main(
+                [
+                    "--source-dir",
+                    str(src),
+                    "--source-pins",
+                    str(bot_pins_path),
+                    "--output-dir",
+                    str(out_bad),
+                    "--allow-partial",
+                ]
+            )
+            self.assertEqual(rc_bot, 1)
 
 
 if __name__ == "__main__":

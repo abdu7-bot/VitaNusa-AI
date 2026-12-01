@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "reviewed_by": "abdu7-bot (repository owner)",
+  "reviewed_at": "2026-12-01T23:31:45+07:00",
+  "review_basis": "Repository owner approved upstream edition coordinates, immutable Git commit revisions, and pinned SHA-256 reference digests for deterministic fail-closed verification prior to corpus ingestion.",
+  "upstream_revisions": {
+    "tanzil_editions": "tanzil.net (uthmani txt-2, simple-clean txt-2, id.indonesian, quran-data.xml) pinned by SHA-256",
+    "quranic_arabic_corpus_repo": "cltk/arabic_morphology_quranic-corpus",
+    "quranic_arabic_corpus_commit": "b5abd4d8fadd775f3329f34cbe10531fac71e391",
+    "hadith_api_repo": "fawazahmed0/hadith-api",
+    "hadith_api_commit": "df57907be35291c91ad6a6691180e22ca9920784"
+  },
+  "files": {
+    "tanzil_uthmani": "bf4f57b968d03f4131c070b1e285da9be0e0a108a21c910e872801ca273312c8",
+    "tanzil_simple_clean": "228df2a717671aeb9d2ff573002bd28d6b3f973f4bc7153554e3a81663d67610",
+    "tanzil_id_indonesian": "70428e875c50c3c42d3829654d2bd386e146f0fa68cc20c34fdd4ea3b53e21a8",
+    "tanzil_metadata": "8867c1d88191472adec9db694b3cd9f135b1a2ef580574d32cf888dcb22c5c7a",
+    "quranic_arabic_corpus": "a1d12923815341face765083805d2148ed2d9f5cc3f7d6665219d887675d8c46",
+    "bukhari_ara": "f887d8724f75fb6e1d5d29342a173af5346ad9b933173c85e6e3cb570063ea33",
+    "bukhari_ind": "2222688acca11b122916e302c4a409cfd22b9d4163b0641ac004c88fbc3c2661",
+    "muslim_ara": "2cb296f3455ff8a3da9f6a0ca3de75da675788b2fb446ad316df297838e48217",
+    "muslim_ind": "97a76412987c7f207d02bee4c36e752fa50a5e1e46ad6769892ed7c1491b9636",
+    "abudawud_ara": "30dd3792ea65abe7fd0be8d568809d4eac04e38cbbd588b9c6055218fe43675f",
+    "abudawud_ind": "b00cc9b74b012f3da67c7f3fe8275b61cd223707f9dba7ff68cab38d0b89a69f",
+    "tirmidhi_ara": "22b7ffbbca9beb5d4f108cc0389a3cd16917876b3ceb32993c46e1554afd871b",
+    "tirmidhi_ind": "85ecdb090a40630cb9b7ed57b0d67f78d21479c331ea397a61a314ae78256ea8",
+    "nasai_ara": "18294d8da9ec9a735719f26709858ac30657c1122f6a39d179f128bfc59ecb80",
+    "nasai_ind": "24c6f23371de8bef3fa7670e8bb8aa271ca53922df35513f8f373ceaf7dc3963",
+    "ibnmajah_ara": "495fcccdea5f2d157794d2b1bd1eaa0e0a5ff5aeb6be2d7817de8f25e3b3349c",
+    "ibnmajah_ind": "9fa89db8865c4bd208db66d5f78ca220c797978ac54ab6a8b67eb8a6f96540f8"
+  }
+}
