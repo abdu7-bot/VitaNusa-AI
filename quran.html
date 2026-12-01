@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="vitanusa-api-base" content="" />
+  <title>VitaNusa AI — Qur'an &amp; Dalil Explorer Terverifikasi</title>
+  <style>
+    :root {
+      --bg: #f6f8f5;
+      --surface: #ffffff;
+      --surface-alt: #eef3ec;
+      --text: #18231c;
+      --muted: #4b5d52;
+      --accent: #145a32;
+      --accent-soft: #e3f2e8;
+      --border: #d4dfd7;
+      --warn-bg: #fff8e6;
+      --warn-border: #e0b44c;
+      --error-bg: #fdecec;
+      --error-border: #d96b6b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 1.25rem 1rem 3rem;
+    }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .topbar a:hover { text-decoration: underline; }
+    h1 {
+      margin: 1rem 0 0.35rem;
+      font-size: 1.65rem;
+      color: var(--accent);
+    }
+    .subtitle {
+      margin: 0 0 1rem;
+      color: var(--muted);
+    }
+    .boundary-banner {
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      border-radius: 10px;
+      padding: 0.75rem 1rem;
+      margin-bottom: 1.25rem;
+      font-size: 0.94rem;
+    }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 1.25rem;
+    }
+    .tab-btn {
+      padding: 0.6rem 1rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn[aria-selected="true"] {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.15rem;
+      margin-bottom: 1.25rem;
+    }
+    .panel[hidden] { display: none; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: flex-end;
+      margin-bottom: 1rem;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      min-width: 140px;
+    }
+    .field.grow { flex: 1 1 240px; }
+    label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    input, select, button.primary {
+      padding: 0.55rem 0.75rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 0.96rem;
+    }
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary:hover { opacity: 0.92; }
+    .status-box {
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      background: var(--surface-alt);
+      margin-bottom: 1rem;
+      font-size: 0.92rem;
+    }
+    .status-box.error {
+      background: var(--error-bg);
+      border: 1px solid var(--error-border);
+    }
+    .status-box[hidden] { display: none; }
+    .verse-card, .hadith-card, .result-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+      margin-bottom: 0.9rem;
+      background: #fff;
+    }
+    .arabic-text {
+      font-family: "Amiri", "Scheherazade New", "Traditional Arabic", serif;
+      font-size: 1.65rem;
+      line-height: 2.15;
+      direction: rtl;
+      text-align: right;
+      margin: 0.65rem 0;
+      color: #0e1a12;
+    }
+    .meta-line {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .badge {
+      display: inline-block;
+      padding: 0.15rem 0.55rem;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 0.78rem;
+      font-weight: 700;
+      margin-right: 0.4rem;
+    }
+    .word-chips {
+      display: flex;
+      flex-wrap: wrap;
+      flex-direction: row-reverse;
+      gap: 0.45rem;
+      margin: 0.85rem 0;
+    }
+    .word-chip {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.4rem 0.65rem;
+      background: var(--surface-alt);
+      cursor: pointer;
+      text-align: center;
+    }
+    .word-chip.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .word-chip .ar {
+      display: block;
+      font-size: 1.25rem;
+      direction: rtl;
+    }
+    .word-chip .pos {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+    .word-inspector {
+      border: 1px solid var(--accent);
+      background: var(--accent-soft);
+      border-radius: 10px;
+      padding: 0.9rem;
+      margin-top: 0.75rem;
+    }
+    .word-inspector[hidden] { display: none; }
+    .amanah-footer {
+      border-top: 1px solid var(--border);
+      padding-top: 1rem;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    .amanah-footer ul { padding-left: 1.2rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="topbar" aria-label="Navigasi utama">
+      <a href="index.html">&larr; Kembali ke VitaNusa AI</a>
+      <a href="prinsip-amanah.html">Prinsip Amanah</a>
+    </nav>
+
+    <header>
+      <h1>Qur'an &amp; Dalil Explorer Terverifikasi</h1>
+      <p class="subtitle">Teks Al-Qur'an Utsmani verbatim, analisa kata &amp; akar kata, pencarian terjemahan, serta Hadits Shahih terverifikasi.</p>
+      <div class="boundary-banner">
+        <strong>Catatan Amanah:</strong> Seluruh teks wahyu dan hadits diambil langsung dari korpus terverifikasi SHA-256 (bukan karangan AI). Halaman ini adalah sarana belajar dan rujukan awal, <strong>bukan mesin fatwa final</strong> dan bukan pengganti ulama maupun tenaga kesehatan.
+      </div>
+    </header>
+
+    <div class="tabs" role="tablist" aria-label="Mode Explorer">
+      <button type="button" class="tab-btn" role="tab" id="tab-quran" aria-selected="true" aria-controls="panel-quran">Al-Qur'an &amp; Per Kata</button>
+      <button type="button" class="tab-btn" role="tab" id="tab-search" aria-selected="false" aria-controls="panel-search">Cari Ayat (Terjemahan)</button>
+      <button type="button" class="tab-btn" role="tab" id="tab-hadith" aria-selected="false" aria-controls="panel-hadith">Hadits Shahih (Bukhari &amp; Muslim)</button>
+    </div>
+
+    <section class="panel" id="panel-quran" role="tabpanel" aria-labelledby="tab-quran">
+      <form id="quran-lookup-form" class="controls">
+        <div class="field grow">
+          <label for="surah-select">Surah</label>
+          <select id="surah-select" name="surah"></select>
+        </div>
+        <div class="field">
+          <label for="ayah-input">Nomor Ayat</label>
+          <input id="ayah-input" name="ayah" type="number" min="1" max="286" value="1" required />
+        </div>
+        <button type="submit" class="primary">Tampilkan Ayat</button>
+      </form>
+      <div id="quran-status" class="status-box" role="status" aria-live="polite" hidden></div>
+      <div id="quran-result"></div>
+      <div id="word-inspector" class="word-inspector" hidden></div>
+      <div id="root-occurrences"></div>
+    </section>
+
+    <section class="panel" id="panel-search" role="tabpanel" aria-labelledby="tab-search" hidden>
+      <form id="quran-search-form" class="controls">
+        <div class="field grow">
+          <label for="quran-search-input">Kata kunci terjemahan Indonesia</label>
+          <input id="quran-search-input" type="search" minlength="2" placeholder="mis. halal, amanah, sabar" required />
+        </div>
+        <button type="submit" class="primary">Cari Ayat</button>
+      </form>
+      <div id="search-status" class="status-box" role="status" aria-live="polite" hidden></div>
+      <div id="search-results"></div>
+    </section>
+
+    <section class="panel" id="panel-hadith" role="tabpanel" aria-labelledby="tab-hadith" hidden>
+      <form id="hadith-search-form" class="controls">
+        <div class="field">
+          <label for="hadith-collection">Kitab</label>
+          <select id="hadith-collection">
+            <option value="">Semua (Bukhari &amp; Muslim)</option>
+            <option value="bukhari">Shahih al-Bukhari</option>
+            <option value="muslim">Shahih Muslim</option>
+          </select>
+        </div>
+        <div class="field grow">
+          <label for="hadith-query-input">Kata kunci terjemahan atau nomor hadits</label>
+          <input id="hadith-query-input" type="search" minlength="1" placeholder="mis. niat atau nomor 1" required />
+        </div>
+        <button type="submit" class="primary">Cari Hadits</button>
+      </form>
+      <div id="hadith-status" class="status-box" role="status" aria-live="polite" hidden></div>
+      <div id="hadith-results"></div>
+    </section>
+
+    <footer class="amanah-footer">
+      <h2>Sumber Resmi &amp; Atribusi Lisensi</h2>
+      <ul>
+        <li>Teks Arab Al-Qur'an Utsmani verbatim: <a href="https://tanzil.net" target="_blank" rel="noopener noreferrer">Tanzil Project (tanzil.net)</a>.</li>
+        <li>Terjemahan Bahasa Indonesia: Kementerian Agama RI melalui Tanzil Project (disimpan terpisah dari teks Arab).</li>
+        <li>Analisa kata, akar kata (<em>judhur</em>), lemma, <em>sharf</em>, dan <em>nahwu</em>: <a href="http://corpus.quran.com" target="_blank" rel="noopener noreferrer">Quranic Arabic Corpus v0.4 (GNU GPL)</a>.</li>
+        <li>Korpus Hadits: Shahih al-Bukhari dan Shahih Muslim (hanya hadits berstatus <code>shahih</code>/<code>hasan</code> dan <code>approved</code> yang disajikan).</li>
+      </ul>
+      <div id="sources-manifest-summary"></div>
+    </footer>
+  </div>
+
+  <script type="module" src="./assets/js/modules/quran-explorer.js"></script>
+</body>
+</html>

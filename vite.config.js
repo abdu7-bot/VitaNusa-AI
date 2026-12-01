@@ -91,6 +91,7 @@ export default defineConfig({
         products: resolve(__dirname, 'products/index.html'),
         documents: resolve(__dirname, 'documents/index.html'),
         komik: resolve(__dirname, 'komik/index.html'),
+        quran: resolve(__dirname, 'quran.html'),
         mandiri: resolve(__dirname, 'mandiri/index.html'),
         mandiriRecovery: resolve(__dirname, 'mandiri/recovery.html'),
         mandiriBelajar: resolve(__dirname, 'mandiri/belajar/index.html'),
@@ -120,6 +121,10 @@ export default defineConfig({
         changeOrigin: true
       },
       '/admin/feedback': {
+        target: 'http://127.0.0.1:8000',
+        changeOrigin: true
+      },
+      '/islamic': {
         target: 'http://127.0.0.1:8000',
         changeOrigin: true
       }
