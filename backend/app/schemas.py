@@ -129,6 +129,50 @@ class PolicyDecisionResponse(BaseModel):
     results: list[PolicyResultResponse] = Field(default_factory=list)
 
 
+class IslamicVerseEvidence(BaseModel):
+    surahNumber: int
+    ayahNumber: int
+    surahNameArabic: str
+    surahNameLatin: str
+    surahNameId: str
+    textUthmani: str
+    translationId: str | None = None
+    sourceRef: str
+
+
+class IslamicHadithEvidence(BaseModel):
+    hadithId: str
+    collection: str
+    hadithNumber: str
+    matanArabic: str
+    translationId: str
+    grade: str
+    graderSource: str
+    sourceRef: str
+
+
+class IslamicScholarlyNote(BaseModel):
+    entryType: str
+    title: str
+    scholarName: str
+    summary: str
+    sourceRef: str
+
+
+class IslamicEvidence(BaseModel):
+    status: Literal[
+        "verified_match",
+        "not_in_verified_corpus",
+        "corpus_unavailable",
+        "boundary_restricted",
+    ]
+    verses: list[IslamicVerseEvidence] = Field(default_factory=list)
+    hadiths: list[IslamicHadithEvidence] = Field(default_factory=list)
+    scholarlyNotes: list[IslamicScholarlyNote] = Field(default_factory=list)
+    uncertaintyNote: str | None = None
+    boundaryNote: str = "Edukasi dan rujukan terverifikasi; bukan fatwa final."
+
+
 class AskResponse(BaseModel):
     question: str
     intent: str
@@ -140,4 +184,5 @@ class AskResponse(BaseModel):
     sources: list[dict[str, str]] = Field(default_factory=list)
     quranicReflection: QuranicReflection | None = None
     policyDecision: PolicyDecisionResponse | None = None
+    islamicEvidence: IslamicEvidence | None = None
     sessionId: str = Field(default="")

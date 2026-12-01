@@ -12,16 +12,17 @@ from .conversation_memory import CONVERSATION_MEMORY, build_history_context
 from .feedback import FEEDBACK_RATE_LIMITER, FeedbackReceipt, FeedbackRequest, feedback_rate_limit_window_seconds, list_pending_feedback, record_feedback
 from .health_navigator import check_navigator, list_topics
 from .intent_router import detect_intent, normalize_text
+from .islamic.retriever import retrieve_islamic_evidence
 from .knowledge_base import build_knowledge_context
 from .llm.config import LocalLlmConfig
-from .llm.guard import build_blocked_router_response, build_guard_context, evaluate_llm_guard
+from .llm.guard import AllowedDalilBundle, build_blocked_router_response, build_guard_context, evaluate_llm_guard
 from .llm.models import LlmRequest, LlmRouterResponse
 from .llm.prompts import build_system_prompt
 from .llm.router import LocalLlmRouter
 from .policy_engine import POLICY_ENGINE, serialize_policy_decision
 from .privacy import install_sensitive_access_log_filter
 from .rate_limit import RateLimiter
-from .responses import DISCLAIMER, build_actions, build_answer, build_quranic_reflection
+from .responses import DISCLAIMER, build_actions, build_answer, build_islamic_evidence_answer, build_quranic_reflection
 from .safety_v3 import evaluate_safety
 from .schemas import AskRequest, AskResponse, LlmPreviewRequest, NavigatorRequest, NavigatorResponse, SearchPreviewRequest
 from .search.config import WebSearchConfig
@@ -180,11 +181,11 @@ async def search_preview(request: SearchPreviewRequest, http_request: Request = 
     return await SearchRouter(config).route(search_query, provider=request.provider, providers=guard.providers, strategy=guard.strategy)
 
 
-async def _generate_llm_answer(*, question: str, intent: str, safety_level: str, decision, rule_based_answer: str, history_context: str = "") -> tuple[str, str | None]:
+async def _generate_llm_answer(*, question: str, intent: str, safety_level: str, decision, rule_based_answer: str, history_context: str = "", allowed_dalil_bundle: AllowedDalilBundle | None = None, enforce_dalil_verification: bool = True) -> tuple[str, str | None]:
     config = LocalLlmConfig.from_env()
     if not (config.ask_enabled and config.mode == "live" and config.provider == "ollama" and config.ollama.enabled and config.model and not config.configuration_errors):
         return rule_based_answer, None
-    guard_context = build_guard_context(decision, intent=intent, safety_level=safety_level)
+    guard_context = build_guard_context(decision, intent=intent, safety_level=safety_level, allowed_dalil_bundle=allowed_dalil_bundle, enforce_dalil_verification=enforce_dalil_verification)
     knowledge_context = build_knowledge_context(intent, normalize_text(question))
     system_prompt = build_system_prompt(guard_context, history_context=history_context)
     system_prompt += "\n\nJawaban dasar yang sudah disetujui aplikasi (jangan menghapus peringatan/anjuran dan jangan menambah klaim baru):\n" + rule_based_answer
@@ -225,7 +226,18 @@ async def ask_ai(request: AskRequest, http_request: Request = None) -> AskRespon
     include_reflection = request.includeQuranicReflection or intent == "quranic_reflection"
     navigator_topic = intent_result.get("navigatorTopic")
     navigator_result = None
-    if intent == "health_navigator" and navigator_topic:
+    islamic_result = retrieve_islamic_evidence(
+        question,
+        intent=intent,
+        safety_level=safety_level,
+        decision=decision,
+    )
+    if islamic_result.replace_answer and islamic_result.evidence is not None:
+        rule_based_answer = build_islamic_evidence_answer(
+            islamic_result.evidence,
+            decision=decision,
+        )
+    elif intent == "health_navigator" and navigator_topic:
         navigator_result = check_navigator(
             navigator_topic,
             question,
@@ -235,11 +247,11 @@ async def ask_ai(request: AskRequest, http_request: Request = None) -> AskRespon
         rule_based_answer = _navigator_answer(question, navigator_result, source_names)
     else:
         rule_based_answer = build_answer(intent, safety_level, decision, greeting_prefix=intent_result.get("greetingPrefix", False), is_islamic_greeting=intent_result.get("isIslamicGreeting", False))
-    answer, llm_provider = await _generate_llm_answer(question=question, intent=intent, safety_level=safety_level, decision=decision, rule_based_answer=rule_based_answer, history_context=build_history_context(history))
+    answer, llm_provider = await _generate_llm_answer(question=question, intent=intent, safety_level=safety_level, decision=decision, rule_based_answer=rule_based_answer, history_context=build_history_context(history), allowed_dalil_bundle=islamic_result.allowed_bundle, enforce_dalil_verification=True)
     CONVERSATION_MEMORY.record_turn(session_id, question=question, intent=intent, safety_level=safety_level, answer=answer)
     log_ask_event(intent=intent, safety_level=safety_level, response_blocked=decision.response_blocked, dominant_policy=decision.dominant_policy.policy_id if decision.dominant_policy else None, llm_used=llm_provider is not None, llm_provider=llm_provider, llm_mode=LocalLlmConfig.from_env().mode)
     sources = sources_for_navigator(navigator_topic) if intent == "health_navigator" else []
-    return AskResponse(question=question, intent=intent, safetyLevel=safety_level, answer=answer, disclaimer=DISCLAIMER, recommendedAction=decision.recommended_action or intent_result["recommendedAction"], actions=build_actions(intent, decision), sources=sources, quranicReflection=build_quranic_reflection() if include_reflection else None, policyDecision=serialize_policy_decision(decision), sessionId=session_id)
+    return AskResponse(question=question, intent=intent, safetyLevel=safety_level, answer=answer, disclaimer=DISCLAIMER, recommendedAction=decision.recommended_action or intent_result["recommendedAction"], actions=build_actions(intent, decision), sources=sources, quranicReflection=build_quranic_reflection() if include_reflection else None, policyDecision=serialize_policy_decision(decision), islamicEvidence=islamic_result.evidence, sessionId=session_id)
 
 
 @app.post("/feedback", response_model=FeedbackReceipt)

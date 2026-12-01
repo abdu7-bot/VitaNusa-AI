@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from .policy_engine import PolicyDecision
+from .schemas import IslamicEvidence
 
 DISCLAIMER = (
     "VitaNusa AI bersifat edukasi umum, bukan diagnosis, resep, fatwa, "
@@ -354,3 +355,36 @@ def build_actions(
 
 def build_quranic_reflection() -> dict[str, str]:
     return QURANIC_REFLECTION.copy()
+
+
+def build_islamic_evidence_answer(
+    evidence: IslamicEvidence,
+    decision: PolicyDecision | None = None,
+) -> str:
+    """Build deterministic answer text from verified IslamicEvidence without altering scripture."""
+
+    if evidence.status == "verified_match" and evidence.verses:
+        blocks: list[str] = [
+            "Berikut rujukan Al-Qur'an terverifikasi dari korpus VitaNusa AI:"
+        ]
+        for verse in evidence.verses:
+            lines = [
+                f"QS {verse.surahNameLatin} ({verse.surahNumber}:{verse.ayahNumber})",
+                f"Teks Arab: {verse.textUthmani}",
+            ]
+            if verse.translationId:
+                lines.append(f"Terjemahan: {verse.translationId}")
+            lines.append(f"Sumber: {verse.sourceRef}")
+            blocks.append("\n".join(lines))
+
+        if evidence.uncertaintyNote:
+            blocks.append(evidence.uncertaintyNote)
+        blocks.append(evidence.boundaryNote)
+        body = "\n\n".join(blocks)
+        return _append_policy_notes(body, decision)
+
+    note = (
+        evidence.uncertaintyNote
+        or "Rujukan yang diminta belum tersedia pada korpus terverifikasi VitaNusa AI."
+    )
+    return _append_policy_notes(f"{note}\n\n{evidence.boundaryNote}", decision)
