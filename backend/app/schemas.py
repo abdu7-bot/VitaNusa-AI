@@ -186,3 +186,71 @@ class AskResponse(BaseModel):
     policyDecision: PolicyDecisionResponse | None = None
     islamicEvidence: IslamicEvidence | None = None
     sessionId: str = Field(default="")
+
+
+class IslamicSourceItem(BaseModel):
+    sourceId: str
+    category: str
+    title: str
+    authorOrOrg: str
+    editionVersion: str
+    license: str
+    licenseNotes: str
+    sourceUrl: str
+    sha256: str
+    verifiedBy: str
+    verifiedAt: str
+
+
+class IslamicSourcesResponse(BaseModel):
+    sources: list[IslamicSourceItem] = Field(default_factory=list)
+
+
+class IslamicSurahSummary(BaseModel):
+    surahNumber: int
+    nameArabic: str
+    nameLatin: str
+    nameId: str
+    revelationPlace: str
+    ayahCount: int
+
+
+class IslamicSurahListResponse(BaseModel):
+    surahs: list[IslamicSurahSummary] = Field(default_factory=list)
+
+
+class IslamicWordMorphologyItem(BaseModel):
+    surahNumber: int
+    ayahNumber: int
+    wordPosition: int
+    surfaceArabic: str
+    lemma: str | None = None
+    rootArabic: str | None = None
+    posTag: str
+    syntaxRole: str | None = None
+    segments: list[dict[str, Any]] = Field(default_factory=list)
+    sourceId: str
+
+
+class IslamicVerseDetailResponse(BaseModel):
+    verse: IslamicVerseEvidence
+    words: list[IslamicWordMorphologyItem] = Field(default_factory=list)
+    tafsir: list[IslamicScholarlyNote] = Field(default_factory=list)
+
+
+class IslamicRootSearchResponse(BaseModel):
+    rootArabic: str
+    count: int
+    occurrences: list[IslamicWordMorphologyItem] = Field(default_factory=list)
+
+
+class IslamicTextSearchResponse(BaseModel):
+    query: str
+    count: int
+    verses: list[IslamicVerseEvidence] = Field(default_factory=list)
+
+
+class IslamicHadithSearchResponse(BaseModel):
+    query: str
+    count: int
+    hadiths: list[IslamicHadithEvidence] = Field(default_factory=list)

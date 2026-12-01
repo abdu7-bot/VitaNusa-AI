@@ -405,11 +405,21 @@ def _contains_unverified_dalil(
     if _QURAN_CITATION_MENTION.search(content) and not allowed_verses:
         return True
 
-    for hadith_match in _HADITH_CITATION_MENTION.finditer(content):
+    hadith_matches = list(_HADITH_CITATION_MENTION.finditer(content))
+    for idx, hadith_match in enumerate(hadith_matches):
         if not allowed_hadiths:
             return True
-        window = content[hadith_match.start() : hadith_match.end() + 30].lower()
-        if not any(ref in window for ref in allowed_hadiths):
+        next_start = (
+            hadith_matches[idx + 1].start()
+            if idx + 1 < len(hadith_matches)
+            else len(content)
+        )
+        window_end = min(hadith_match.end() + 30, next_start)
+        window = content[hadith_match.start() : window_end].lower()
+        if not any(
+            re.search(rf"(?<![a-z0-9]){re.escape(ref)}(?![a-z0-9])", window)
+            for ref in allowed_hadiths
+        ):
             return True
 
     for match in _ARABIC_SPAN.finditer(content):

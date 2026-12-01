@@ -2,7 +2,7 @@ import os
 import uuid
 from hmac import compare_digest
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -12,7 +12,15 @@ from .conversation_memory import CONVERSATION_MEMORY, build_history_context
 from .feedback import FEEDBACK_RATE_LIMITER, FeedbackReceipt, FeedbackRequest, feedback_rate_limit_window_seconds, list_pending_feedback, record_feedback
 from .health_navigator import check_navigator, list_topics
 from .intent_router import detect_intent, normalize_text
-from .islamic.retriever import retrieve_islamic_evidence
+from .islamic.corpus import CorpusError, CorpusIntegrityError, CorpusUnavailableError, IslamicCorpus
+from .islamic.retriever import (
+    _hadith_to_schema,
+    _tafsir_to_schema,
+    _verse_to_schema,
+    get_islamic_corpus_dir,
+    retrieve_islamic_evidence,
+)
+from .islamic.verifier import VerseAtomicityError
 from .knowledge_base import build_knowledge_context
 from .llm.config import LocalLlmConfig
 from .llm.guard import AllowedDalilBundle, build_blocked_router_response, build_guard_context, evaluate_llm_guard
@@ -24,7 +32,24 @@ from .privacy import install_sensitive_access_log_filter
 from .rate_limit import RateLimiter
 from .responses import DISCLAIMER, build_actions, build_answer, build_islamic_evidence_answer, build_quranic_reflection
 from .safety_v3 import evaluate_safety
-from .schemas import AskRequest, AskResponse, LlmPreviewRequest, NavigatorRequest, NavigatorResponse, SearchPreviewRequest
+from .schemas import (
+    AskRequest,
+    AskResponse,
+    IslamicHadithEvidence,
+    IslamicHadithSearchResponse,
+    IslamicRootSearchResponse,
+    IslamicSourceItem,
+    IslamicSourcesResponse,
+    IslamicSurahListResponse,
+    IslamicSurahSummary,
+    IslamicTextSearchResponse,
+    IslamicVerseDetailResponse,
+    IslamicWordMorphologyItem,
+    LlmPreviewRequest,
+    NavigatorRequest,
+    NavigatorResponse,
+    SearchPreviewRequest,
+)
 from .search.config import WebSearchConfig
 from .search.guard import build_blocked_search_response, build_search_guard_context, evaluate_search_guard
 from .search.models import SearchQuery, SearchRouterResponse
@@ -57,6 +82,7 @@ ASK_RATE_LIMITER = RateLimiter(requests=_positive_env_int("VITANUSA_ASK_RATE_LIM
 NAVIGATOR_RATE_LIMITER = RateLimiter(requests=_positive_env_int("VITANUSA_NAVIGATOR_RATE_LIMIT_REQUESTS", 60), window_seconds=RATE_LIMIT_WINDOW_SECONDS)
 LLM_PREVIEW_RATE_LIMITER = RateLimiter(requests=_positive_env_int("VITANUSA_LLM_PREVIEW_RATE_LIMIT_REQUESTS", 10), window_seconds=RATE_LIMIT_WINDOW_SECONDS)
 SEARCH_PREVIEW_RATE_LIMITER = RateLimiter(requests=_positive_env_int("VITANUSA_SEARCH_PREVIEW_RATE_LIMIT_REQUESTS", 10), window_seconds=RATE_LIMIT_WINDOW_SECONDS)
+ISLAMIC_RATE_LIMITER = RateLimiter(requests=_positive_env_int("VITANUSA_ISLAMIC_RATE_LIMIT_REQUESTS", 120), window_seconds=RATE_LIMIT_WINDOW_SECONDS)
 
 
 app = FastAPI(title="VitaNusa AI Brain", description="Backend otak dasar VitaNusa AI", version="0.2.0")
@@ -274,3 +300,203 @@ def admin_feedback(request: Request) -> list[dict]:
     if not separator or scheme.lower() != "bearer" or not credential or " " in credential or not compare_digest(credential, expected_token):
         raise HTTPException(status_code=401, detail="Bearer token admin tidak valid.", headers={"WWW-Authenticate": "Bearer"})
     return list_pending_feedback()
+
+
+def _open_islamic_corpus() -> IslamicCorpus:
+    try:
+        return IslamicCorpus.open(get_islamic_corpus_dir())
+    except (CorpusUnavailableError, CorpusIntegrityError) as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Korpus Al-Qur'an dan Hadits terverifikasi belum tersedia atau gagal verifikasi integritas.",
+        ) from exc
+
+
+def _morphology_to_item(word) -> IslamicWordMorphologyItem:
+    return IslamicWordMorphologyItem(
+        surahNumber=word.surah_number,
+        ayahNumber=word.ayah_number,
+        wordPosition=word.word_position,
+        surfaceArabic=word.surface_arabic,
+        lemma=word.lemma,
+        rootArabic=word.root_arabic,
+        posTag=word.pos_tag,
+        syntaxRole=word.syntax_role,
+        segments=list(word.segments),
+        sourceId=word.source_id,
+    )
+
+
+@app.get("/islamic/sources", response_model=IslamicSourcesResponse)
+def islamic_sources(request: Request = None) -> IslamicSourcesResponse:
+    _enforce_rate_limit(request, ISLAMIC_RATE_LIMITER)
+    with _open_islamic_corpus() as corpus:
+        try:
+            rows = corpus.get_sources_manifest()
+        except CorpusError as exc:
+            raise HTTPException(
+                status_code=503,
+                detail="Korpus lokal tidak tersedia atau gagal verifikasi integritas.",
+            ) from exc
+    return IslamicSourcesResponse(
+        sources=[
+            IslamicSourceItem(
+                sourceId=str(row["source_id"]),
+                category=str(row["category"]),
+                title=str(row["title"]),
+                authorOrOrg=str(row["author_or_org"]),
+                editionVersion=str(row["edition_version"]),
+                license=str(row["license"]),
+                licenseNotes=str(row["license_notes"]),
+                sourceUrl=str(row["source_url"]),
+                sha256=str(row["sha256"]),
+                verifiedBy=str(row["verified_by"]),
+                verifiedAt=str(row["verified_at"]),
+            )
+            for row in rows
+        ]
+    )
+
+
+@app.get("/islamic/surahs", response_model=IslamicSurahListResponse)
+def islamic_surahs(request: Request = None) -> IslamicSurahListResponse:
+    _enforce_rate_limit(request, ISLAMIC_RATE_LIMITER)
+    with _open_islamic_corpus() as corpus:
+        try:
+            rows = corpus.list_surahs()
+        except CorpusError as exc:
+            raise HTTPException(
+                status_code=503,
+                detail="Korpus lokal tidak tersedia atau gagal verifikasi integritas.",
+            ) from exc
+    return IslamicSurahListResponse(
+        surahs=[
+            IslamicSurahSummary(
+                surahNumber=int(row["surah_number"]),
+                nameArabic=str(row["name_arabic"]),
+                nameLatin=str(row["name_latin"]),
+                nameId=str(row["name_id"]),
+                revelationPlace=str(row["revelation_place"]),
+                ayahCount=int(row["ayah_count"]),
+            )
+            for row in rows
+        ]
+    )
+
+
+@app.get("/islamic/quran/search", response_model=IslamicTextSearchResponse)
+def islamic_quran_search(
+    q: str = Query(min_length=2, max_length=200),
+    limit: int = Query(default=10, ge=1, le=50),
+    request: Request = None,
+) -> IslamicTextSearchResponse:
+    _enforce_rate_limit(request, ISLAMIC_RATE_LIMITER)
+    query_text = q.strip()
+    if len(query_text) < 2:
+        raise HTTPException(status_code=400, detail="Query pencarian minimal dua karakter.")
+    with _open_islamic_corpus() as corpus:
+        try:
+            verses = corpus.search_translations(query_text, lang="id", limit=limit)
+        except CorpusError as exc:
+            raise HTTPException(
+                status_code=503,
+                detail="Korpus lokal tidak tersedia atau gagal verifikasi integritas.",
+            ) from exc
+    return IslamicTextSearchResponse(
+        query=query_text,
+        count=len(verses),
+        verses=[_verse_to_schema(v) for v in verses],
+    )
+
+
+@app.get("/islamic/quran/root/{root_arabic}", response_model=IslamicRootSearchResponse)
+def islamic_quran_by_root(
+    root_arabic: str,
+    limit: int = Query(default=30, ge=1, le=100),
+    request: Request = None,
+) -> IslamicRootSearchResponse:
+    _enforce_rate_limit(request, ISLAMIC_RATE_LIMITER)
+    with _open_islamic_corpus() as corpus:
+        try:
+            words = corpus.find_by_root(root_arabic, limit=limit)
+        except CorpusIntegrityError as exc:
+            raise HTTPException(status_code=400, detail="Format akar kata tidak valid.") from exc
+    return IslamicRootSearchResponse(
+        rootArabic=root_arabic.strip(),
+        count=len(words),
+        occurrences=[_morphology_to_item(w) for w in words],
+    )
+
+
+@app.get("/islamic/quran/{surah_number}/{ayah_number}", response_model=IslamicVerseDetailResponse)
+def islamic_quran_verse(
+    surah_number: int,
+    ayah_number: int,
+    request: Request = None,
+) -> IslamicVerseDetailResponse:
+    _enforce_rate_limit(request, ISLAMIC_RATE_LIMITER)
+    with _open_islamic_corpus() as corpus:
+        try:
+            verse = corpus.get_verse(surah_number, ayah_number, lang="id")
+            if verse is None:
+                raise HTTPException(status_code=404, detail="Ayat tidak ditemukan pada korpus terverifikasi.")
+            words = corpus.get_verse_morphology(surah_number, ayah_number)
+            tafsir = corpus.get_tafsir(surah_number, ayah_number)
+        except VerseAtomicityError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except CorpusIntegrityError as exc:
+            raise HTTPException(status_code=503, detail="Verifikasi integritas ayat gagal.") from exc
+    return IslamicVerseDetailResponse(
+        verse=_verse_to_schema(verse),
+        words=[_morphology_to_item(w) for w in words],
+        tafsir=[_tafsir_to_schema(t) for t in tafsir],
+    )
+
+
+@app.get("/islamic/hadith/search", response_model=IslamicHadithSearchResponse)
+def islamic_hadith_search(
+    q: str = Query(min_length=2, max_length=200),
+    collection: str | None = Query(default=None, max_length=30),
+    limit: int = Query(default=10, ge=1, le=50),
+    request: Request = None,
+) -> IslamicHadithSearchResponse:
+    _enforce_rate_limit(request, ISLAMIC_RATE_LIMITER)
+    query_text = q.strip()
+    if len(query_text) < 2:
+        raise HTTPException(status_code=400, detail="Query pencarian minimal dua karakter.")
+    with _open_islamic_corpus() as corpus:
+        try:
+            hadiths = corpus.search_hadiths(query_text, collection=collection, limit=limit)
+        except CorpusError as exc:
+            raise HTTPException(
+                status_code=503,
+                detail="Korpus lokal tidak tersedia atau gagal verifikasi integritas.",
+            ) from exc
+    return IslamicHadithSearchResponse(
+        query=query_text,
+        count=len(hadiths),
+        hadiths=[_hadith_to_schema(h) for h in hadiths],
+    )
+
+
+@app.get("/islamic/hadith/{collection}/{hadith_number}", response_model=IslamicHadithEvidence)
+def islamic_hadith_detail(
+    collection: str,
+    hadith_number: str,
+    request: Request = None,
+) -> IslamicHadithEvidence:
+    _enforce_rate_limit(request, ISLAMIC_RATE_LIMITER)
+    with _open_islamic_corpus() as corpus:
+        try:
+            hadith = corpus.get_hadith(collection, hadith_number)
+        except CorpusError as exc:
+            raise HTTPException(
+                status_code=503,
+                detail="Korpus lokal tidak tersedia atau gagal verifikasi integritas.",
+            ) from exc
+    if hadith is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Hadits terverifikasi (shahih/hasan) tidak ditemukan pada korpus.",
+        )
+    return _hadith_to_schema(hadith)

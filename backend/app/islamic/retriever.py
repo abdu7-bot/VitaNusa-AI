@@ -9,11 +9,18 @@ from pathlib import Path
 
 from ..llm.guard import AllowedDalilBundle
 from ..policy_engine import PolicyDecision
-from ..schemas import IslamicEvidence, IslamicVerseEvidence
+from ..schemas import (
+    IslamicEvidence,
+    IslamicHadithEvidence,
+    IslamicScholarlyNote,
+    IslamicVerseEvidence,
+)
 from .corpus import (
     CorpusIntegrityError,
     CorpusUnavailableError,
     IslamicCorpus,
+    VerifiedHadith,
+    VerifiedTafsirEntry,
     VerifiedVerse,
 )
 from .verifier import (
@@ -25,7 +32,11 @@ from .verifier import (
 DEFAULT_CORPUS_DIR = Path(__file__).resolve().parents[2] / "data" / "islamic"
 
 _EXPLICIT_QURAN_REF_PATTERN = re.compile(
-    r"\b(?:q\.?\s*s\.?|surah|surat)\s*(?:[a-z][a-z'\-\s]{0,30}?)?(\d{1,3})\s*:\s*(\d{1,3})\b",
+    r"\b(?:q\.?\s*s\.?|surah|surat)\s*(?:[a-z][a-z'\-\s]{0,30}?)?\(?\s*(\d{1,3})\s*\)?\s*:\s*(\d{1,3})\b",
+    re.IGNORECASE,
+)
+_EXPLICIT_HADITH_REF_PATTERN = re.compile(
+    r"\b(?:h\.?\s*r\.?\s*|sha?hih\s+|sahih\s+|hadit?s\s+)(?:al-?)?(bukhari|muslim)\b\s*(?:no\.?|nomor|#|:)?\s*(\d{1,5})\b",
     re.IGNORECASE,
 )
 _QURAN_HINT_PATTERN = re.compile(
@@ -33,12 +44,22 @@ _QURAN_HINT_PATTERN = re.compile(
     re.IGNORECASE,
 )
 _BARE_VERSE_REF_PATTERN = re.compile(r"\b(\d{1,3})\s*:\s*(\d{1,3})\b")
+_HADITH_TOPIC_QUERY_PATTERN = re.compile(
+    r"\bhadit?s\s+tentang\s+([^\n?!.]+)",
+    re.IGNORECASE,
+)
+_QURAN_TOPIC_QUERY_PATTERN = re.compile(
+    r"\b(?:ayat|dalil\s+(?:al-?)?qur'?an)\s+tentang\s+([^\n?!.]+)",
+    re.IGNORECASE,
+)
 _EXPLICIT_DALIL_REQUEST_PATTERN = re.compile(
     r"\b(?:"
     r"tunjukkan\s+ayat|tampilkan\s+ayat|isi\s+qs|bunyi\s+ayat|"
     r"hadits\s+tentang|hadis\s+tentang|"
+    r"ayat\s+tentang|dalil\s+(?:al-?)?qur'?an\s+tentang|"
     r"dalil\s+al-?qur'?an|dalil\s+quran|dalil\s+hadits|"
-    r"(?:q\.?\s*s\.?|surah|surat)\s*(?:[a-z][a-z'\-\s]{0,30}?)?\d{1,3}\s*:\s*\d{1,3}"
+    r"(?:q\.?\s*s\.?|surah|surat)\s*(?:[a-z][a-z'\-\s]{0,30}?)?\d{1,3}\s*:\s*\d{1,3}|"
+    r"(?:h\.?\s*r\.?\s*|sha?hih\s+|sahih\s+|hadit?s\s+)(?:al-?)?(?:bukhari|muslim)\b\s*(?:no\.?|nomor|#|:)?\s*\d{1,5}"
     r")\b",
     re.IGNORECASE,
 )
@@ -86,12 +107,30 @@ def extract_verse_references(question: str) -> tuple[tuple[int, int], ...]:
     return tuple(candidates)
 
 
+def extract_hadith_references(question: str) -> tuple[tuple[str, str], ...]:
+    """Extract distinct (collection, hadith_number) references from a question."""
+
+    if not isinstance(question, str) or not question.strip():
+        return ()
+
+    results: list[tuple[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    for match in _EXPLICIT_HADITH_REF_PATTERN.finditer(question):
+        col = match.group(1).strip().lower()
+        num = str(int(match.group(2)))
+        key = (col, num)
+        if key not in seen:
+            seen.add(key)
+            results.append(key)
+    return tuple(results)
+
+
 def is_explicit_dalil_query(question: str) -> bool:
     """Return whether the question explicitly asks for a Qur'anic verse or Hadith dalil."""
 
     if not isinstance(question, str) or not question.strip():
         return False
-    if extract_verse_references(question):
+    if extract_verse_references(question) or extract_hadith_references(question):
         return True
     return bool(_EXPLICIT_DALIL_REQUEST_PATTERN.search(question))
 
@@ -117,6 +156,41 @@ def _verse_to_schema(verse: VerifiedVerse) -> IslamicVerseEvidence:
     )
 
 
+def _hadith_to_schema(hadith: VerifiedHadith) -> IslamicHadithEvidence:
+    return IslamicHadithEvidence(
+        hadithId=hadith.hadith_id,
+        collection=hadith.collection,
+        hadithNumber=hadith.hadith_number,
+        matanArabic=hadith.matan_arabic,
+        translationId=hadith.translation_id,
+        grade=hadith.grade,
+        graderSource=hadith.grader_source,
+        sourceRef=hadith.source_id,
+    )
+
+
+def _tafsir_to_schema(entry: VerifiedTafsirEntry) -> IslamicScholarlyNote:
+    return IslamicScholarlyNote(
+        entryType=entry.entry_type,
+        title=f"{entry.book_title} ({entry.surah_number}:{entry.ayah_start})",
+        scholarName=entry.scholar_name,
+        summary=entry.content_text,
+        sourceRef=entry.source_id,
+    )
+
+
+def _hadith_allowed_refs(hadith: VerifiedHadith) -> list[str]:
+    col = hadith.collection.lower()
+    num = hadith.hadith_number.lower()
+    return [
+        f"hr. {col} {num}",
+        f"hr {col} {num}",
+        f"shahih {col} {num}",
+        f"sahih {col} {num}",
+        f"{col} {num}",
+    ]
+
+
 def retrieve_islamic_evidence(
     question: str,
     *,
@@ -135,6 +209,7 @@ def retrieve_islamic_evidence(
         )
 
     verse_keys = extract_verse_references(question)
+    hadith_refs = extract_hadith_references(question)
     explicit_dalil = is_explicit_dalil_query(question)
 
     if decision and decision.response_blocked:
@@ -158,7 +233,7 @@ def retrieve_islamic_evidence(
             replace_answer=False,
         )
 
-    if not verse_keys and not explicit_dalil:
+    if not verse_keys and not hadith_refs and not explicit_dalil:
         return IslamicRetrievalResult(
             evidence=None,
             allowed_bundle=AllowedDalilBundle(),
@@ -166,23 +241,55 @@ def retrieve_islamic_evidence(
         )
 
     target_dir = corpus_dir or get_islamic_corpus_dir()
+    found_verses: list[IslamicVerseEvidence] = []
+    found_hadiths: list[IslamicHadithEvidence] = []
+    found_notes: list[IslamicScholarlyNote] = []
+    missing_refs: list[str] = []
+    allowed_verse_refs: list[str] = []
+    allowed_hadith_tokens: list[str] = []
+    allowed_arabic: list[str] = []
+
     try:
         with IslamicCorpus.open(target_dir) as corpus:
-            if not verse_keys:
-                return IslamicRetrievalResult(
-                    evidence=IslamicEvidence(
-                        status="not_in_verified_corpus",
-                        uncertaintyNote=(
-                            "Rujukan spesifik yang diminta belum tersedia pada korpus "
-                            "terverifikasi VitaNusa AI. Sebutkan nomor surah:ayat atau "
-                            "periksa rujukan ulama yang kompeten."
-                        ),
-                    ),
-                    allowed_bundle=AllowedDalilBundle(),
-                    replace_answer=True,
-                )
+            if verse_keys:
+                fetched = corpus.get_verses_distinct(verse_keys, lang="id")
+                for key in verse_keys:
+                    verse = fetched.get(key)
+                    ref = f"{key[0]}:{key[1]}"
+                    if verse is None:
+                        missing_refs.append(f"QS {ref}")
+                        continue
+                    found_verses.append(_verse_to_schema(verse))
+                    allowed_verse_refs.append(ref)
+                    allowed_arabic.append(verse.text_uthmani)
+                    for tafsir in corpus.get_tafsir(key[0], key[1]):
+                        found_notes.append(_tafsir_to_schema(tafsir))
 
-            fetched = corpus.get_verses_distinct(verse_keys, lang="id")
+            if hadith_refs:
+                for col, num in hadith_refs:
+                    hadith = corpus.get_hadith(col, num)
+                    if hadith is None:
+                        missing_refs.append(f"HR. {col.title()} {num}")
+                        continue
+                    found_hadiths.append(_hadith_to_schema(hadith))
+                    allowed_hadith_tokens.extend(_hadith_allowed_refs(hadith))
+                    allowed_arabic.append(hadith.matan_arabic)
+
+            if not verse_keys and not hadith_refs:
+                hadith_topic_match = _HADITH_TOPIC_QUERY_PATTERN.search(question)
+                quran_topic_match = _QURAN_TOPIC_QUERY_PATTERN.search(question)
+                if hadith_topic_match:
+                    for hadith in corpus.search_hadiths(hadith_topic_match.group(1), limit=3):
+                        found_hadiths.append(_hadith_to_schema(hadith))
+                        allowed_hadith_tokens.extend(_hadith_allowed_refs(hadith))
+                        allowed_arabic.append(hadith.matan_arabic)
+                if quran_topic_match:
+                    for verse in corpus.search_translations(quran_topic_match.group(1), lang="id", limit=3):
+                        found_verses.append(_verse_to_schema(verse))
+                        allowed_verse_refs.append(f"{verse.surah_number}:{verse.ayah_number}")
+                        allowed_arabic.append(verse.text_uthmani)
+                        for tafsir in corpus.get_tafsir(verse.surah_number, verse.ayah_number):
+                            found_notes.append(_tafsir_to_schema(tafsir))
     except (CorpusUnavailableError, CorpusIntegrityError):
         return IslamicRetrievalResult(
             evidence=IslamicEvidence(
@@ -193,23 +300,8 @@ def retrieve_islamic_evidence(
                 ),
             ),
             allowed_bundle=AllowedDalilBundle(),
-            replace_answer=bool(verse_keys or explicit_dalil),
+            replace_answer=bool(verse_keys or hadith_refs or explicit_dalil),
         )
-
-    found_verses: list[IslamicVerseEvidence] = []
-    missing_refs: list[str] = []
-    allowed_refs: list[str] = []
-    allowed_arabic: list[str] = []
-
-    for key in verse_keys:
-        verse = fetched.get(key)
-        ref = f"{key[0]}:{key[1]}"
-        if verse is None:
-            missing_refs.append(ref)
-            continue
-        found_verses.append(_verse_to_schema(verse))
-        allowed_refs.append(ref)
-        allowed_arabic.append(verse.text_uthmani)
 
     notes: list[str] = []
     if MERGED_REFERENCE_PATTERN.search(question):
@@ -219,21 +311,38 @@ def retrieve_islamic_evidence(
     if missing_refs:
         notes.append(
             "Rujukan berikut belum tersedia pada korpus terverifikasi: "
-            + ", ".join(f"QS {ref}" for ref in missing_refs)
+            + ", ".join(missing_refs)
             + "."
         )
 
-    if found_verses:
+    if found_verses or found_hadiths:
         return IslamicRetrievalResult(
             evidence=IslamicEvidence(
                 status="verified_match",
                 verses=found_verses,
+                hadiths=found_hadiths,
+                scholarlyNotes=found_notes,
                 uncertaintyNote=" ".join(notes) if notes else None,
             ),
             allowed_bundle=AllowedDalilBundle(
-                verse_refs=allowed_refs,
-                arabic_texts=allowed_arabic,
+                verse_refs=allowed_verse_refs,
+                hadith_refs=list(dict.fromkeys(allowed_hadith_tokens)),
+                arabic_texts=list(dict.fromkeys(allowed_arabic)),
             ),
+            replace_answer=True,
+        )
+
+    if not verse_keys and not hadith_refs:
+        return IslamicRetrievalResult(
+            evidence=IslamicEvidence(
+                status="not_in_verified_corpus",
+                uncertaintyNote=(
+                    "Rujukan spesifik yang diminta belum tersedia pada korpus "
+                    "terverifikasi VitaNusa AI. Sebutkan nomor surah:ayat atau "
+                    "periksa rujukan ulama yang kompeten."
+                ),
+            ),
+            allowed_bundle=AllowedDalilBundle(),
             replace_answer=True,
         )
 

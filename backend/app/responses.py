@@ -363,9 +363,9 @@ def build_islamic_evidence_answer(
 ) -> str:
     """Build deterministic answer text from verified IslamicEvidence without altering scripture."""
 
-    if evidence.status == "verified_match" and evidence.verses:
+    if evidence.status == "verified_match" and (evidence.verses or evidence.hadiths):
         blocks: list[str] = [
-            "Berikut rujukan Al-Qur'an terverifikasi dari korpus VitaNusa AI:"
+            "Berikut rujukan terverifikasi dari korpus VitaNusa AI:"
         ]
         for verse in evidence.verses:
             lines = [
@@ -376,6 +376,20 @@ def build_islamic_evidence_answer(
                 lines.append(f"Terjemahan: {verse.translationId}")
             lines.append(f"Sumber: {verse.sourceRef}")
             blocks.append("\n".join(lines))
+
+        for hadith in evidence.hadiths:
+            lines = [
+                f"HR {hadith.collection.title()} No. {hadith.hadithNumber} (Derajat: {hadith.grade})",
+                f"Matan Arab: {hadith.matanArabic}",
+                f"Terjemahan: {hadith.translationId}",
+                f"Sumber: {hadith.graderSource}",
+            ]
+            blocks.append("\n".join(lines))
+
+        for note_item in evidence.scholarlyNotes:
+            blocks.append(
+                f"{note_item.title} — {note_item.scholarName}: {note_item.summary} ({note_item.sourceRef})"
+            )
 
         if evidence.uncertaintyNote:
             blocks.append(evidence.uncertaintyNote)
