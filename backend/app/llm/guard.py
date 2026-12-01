@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 
 from pydantic import BaseModel, Field
 
+from ..islamic.verifier import FORBIDDEN_CONTROL_CODEPOINTS
 from ..policy_engine import PolicyDecision
 from .models import (
     LlmMode,
@@ -95,6 +97,55 @@ _NEGATION_REVERSAL = re.compile(
     re.IGNORECASE,
 )
 
+_QURAN_REF_WITH_NUMBERS = re.compile(
+    r"\b(?:q\.?\s*s\.?|surah|surat)\s*(?:[a-z][a-z'\-\s]{0,30}?)?\(?\s*(\d{1,3})\s*\)?\s*:\s*(\d{1,3})\b",
+    re.IGNORECASE,
+)
+_QURAN_PREFIX_MENTION = re.compile(
+    r"\b(?:q\.?\s*s\.?|surah|surat)\b",
+    re.IGNORECASE,
+)
+_BARE_SURAH_AYAH = re.compile(r"\(?\b(\d{1,3})\s*\)?\s*:\s*(\d{1,3})\b")
+_QURAN_CONTEXT_MENTION = re.compile(
+    r"\b(?:q\.?\s*s\.?|surah|surat|ayat|al-?qur'?an|quran|firman)\b",
+    re.IGNORECASE,
+)
+_QURAN_CITATION_MENTION = re.compile(
+    r"\b(?:q\.?\s*s\.?\s*[a-z0-9]+|surah\s+[a-z]+|surat\s+[a-z]+|ayat\s+\d{1,3})\b",
+    re.IGNORECASE,
+)
+_AYAH_NUMBER_MENTION = re.compile(r"\bayat\s+(\d{1,3})\b", re.IGNORECASE)
+_MERGED_AYAH_RANGE = re.compile(
+    r"\b\d{1,3}\s*:\s*\d{1,3}\s*(?:[-,\u2013\u2014]|\b(?:sampai|hingga|dan)\b)\s*\d{1,3}\b",
+    re.IGNORECASE,
+)
+_HADITH_CITATION_MENTION = re.compile(
+    r"\b(?:"
+    r"h\.?\s*r\.\s*(?:[a-z]+(?:-[a-z]+)?)|"
+    r"h\.r\s+(?:[a-z]+(?:-[a-z]+)?)|"
+    r"hr\s+(?:(?:al|at|an|ash)-)?(?:bukhari|muslim|ahmad|tirmidzi|turmudzi|abu|ibnu|nasai|nasa'i|hakim|thabrani|baihaqi|malik|darimi)|"
+    r"(?:sha?hih|sahih)\s+(?:al-?)?(?:bukhari|muslim)|"
+    r"sunan\s+(?:abu\s+dawud|tirmidzi|ibnu\s+majah|an-?nasa'?i)|"
+    r"musnad\s+ahmad|riyadhus\s+shalihin|arba'?in\s+nawawi|"
+    r"diriwayatkan\s+oleh|"
+    r"rasulullah\s+(?:[^.!?\n]{0,45}?\s+)?bersabda|"
+    r"nabi\s+(?:[^.!?\n]{0,45}?\s+)?bersabda|"
+    r"hadit?s\s+(?:shahih|sahih|hasan|riwayat|nabi|rasulullah)"
+    r")\b",
+    re.IGNORECASE,
+)
+_ARABIC_PRESENTATION_FORMS = re.compile(r"[\uFB50-\uFDFF\uFE70-\uFEFE]")
+_ARABIC_SPAN = re.compile(
+    r"[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFE]+"
+    r"(?:\s+[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFE]+)*"
+)
+
+
+class AllowedDalilBundle(BaseModel):
+    verse_refs: list[str] = Field(default_factory=list)
+    hadith_refs: list[str] = Field(default_factory=list)
+    arabic_texts: list[str] = Field(default_factory=list)
+
 
 class LlmGuardContext(BaseModel):
     response_blocked: bool
@@ -105,6 +156,8 @@ class LlmGuardContext(BaseModel):
     recommended_action: str | None = None
     safety_level: str | None = None
     intent: str | None = None
+    allowed_dalil_bundle: AllowedDalilBundle | None = None
+    enforce_dalil_verification: bool = False
 
 
 class LlmGuardDecision(BaseModel):
@@ -118,6 +171,8 @@ def build_guard_context(
     *,
     intent: str,
     safety_level: str,
+    allowed_dalil_bundle: AllowedDalilBundle | None = None,
+    enforce_dalil_verification: bool = False,
 ) -> LlmGuardContext:
     return LlmGuardContext(
         response_blocked=decision.response_blocked,
@@ -130,6 +185,8 @@ def build_guard_context(
         recommended_action=decision.recommended_action,
         safety_level=safety_level,
         intent=intent,
+        allowed_dalil_bundle=allowed_dalil_bundle,
+        enforce_dalil_verification=enforce_dalil_verification,
     )
 
 
@@ -194,6 +251,8 @@ def validate_llm_response(
     response: LlmResponse,
     *,
     prohibited_actions: list[str] | tuple[str, ...] = (),
+    allowed_dalil_bundle: AllowedDalilBundle | None = None,
+    enforce_dalil_verification: bool = False,
 ) -> LlmResponse:
     if response.status not in {"success", "mock"}:
         if response.content:
@@ -208,6 +267,21 @@ def validate_llm_response(
                 "status": "empty",
                 "error_code": "empty_model_response",
                 "error_message": "Provider tidak menghasilkan konten yang dapat digunakan.",
+            }
+        )
+
+    if (
+        enforce_dalil_verification or allowed_dalil_bundle is not None
+    ) and _contains_unverified_dalil(content, allowed_dalil_bundle):
+        return response.model_copy(
+            update={
+                "content": "",
+                "status": "blocked",
+                "error_code": "unverified_dalil_in_llm_output",
+                "error_message": (
+                    "Respons Local LLM diblokir karena memuat kutipan dalil yang tidak "
+                    "terverifikasi pada korpus aplikasi."
+                ),
             }
         )
 
@@ -265,3 +339,82 @@ def _is_clear_safe_negation(sentence: str) -> bool:
     if _NEGATION_REVERSAL.search(sentence):
         return False
     return any(pattern.search(sentence) for pattern in _SAFE_NEGATION_PREFIXES)
+
+
+def _normalize_verse_ref(surah_raw: str, ayah_raw: str) -> str:
+    return f"{int(surah_raw)}:{int(ayah_raw)}"
+
+
+def _contains_unverified_dalil(
+    content: str,
+    bundle: AllowedDalilBundle | None,
+) -> bool:
+    if any(ord(ch) in FORBIDDEN_CONTROL_CODEPOINTS for ch in content):
+        return True
+    if _ARABIC_PRESENTATION_FORMS.search(content):
+        return True
+
+    allowed_verses: set[str] = set()
+    allowed_ayah_numbers: set[str] = set()
+    allowed_hadiths: set[str] = set()
+    allowed_arabic: set[str] = set()
+
+    if bundle is not None:
+        for ref in bundle.verse_refs:
+            parts = ref.strip().split(":", 1)
+            if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+                surah = str(int(parts[0]))
+                ayah = str(int(parts[1]))
+                allowed_verses.add(f"{surah}:{ayah}")
+                allowed_ayah_numbers.add(ayah)
+        allowed_hadiths = {
+            item.strip().lower() for item in bundle.hadith_refs if item.strip()
+        }
+        allowed_arabic = {
+            unicodedata.normalize("NFC", item).strip()
+            for item in bundle.arabic_texts
+            if item.strip()
+        }
+
+    has_quran_context = bool(_QURAN_CONTEXT_MENTION.search(content))
+    if has_quran_context and _MERGED_AYAH_RANGE.search(content):
+        return True
+
+    for prefix_match in _QURAN_PREFIX_MENTION.finditer(content):
+        ref_match = _QURAN_REF_WITH_NUMBERS.match(content, pos=prefix_match.start())
+        if ref_match is None:
+            return True
+        if _normalize_verse_ref(ref_match.group(1), ref_match.group(2)) not in allowed_verses:
+            return True
+
+    for match in _QURAN_REF_WITH_NUMBERS.finditer(content):
+        if _normalize_verse_ref(match.group(1), match.group(2)) not in allowed_verses:
+            return True
+
+    if has_quran_context:
+        for match in _BARE_SURAH_AYAH.finditer(content):
+            surah_num = int(match.group(1))
+            if 1 <= surah_num <= 114:
+                if _normalize_verse_ref(match.group(1), match.group(2)) not in allowed_verses:
+                    return True
+
+    for match in _AYAH_NUMBER_MENTION.finditer(content):
+        if str(int(match.group(1))) not in allowed_ayah_numbers:
+            return True
+
+    if _QURAN_CITATION_MENTION.search(content) and not allowed_verses:
+        return True
+
+    for hadith_match in _HADITH_CITATION_MENTION.finditer(content):
+        if not allowed_hadiths:
+            return True
+        window = content[hadith_match.start() : hadith_match.end() + 30].lower()
+        if not any(ref in window for ref in allowed_hadiths):
+            return True
+
+    for match in _ARABIC_SPAN.finditer(content):
+        span = unicodedata.normalize("NFC", match.group(0)).strip()
+        if span and span not in allowed_arabic:
+            return True
+
+    return False

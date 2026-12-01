@@ -167,6 +167,12 @@ class LocalLlmRouter:
                 prohibited_actions=(
                     guard_context.prohibited_actions if guard_context else ()
                 ),
+                allowed_dalil_bundle=(
+                    guard_context.allowed_dalil_bundle if guard_context else None
+                ),
+                enforce_dalil_verification=(
+                    guard_context.enforce_dalil_verification if guard_context else False
+                ),
             )
             last_response = response
 

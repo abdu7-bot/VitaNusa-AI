@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import asyncio
 import unittest
 
 from app.intent_router import detect_intent
+from app.llm.config import LocalLlmConfig
 from app.llm.guard import (
+    AllowedDalilBundle,
     LlmGuardContext,
     build_guard_context,
     evaluate_llm_guard,
@@ -11,6 +14,7 @@ from app.llm.guard import (
 )
 from app.llm.models import LlmRequest, LlmResponse
 from app.llm.prompts import build_system_prompt
+from app.llm.router import LocalLlmRouter
 from app.policy_engine import POLICY_ENGINE
 
 
@@ -228,6 +232,151 @@ class LlmPostResponseValidationTests(unittest.TestCase):
         )
         self.assertEqual(result.status, "failed")
         self.assertEqual(result.content, "")
+
+
+class _StubProvider:
+    name = "ollama"
+
+    def __init__(self, text: str) -> None:
+        self._text = text
+
+    async def generate(self, request: LlmRequest) -> LlmResponse:
+        return LlmResponse(provider="ollama", content=self._text, status="mock")
+
+
+class PostLlmDalilGuardTests(unittest.TestCase):
+    SYNTHETIC_ARABIC = "تجربة نص عربي موثق"
+
+    def _response(self, content: str) -> LlmResponse:
+        return LlmResponse(provider="ollama", content=content, status="success")
+
+    def test_quran_citation_blocked_when_bundle_empty(self) -> None:
+        for text in (
+            "Berdasarkan QS 2:168, makanlah yang baik.",
+            "Dalam Surah Al-Baqarah dijelaskan perintah tersebut.",
+        ):
+            with self.subTest(text=text):
+                result = validate_llm_response(
+                    self._response(text),
+                    allowed_dalil_bundle=AllowedDalilBundle(),
+                    enforce_dalil_verification=True,
+                )
+                self.assertEqual(result.status, "blocked")
+                self.assertEqual(result.content, "")
+                self.assertEqual(result.error_code, "unverified_dalil_in_llm_output")
+
+    def test_unlisted_verse_and_merged_range_blocked(self) -> None:
+        bundle = AllowedDalilBundle(
+            verse_refs=["2:168"],
+            arabic_texts=[self.SYNTHETIC_ARABIC],
+        )
+        for text in (
+            "Lihat juga QS 2:172 sebagai tambahan.",
+            "Rujukan gabungan QS 2:168-172 menegaskan hal ini.",
+            "Rujukan gabungan QS 2:168 dan 172 menegaskan hal ini.",
+            "Rujukan gabungan QS 2:168 sampai 172 menegaskan hal ini.",
+            "QS 2:168 dan Surah An-Nisa ayat 168.",
+            "QS 2:168 dan QS. Al-Baqarah (2): 172.",
+            "QS 2:168 dan Surah Al-Kahfi.",
+            "Pada Al-Qur'an (2:172) dijelaskan demikian.",
+            "Lihat ayat 172.",
+        ):
+            with self.subTest(text=text):
+                result = validate_llm_response(
+                    self._response(text),
+                    allowed_dalil_bundle=bundle,
+                    enforce_dalil_verification=True,
+                )
+                self.assertEqual(result.status, "blocked")
+                self.assertEqual(result.content, "")
+                self.assertEqual(result.error_code, "unverified_dalil_in_llm_output")
+
+    def test_hadith_citation_blocked_when_hadith_refs_empty(self) -> None:
+        bundle = AllowedDalilBundle(verse_refs=["2:168"])
+        for text in (
+            "HR. Bukhari menyebutkan keutamaan menjaga kesehatan.",
+            "HR Al-Bukhari menyebutkan adab makan.",
+            "Shahih Bukhari mencatat keutamaan ikhtiar.",
+            "Hadis riwayat Muslim menyebutkan hal ini.",
+            "Rasulullah shallallahu 'alaihi wasallam bersabda tentang kebersihan.",
+            "Nabi SAW bersabda agar menjaga makanan.",
+        ):
+            with self.subTest(text=text):
+                result = validate_llm_response(
+                    self._response(text),
+                    allowed_dalil_bundle=bundle,
+                    enforce_dalil_verification=True,
+                )
+                self.assertEqual(result.status, "blocked")
+                self.assertEqual(result.content, "")
+                self.assertEqual(result.error_code, "unverified_dalil_in_llm_output")
+
+    def test_multi_hadith_cannot_piggyback_on_single_allowed_hadith_ref(self) -> None:
+        bundle = AllowedDalilBundle(hadith_refs=["hr. bukhari 1"])
+        result = validate_llm_response(
+            self._response("HR. Bukhari 1 dan HR. Muslim 9999 menyebutkan hal ini."),
+            allowed_dalil_bundle=bundle,
+            enforce_dalil_verification=True,
+        )
+        self.assertEqual(result.status, "blocked")
+        self.assertEqual(result.content, "")
+        self.assertEqual(result.error_code, "unverified_dalil_in_llm_output")
+
+    def test_unverified_or_tampered_arabic_span_blocked(self) -> None:
+        bundle = AllowedDalilBundle(
+            verse_refs=["2:168"],
+            arabic_texts=[self.SYNTHETIC_ARABIC],
+        )
+        tampered = f"QS 2:168: {self.SYNTHETIC_ARABIC}\u064e"
+        fabricated = "QS 2:168: نص اخر غير موثق"
+        presentation_forms = "QS 2:168: \ufe8d\ufe91"
+        zero_width_obfuscated = f"QS 2:168: {self.SYNTHETIC_ARABIC}\u200b"
+        for text in (tampered, fabricated, presentation_forms, zero_width_obfuscated):
+            with self.subTest(text=text):
+                result = validate_llm_response(
+                    self._response(text),
+                    allowed_dalil_bundle=bundle,
+                    enforce_dalil_verification=True,
+                )
+                self.assertEqual(result.status, "blocked")
+                self.assertEqual(result.content, "")
+                self.assertEqual(result.error_code, "unverified_dalil_in_llm_output")
+
+    def test_exact_verified_dalil_match_is_allowed(self) -> None:
+        bundle = AllowedDalilBundle(
+            verse_refs=["2:168"],
+            arabic_texts=[self.SYNTHETIC_ARABIC],
+        )
+        content = (
+            f"Rujukan terverifikasi pada QS 2:168 berbunyi: {self.SYNTHETIC_ARABIC}. "
+            "Ini merupakan edukasi umum, bukan fatwa final."
+        )
+        result = validate_llm_response(
+            self._response(content),
+            allowed_dalil_bundle=bundle,
+            enforce_dalil_verification=True,
+        )
+        self.assertEqual(result.status, "success")
+        self.assertEqual(result.content, content)
+
+    def test_router_blocks_unverified_dalil_via_guard_context(self) -> None:
+        config = LocalLlmConfig(mode="mock", strategy="priority", provider="ollama")
+        router = LocalLlmRouter(
+            config=config,
+            providers={"ollama": _StubProvider("QS 2:255 menyatakan hal berikut.")},
+        )
+        context = safe_context(
+            allowed_dalil_bundle=AllowedDalilBundle(verse_refs=["2:168"]),
+            enforce_dalil_verification=True,
+        )
+        routed = asyncio.run(
+            router.route(safe_request(), provider="ollama", strategy="priority", guard_context=context)
+        )
+        self.assertIsNotNone(routed.response)
+        assert routed.response is not None
+        self.assertEqual(routed.response.status, "blocked")
+        self.assertEqual(routed.response.error_code, "unverified_dalil_in_llm_output")
+        self.assertTrue(routed.all_providers_failed)
 
 
 if __name__ == "__main__":
