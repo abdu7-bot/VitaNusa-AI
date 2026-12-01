@@ -353,7 +353,7 @@ class BuildIslamicCorpusTests(unittest.TestCase):
 
             manifest_json = json.loads((out_curated / "manifest.json").read_text(encoding="utf-8"))
             self.assertEqual(manifest_json["built_by"], "render-build-pipeline")
-            self.assertEqual(manifest_json["hadith_curation_reviewed_by"], "abdu7-bot (repository owner)")
+            self.assertEqual(manifest_json["hadith_curation_reviewed_by"], "Pemilik Repository VitaNusa (Human Owner)")
 
             conn = sqlite3.connect(out_curated / "islamic_core.sqlite")
             try:
@@ -363,7 +363,7 @@ class BuildIslamicCorpusTests(unittest.TestCase):
                         "SELECT DISTINCT verified_by FROM hadiths WHERE review_status='approved'"
                     ).fetchall()
                 }
-                self.assertEqual(verified_by_vals, {"abdu7-bot (repository owner)"})
+                self.assertEqual(verified_by_vals, {"Pemilik Repository VitaNusa (Human Owner)"})
                 single_grader_row = conn.execute(
                     "SELECT review_status, takhrij_notes, verified_by FROM hadiths WHERE hadith_id='abudawud:15'"
                 ).fetchone()
@@ -409,8 +409,8 @@ class BuildIslamicCorpusTests(unittest.TestCase):
 
             pins_ok = {
                 "schema_version": 1,
-                "reviewed_by": "abdu7-bot (repository owner)",
-                "reviewed_at": "2026-12-01T23:31:45+07:00",
+                "reviewed_by": "Pemilik Repository VitaNusa (Human Owner)",
+                "reviewed_at": "2026-12-02T00:21:36+07:00",
                 "files": {
                     "tanzil_uthmani": builder.compute_file_sha256(src / "quran-uthmani.txt"),
                     "tanzil_simple_clean": builder.compute_file_sha256(src / "quran-simple-clean.txt"),
@@ -438,7 +438,7 @@ class BuildIslamicCorpusTests(unittest.TestCase):
             self.assertEqual(rc, 0)
             manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
             self.assertEqual(manifest["built_by"], "render-build-pipeline")
-            self.assertEqual(manifest["source_pins_reviewed_by"], "abdu7-bot (repository owner)")
+            self.assertEqual(manifest["source_pins_reviewed_by"], "Pemilik Repository VitaNusa (Human Owner)")
 
             # Strict mode without --source-pins must fail closed.
             out_strict = root / "out-strict"
@@ -466,22 +466,152 @@ class BuildIslamicCorpusTests(unittest.TestCase):
             self.assertEqual(rc_mismatch, 1)
             self.assertFalse(out_bad.exists())
 
-            # Automated pipeline token inside reviewed_by must fail closed.
-            bot_pins = {**pins_ok, "reviewed_by": "render-build-pipeline"}
-            bot_pins_path = root / "bot-pins.json"
-            bot_pins_path.write_text(json.dumps(bot_pins), encoding="utf-8")
-            rc_bot = builder.main(
-                [
-                    "--source-dir",
-                    str(src),
-                    "--source-pins",
-                    str(bot_pins_path),
-                    "--output-dir",
-                    str(out_bad),
-                    "--allow-partial",
-                ]
+            # Bot and automated identities inside reviewed_by must fail closed in both manifests.
+            for bot_identity in (
+                "render-build-pipeline",
+                "abdu7-bot",
+                "abdu7-bot (repository owner)",
+                "github-actions[bot]",
+                "ci-bot",
+                "ai-reviewer",
+                "automated",
+            ):
+                bot_pins_path = root / "bot-pins.json"
+                bot_pins_path.write_text(
+                    json.dumps({**pins_ok, "reviewed_by": bot_identity}),
+                    encoding="utf-8",
+                )
+                self.assertEqual(
+                    builder.main(
+                        [
+                            "--source-dir",
+                            str(src),
+                            "--source-pins",
+                            str(bot_pins_path),
+                            "--output-dir",
+                            str(out_bad),
+                            "--allow-partial",
+                        ]
+                    ),
+                    1,
+                )
+
+    def test_min_graders_rejects_one_invalid_or_missing_and_bot_curation_fails(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "src"
+            hadith_dir = root / "hadith"
+            _write_synthetic_sources(src)
+            hadith_dir.mkdir(parents=True, exist_ok=True)
+
+            (hadith_dir / "ara-abudawud.min.json").write_text(
+                json.dumps(
+                    {
+                        "metadata": {"sections": {"1": "Sunan"}},
+                        "hadiths": [{"hadithnumber": 1, "text": "تجربة حديث سنن"}],
+                    }
+                ),
+                encoding="utf-8",
             )
-            self.assertEqual(rc_bot, 1)
+            (hadith_dir / "ind-abudawud.min.json").write_text(
+                json.dumps(
+                    {
+                        "metadata": {"sections": {"1": "Sunan"}},
+                        "hadiths": [
+                            {
+                                "hadithnumber": 1,
+                                "text": "Hadits dengan satu penilai saja.",
+                                "grades": [{"name": "Al-Albani", "grade": "Sahih"}],
+                                "reference": {"book": 1, "hadith": 1},
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            base_manifest = {
+                "schema_version": 1,
+                "reviewed_by": "Pemilik Repository VitaNusa (Human Owner)",
+                "reviewed_at": "2026-12-02T00:21:36+07:00",
+                "collections": {
+                    "abudawud": {
+                        "policy": "per_entry_grades_conservative",
+                    }
+                },
+            }
+
+            # Missing min_graders, 1, 0, -1, True, "2" must all fail closed with zero output.
+            invalid_specs = (
+                {},
+                {"min_graders": 1},
+                {"min_graders": 0},
+                {"min_graders": -1},
+                {"min_graders": True},
+                {"min_graders": "2"},
+            )
+            for idx, extra in enumerate(invalid_specs):
+                bad_manifest = {
+                    **base_manifest,
+                    "collections": {
+                        "abudawud": {**base_manifest["collections"]["abudawud"], **extra}
+                    },
+                }
+                manifest_path = root / f"invalid-min-{idx}.json"
+                manifest_path.write_text(json.dumps(bad_manifest), encoding="utf-8")
+                out_dir = root / f"out-invalid-{idx}"
+                rc = builder.main(
+                    [
+                        "--source-dir",
+                        str(src),
+                        "--hadith-dir",
+                        str(hadith_dir),
+                        "--hadith-curation-manifest",
+                        str(manifest_path),
+                        "--output-dir",
+                        str(out_dir),
+                        "--allow-partial",
+                    ]
+                )
+                self.assertEqual(rc, 1)
+                self.assertFalse(out_dir.exists())
+
+                with self.assertRaises(builder.CorpusBuildError):
+                    builder._classify_hadith_entry(
+                        "abudawud",
+                        [{"name": "Al-Albani", "grade": "Sahih"}],
+                        bad_manifest["collections"]["abudawud"],
+                        collection_title="Sunan Abi Dawud",
+                    )
+
+            # Bot reviewer in curation manifest must also fail closed.
+            bot_manifest = {
+                **base_manifest,
+                "reviewed_by": "abdu7-bot (repository owner)",
+                "collections": {
+                    "abudawud": {**base_manifest["collections"]["abudawud"], "min_graders": 2}
+                },
+            }
+            bot_manifest_path = root / "bot-curation.json"
+            bot_manifest_path.write_text(json.dumps(bot_manifest), encoding="utf-8")
+            out_bot = root / "out-bot"
+            self.assertEqual(
+                builder.main(
+                    [
+                        "--source-dir",
+                        str(src),
+                        "--hadith-dir",
+                        str(hadith_dir),
+                        "--hadith-curation-manifest",
+                        str(bot_manifest_path),
+                        "--output-dir",
+                        str(out_bot),
+                        "--allow-partial",
+                    ]
+                ),
+                1,
+            )
+            self.assertFalse(out_bot.exists())
 
 
 if __name__ == "__main__":

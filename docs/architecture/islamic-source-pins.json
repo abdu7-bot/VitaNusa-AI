@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "reviewed_by": "abdu7-bot (repository owner)",
-  "reviewed_at": "2026-12-01T23:31:45+07:00",
+  "reviewed_by": "Pemilik Repository VitaNusa (Human Owner)",
+  "reviewed_at": "2026-12-02T00:21:36+07:00",
   "review_basis": "Repository owner approved upstream edition coordinates, immutable Git commit revisions, and pinned SHA-256 reference digests for deterministic fail-closed verification prior to corpus ingestion.",
   "upstream_revisions": {
     "tanzil_editions": "tanzil.net (uthmani txt-2, simple-clean txt-2, id.indonesian, quran-data.xml) pinned by SHA-256",

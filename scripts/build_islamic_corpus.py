@@ -615,28 +615,56 @@ def fetch_hadith_sources(target_dir: Path) -> Path:
     return target_dir
 
 
-_AUTOMATED_REVIEWER_TOKENS = (
+_AUTOMATED_REVIEWER_SUBSTRINGS = (
     "pipeline",
     "render-build",
     "github-actions",
+    "actions-user",
     "automated",
     "builder",
-    "ci-runner",
-    "cron",
     "workflow",
+    "dependabot",
+    "renovate",
+    "noreply",
+    "localhost",
+)
+_AUTOMATED_REVIEWER_WORD_RE = re.compile(
+    r"(?:^|[^a-z0-9])(?:bot|ci|cd|auto|cron|script|runner|system|agent|llm|ai)(?:$|[^a-z0-9])",
+    re.IGNORECASE,
 )
 
 
 def _validate_human_reviewer(reviewer: object, *, context: str) -> str:
-    value = str(reviewer or "").strip()
+    if not isinstance(reviewer, str):
+        raise CorpusBuildError(f"{context} reviewed_by must be a non-empty string")
+    value = reviewer.strip()
     if not value:
         raise CorpusBuildError(f"{context} must record a non-empty human reviewed_by identity")
     lowered = value.lower()
-    if any(token in lowered for token in _AUTOMATED_REVIEWER_TOKENS):
+    if any(token in lowered for token in _AUTOMATED_REVIEWER_SUBSTRINGS) or _AUTOMATED_REVIEWER_WORD_RE.search(
+        lowered
+    ):
         raise CorpusBuildError(
-            f"{context} reviewed_by cannot be an automated build/pipeline identity: {value}"
+            f"{context} reviewed_by cannot be an automated or bot identity: {value}"
         )
     return value
+
+
+def _validate_min_graders(curation_entry: dict[str, object] | None, *, collection: str) -> int:
+    if not isinstance(curation_entry, dict) or "min_graders" not in curation_entry:
+        raise CorpusBuildError(
+            f"curation manifest for '{collection}' (per_entry_grades_conservative) must specify integer min_graders >= 2"
+        )
+    raw = curation_entry["min_graders"]
+    if isinstance(raw, bool) or not isinstance(raw, int):
+        raise CorpusBuildError(
+            f"curation manifest for '{collection}' min_graders must be an integer >= 2, got {raw!r}"
+        )
+    if raw < 2:
+        raise CorpusBuildError(
+            f"curation manifest for '{collection}' min_graders must be >= 2, got {raw}"
+        )
+    return raw
 
 
 def load_source_pins(pins_path: Path) -> tuple[dict[str, object], str]:
@@ -709,6 +737,11 @@ def load_hadith_curation_manifest(manifest_path: Path) -> tuple[dict[str, object
     collections = payload.get("collections")
     if not isinstance(collections, dict):
         raise CorpusBuildError("hadith curation manifest must declare collections")
+    for collection_name, entry in collections.items():
+        if not isinstance(entry, dict):
+            raise CorpusBuildError(f"curation entry for '{collection_name}' must be an object")
+        if str(entry.get("policy") or "").strip() == "per_entry_grades_conservative":
+            _validate_min_graders(entry, collection=str(collection_name))
     return payload, compute_file_sha256(manifest_path)
 
 
@@ -800,7 +833,7 @@ def _classify_hadith_entry(
             if scholar.strip()
         }
         if policy == "per_entry_grades_conservative":
-            min_graders = max(1, int((curation_entry or {}).get("min_graders", 2)))
+            min_graders = _validate_min_graders(curation_entry, collection=collection)
             if len(distinct_graders) < min_graders:
                 return (
                     final_grade,

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "reviewed_by": "abdu7-bot (repository owner)",
-  "reviewed_at": "2026-12-01T23:31:45+07:00",
+  "reviewed_by": "Pemilik Repository VitaNusa (Human Owner)",
+  "reviewed_at": "2026-12-02T00:21:36+07:00",
   "approval_basis": "Repository-owner collection policy approval over immutable upstream commits; per-entry Sunan ratings reflect upstream scholarly grades recorded by fawazahmed0/hadith-api (never automated build pipeline or LLM judgement).",
   "notes": "Explicit human curation manifest governing Kutubus Sittah ingestion. Sunan entries require at least min_graders=2 distinct recorded scholarly graders with zero daif/maudhu/unknown ratings; entries with fewer graders or disputed/weak/unknown ratings remain draft with full takhrij_notes preserved.",
   "collections": {
