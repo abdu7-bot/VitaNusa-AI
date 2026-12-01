@@ -12,7 +12,8 @@ Design constraints that come from governance, not from preference:
    those bytes back. The tool never runs `git reset --hard`, `git clean`,
    `git checkout --`, force-push, or any other destructive Git command. The only
    Git commands used are read-only: `rev-parse HEAD`, `branch --show-current`,
-   and `status --porcelain`.
+   `status --porcelain -z --untracked-files=all`, `ls-files -z`, and
+   `diff --cached --name-only -z`.
 2. **Explicit scope.** Only paths named on the command line are snapshotted and
    only paths recorded in the manifest are restored. Paths outside the
    repository, directories, and secret-bearing files are refused.
@@ -59,6 +60,7 @@ from pathlib import Path, PurePosixPath
 from typing import Callable, Iterable, Sequence
 
 SCHEMA = "vitanusa.checkpoint.v1"
+BASELINE_FORMAT_Z_V1 = "porcelain-z-v1"
 DEFAULT_STORE = Path.home() / ".local" / "state" / "vitanusa-agent" / "checkpoints"
 ID_PREFIX = "CP"
 
@@ -69,9 +71,30 @@ EXIT_ROLLBACK_FAILED = 3
 EXIT_BLOCKED = 4
 EXIT_DRIFT = 5
 
-SENSITIVE_NAMES = {".env", ".env.local", ".env.production"}
-SENSITIVE_SUFFIXES = {".pem", ".key"}
+SENSITIVE_NAMES = frozenset({".env", ".env.local", ".env.production"})
+SENSITIVE_SUFFIXES = frozenset({".pem", ".key"})
+BULK_IGNORED_DIRS = frozenset(
+    {
+        ".venv",
+        "venv",
+        "node_modules",
+        "__pycache__",
+        ".pytest_cache",
+        ".mypy_cache",
+        ".ruff_cache",
+        "dist",
+    }
+)
 TASK_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
+SHA256_HEX_PATTERN = re.compile(r"[0-9a-f]{64}\Z")
+VALID_UNMERGED_STATUS_CODES = frozenset({"DD", "AU", "UD", "UA", "DU", "AA", "UU"})
+VALID_GIT_STATUS_CODES = frozenset(
+    {"??", "!!"}
+    | VALID_UNMERGED_STATUS_CODES
+    | {f" {y}" for y in ("M", "T", "A", "D", "R", "C")}
+    | {f"{x}{y}" for x in ("M", "T", "A", "R", "C") for y in (" ", "M", "T", "D")}
+    | {"D "}
+)
 
 RESTORE_REASONS = ("manual", "worker-failure", "validation-failure", "blocked")
 ROLLBACK_CAUSES = ("worker-failure", "validation-failure", "blocked")
@@ -115,6 +138,11 @@ class GitState:
     status_porcelain: tuple[str, ...]
     ignored_porcelain: tuple[str, ...] = ()
     ignored_digests: tuple[tuple[str, str], ...] = ()
+    status_entries: tuple[tuple[str, str], ...] = ()
+    protected_ignored_markers: tuple[str, ...] = ()
+    protected_status_markers: tuple[tuple[str, str], ...] = ()
+    baseline_format: str = "legacy"
+    baseline_load_issues: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -131,14 +159,25 @@ class Checkpoint:
     entries: tuple[FileSnapshot, ...]
 
     def to_json(self) -> str:
+        safe_git, _ = _sanitize_git_state(self.git, record_modern_issues=True)
+        safe_issues = list(
+            dict.fromkeys(_sanitize_issue_message(item) for item in safe_git.baseline_load_issues)
+        )
         payload = asdict(self)
         payload["schema"] = SCHEMA
         payload["git"] = {
-            "head": self.git.head,
-            "branch": self.git.branch,
-            "status_porcelain": list(self.git.status_porcelain),
-            "ignored_porcelain": list(self.git.ignored_porcelain),
-            "ignored_digests": [list(item) for item in self.git.ignored_digests],
+            "head": safe_git.head,
+            "branch": safe_git.branch,
+            "baseline_format": safe_git.baseline_format,
+            "status_porcelain": list(safe_git.status_porcelain),
+            "status_entries": [list(item) for item in safe_git.status_entries],
+            "ignored_porcelain": list(safe_git.ignored_porcelain),
+            "ignored_digests": [list(item) for item in safe_git.ignored_digests],
+            "protected_ignored_markers": list(safe_git.protected_ignored_markers),
+            "protected_status_markers": [
+                list(item) for item in safe_git.protected_status_markers
+            ],
+            "baseline_load_issues": safe_issues,
         }
         payload["entries"] = [asdict(entry) for entry in self.entries]
         return json.dumps(payload, indent=2, sort_keys=True) + "\n"
@@ -257,37 +296,228 @@ def _is_within(child: Path, parent: Path) -> bool:
     return True
 
 
-def _is_sensitive(relative: Path) -> bool:
-    name = relative.name
+def _is_sensitive(relative: Path | PurePosixPath) -> bool:
+    name = relative.name.lower()
     if name in SENSITIVE_NAMES or name.startswith(".env."):
         return True
     return relative.suffix.lower() in SENSITIVE_SUFFIXES
 
 
-def _run_git(repo_root: Path, arguments: Sequence[str]) -> str | None:
-    """Run a read-only Git command and return stdout, or None when unavailable."""
+def _is_valid_git_status_code(xy: str) -> bool:
+    return isinstance(xy, str) and xy in VALID_GIT_STATUS_CODES
 
-    try:
-        completed = subprocess.run(
-            ["git", *arguments],
-            cwd=str(repo_root),
-            capture_output=True,
-            text=True,
-            check=False,
+
+def _is_valid_marker(marker: str) -> bool:
+    return isinstance(marker, str) and bool(SHA256_HEX_PATTERN.fullmatch(marker))
+
+
+def _redacted_sensitive_label(relative: str) -> str:
+    """Return an opaque, path-only label for runtime reports without exposing raw filenames."""
+
+    return f"<redacted-sensitive:{_protected_path_marker(relative)[:12]}>"
+
+
+def _path_is_sensitive(path: str) -> bool:
+    """True if `path` (including legacy quoted/escaped or rename syntax) refers to a sensitive file."""
+
+    if not isinstance(path, str):
+        return False
+    segments = path.split(" -> ") if " -> " in path else [path]
+    for segment in segments:
+        cleaned = segment.strip()
+        if not cleaned:
+            continue
+        candidates = {
+            cleaned.rstrip("/"),
+            cleaned.replace('\\"', '"').strip('"').rstrip("/"),
+        }
+        for candidate in candidates:
+            if candidate and _is_sensitive(PurePosixPath(candidate)):
+                return True
+    return False
+
+
+def _line_contains_sensitive_path(line: str) -> bool:
+    """True when a porcelain status line references a sensitive filename."""
+
+    if not isinstance(line, str):
+        return False
+    if len(line) >= 4 and line[2] == " ":
+        if _path_is_sensitive(line[3:]):
+            return True
+    if _path_is_sensitive(line):
+        return True
+    for token in line.split():
+        if _path_is_sensitive(token):
+            return True
+    return False
+
+
+def _text_mentions_sensitive_path(text: str) -> bool:
+    """True if arbitrary diagnostic/issue text contains a sensitive filename token."""
+
+    if not isinstance(text, str) or not text:
+        return False
+    if _line_contains_sensitive_path(text):
+        return True
+    for token in text.split():
+        cleaned = token.strip(".,;:()[]{}'\"")
+        if cleaned and _path_is_sensitive(cleaned):
+            return True
+    return False
+
+
+def _sanitize_issue_message(message: str) -> str:
+    """Ensure persisted baseline_load_issues entries never disclose sensitive filenames."""
+
+    text = message.strip() if isinstance(message, str) else ""
+    if not text:
+        return "malformed baseline_load_issues entry"
+    if _text_mentions_sensitive_path(text):
+        return "redacted baseline load issue involving sensitive path"
+    return text
+
+
+def _sanitize_diagnostic_message(error: BaseException) -> str:
+    """Return a concise exception diagnostic without exposing raw sensitive filenames."""
+
+    raw = str(error).strip()
+    if not raw:
+        return type(error).__name__
+    if _text_mentions_sensitive_path(raw):
+        return (
+            f"{type(error).__name__}: repository state classification error "
+            "(diagnostic redacted to avoid exposing sensitive path)"
         )
-    except OSError:
+    return f"{type(error).__name__}: {raw}"
+
+
+def _normalise_git_path(path: str) -> str:
+    """Normalise a Git POSIX path without stripping whitespace, quotes, or dir slash."""
+
+    trailing_slash = path.endswith("/")
+    stripped = path.rstrip("/")
+    if not stripped:
+        return ""
+    normalised = PurePosixPath(stripped).as_posix()
+    return f"{normalised}/" if trailing_slash else normalised
+
+
+def _validate_git_path(raw_path: str) -> tuple[str | None, str | None]:
+    """Validate a Git relative path before and after normalisation without exposing raw path text."""
+
+    if not isinstance(raw_path, str) or not raw_path:
+        return None, "empty path"
+    if "\x00" in raw_path:
+        return None, "NUL byte in path"
+    if raw_path.startswith("/"):
+        return None, "absolute path is not allowed"
+    if raw_path.endswith("//"):
+        return None, "trailing double slash is not allowed"
+    raw_stripped = raw_path.rstrip("/")
+    if not raw_stripped:
+        return None, "path becomes empty after stripping trailing slashes"
+    raw_parts = raw_stripped.split("/")
+    if any(part in {"", ".", ".."} for part in raw_parts):
+        return None, "unsafe or non-canonical path component before normalisation"
+
+    normalised = _normalise_git_path(raw_path)
+    if not normalised or normalised.startswith("/"):
+        return None, "path becomes empty or absolute after normalisation"
+    norm_stripped = normalised.rstrip("/")
+    if not norm_stripped or norm_stripped == ".":
+        return None, "path resolves to empty or current directory after normalisation"
+    norm_pure = PurePosixPath(norm_stripped)
+    if norm_pure.is_absolute() or not norm_pure.parts:
+        return None, "invalid normalised path"
+    if any(part in {"", ".", ".."} for part in norm_pure.parts):
+        return None, "unsafe normalised path component"
+    if normalised != raw_path:
+        return None, "path changed under normalisation"
+    return normalised, None
+
+
+def _bulk_ignored_root(relative: str) -> str | None:
+    """Return the enclosing bulk-ignored directory prefix (e.g. '.venv/'), or None."""
+
+    stripped = relative.rstrip("/")
+    if not stripped:
         return None
-    if completed.returncode != 0:
-        return None
-    return completed.stdout
+    parts = PurePosixPath(stripped).parts
+    for index, part in enumerate(parts):
+        if part in BULK_IGNORED_DIRS:
+            return "/".join(parts[: index + 1]) + "/"
+    return None
+
+
+def _is_bulk_ignored(relative: str) -> bool:
+    return _bulk_ignored_root(relative) is not None
+
+
+def _protected_path_marker(relative: str) -> str:
+    """Return an opaque manifest marker for a protected path without storing its name."""
+
+    return _sha256(f"protected-path:{relative}".encode("utf-8"))
+
+
+def _parse_porcelain_z(raw: str) -> tuple[tuple[str, str], ...]:
+    """Parse `git status --porcelain -z` into lossless `(xy, path)` pairs."""
+
+    if not raw:
+        return ()
+    tokens = raw.split("\0")
+    if tokens and tokens[-1] == "":
+        tokens.pop()
+    entries: list[tuple[str, str]] = []
+    index = 0
+    while index < len(tokens):
+        record = tokens[index]
+        index += 1
+        if not record:
+            continue
+        if len(record) < 4 or record[2] != " ":
+            raise CheckpointError("malformed git status --porcelain -z record")
+        xy = record[:2]
+        if not _is_valid_git_status_code(xy):
+            raise CheckpointError(f"invalid git status code in --porcelain -z record: {xy!r}")
+        path, path_error = _validate_git_path(record[3:])
+        if path_error is not None or path is None:
+            raise CheckpointError(
+                f"invalid path in git status --porcelain -z record: {path_error}"
+            )
+        entries.append((xy, path))
+        if "R" in xy or "C" in xy:
+            if index >= len(tokens):
+                raise CheckpointError(
+                    "incomplete rename/copy record in git status -z"
+                )
+            index += 1
+    return tuple(entries)
+
+
+def _parse_nul_paths(raw: str) -> list[str]:
+    """Parse NUL-delimited Git path output (`-z`) without losing special characters."""
+
+    if not raw:
+        return []
+    tokens = raw.split("\0")
+    if tokens and tokens[-1] == "":
+        tokens.pop()
+    paths: list[str] = []
+    for token in tokens:
+        if not token:
+            continue
+        normalised = _normalise_git_path(token)
+        if normalised:
+            paths.append(normalised)
+    return paths
 
 
 def _run_git_or_raise(repo_root: Path, arguments: Sequence[str]) -> str:
     """Run a read-only Git command and raise CheckpointError on failure.
 
-    Unlike `_run_git`, this helper treats a Git error as a hard failure.
-    Discovery functions must use this helper so a Git error cannot be
-    silently treated as "no changes found" and produce a false "restored".
+    All safety-critical Git queries use this helper so a Git error can never be
+    silently treated as a clean tree or "no changes found".
     """
 
     try:
@@ -310,52 +540,125 @@ def _run_git_or_raise(repo_root: Path, arguments: Sequence[str]) -> str:
     return completed.stdout
 
 
-def read_git_state(repo_root: Path) -> GitState:
-    """Collect the read-only Git facts recorded with every checkpoint."""
+def _fingerprint_ignored_path(repo_root: Path, candidate: str) -> str:
+    """Fingerprint one non-sensitive, non-bulk ignored file or symlink; fail closed."""
 
-    head = (_run_git(repo_root, ["rev-parse", "HEAD"]) or "").strip() or None
-    branch = (_run_git(repo_root, ["branch", "--show-current"]) or "").strip() or None
-    status_text = _run_git(repo_root, ["status", "--porcelain"]) or ""
-    # Also capture ignored files at checkpoint time for baseline comparison
-    ignored_text = _run_git_or_raise(
-        repo_root, ["ls-files", "--others", "--ignored", "--exclude-standard"]
+    target = repo_root / candidate
+    try:
+        if target.is_symlink():
+            link_target = os.readlink(target)
+            return _sha256(link_target.encode("utf-8"))
+        if target.is_file():
+            return _sha256(target.read_bytes())
+        raise CheckpointError(
+            f"cannot fingerprint ignored baseline path {candidate}: "
+            "not a regular file or symlink"
+        )
+    except CheckpointError:
+        raise
+    except OSError as error:
+        raise CheckpointError(
+            f"cannot fingerprint ignored baseline path {candidate}: {error}"
+        ) from error
+
+
+def read_git_state(
+    repo_root: Path,
+    *,
+    scope_directories: Sequence[str] | None = None,
+) -> GitState:
+    """Collect the read-only Git facts recorded with every checkpoint.
+
+    Required Git baseline queries fail closed (`CheckpointError`). Sensitive
+    files (`.env`, `.env.*`, `*.pem`, `*.key`)—whether ignored or reported by
+    `git status`—are never read, content-hashed, or recorded by raw filename
+    in the manifest; only opaque path markers (`protected_ignored_markers` and
+    `protected_status_markers`) are stored so pre-existing protected paths stay
+    excluded from purge decisions. Bulk ignored directories (`.venv`, `venv`,
+    `node_modules`, `__pycache__`, `.pytest_cache`, `.mypy_cache`,
+    `.ruff_cache`, `dist`) are recorded at directory level only and never
+    recursively fingerprinted.
+    """
+
+    head = _run_git_or_raise(repo_root, ["rev-parse", "HEAD"]).strip()
+    if not head:
+        raise CheckpointError("git rev-parse HEAD returned empty output")
+    branch_raw = _run_git_or_raise(repo_root, ["branch", "--show-current"]).strip()
+    branch = branch_raw or None
+    status_raw = _run_git_or_raise(
+        repo_root, ["status", "--porcelain", "-z", "--untracked-files=all"]
     )
-    ignored_lines = tuple(line for line in ignored_text.splitlines() if line.strip())
-    # Capture fingerprints of ignored files so content changes can be detected.
-    # A failure to fingerprint any ignored file is a hard error: the baseline
-    # must be complete or subsequent rollback cannot distinguish worker output
-    # from pre-existing state.
-    ignored_digests: list[tuple[str, str]] = []
-    for line in ignored_lines:
-        candidate = line.strip().strip('"')
-        if not candidate:
+    raw_status_entries = _parse_porcelain_z(status_raw)
+    status_entries_public: list[tuple[str, str]] = []
+    protected_status_markers: list[tuple[str, str]] = []
+    protected_status_seen: set[tuple[str, str]] = set()
+    for xy, path in raw_status_entries:
+        if _is_sensitive(PurePosixPath(path.rstrip("/"))):
+            marker_entry = (xy, _protected_path_marker(path))
+            if marker_entry not in protected_status_seen:
+                protected_status_seen.add(marker_entry)
+                protected_status_markers.append(marker_entry)
             continue
-        target = repo_root / candidate
-        try:
-            if target.is_symlink():
-                link_target = os.readlink(target)
-                payload = link_target.encode("utf-8")
-                ignored_digests.append((candidate, _sha256(payload)))
-            elif target.is_file():
-                data = target.read_bytes()
-                ignored_digests.append((candidate, _sha256(data)))
-            else:
-                raise CheckpointError(
-                    f"cannot fingerprint ignored baseline path {candidate}: "
-                    f"not a regular file or symlink"
-                )
-        except CheckpointError:
-            raise
-        except OSError as error:
-            raise CheckpointError(
-                f"cannot fingerprint ignored baseline path {candidate}: {error}"
-            ) from error
+        status_entries_public.append((xy, path))
+    status_entries = tuple(status_entries_public)
+    status_porcelain = tuple(f"{xy} {path}" for xy, path in status_entries)
+
+    directories = list(scope_directories) if scope_directories is not None else ["."]
+    ignored_raw = _run_git_or_raise(
+        repo_root,
+        [
+            "ls-files",
+            "-z",
+            "--others",
+            "--ignored",
+            "--exclude-standard",
+            "--directory",
+            "--",
+            *directories,
+        ],
+    )
+    ignored_candidates = _parse_nul_paths(ignored_raw)
+
+    ignored_recorded: list[str] = []
+    ignored_seen: set[str] = set()
+    ignored_digests: list[tuple[str, str]] = []
+    protected_markers: list[str] = []
+    protected_seen: set[str] = set()
+
+    for candidate in ignored_candidates:
+        bulk_root = _bulk_ignored_root(candidate)
+        if bulk_root is not None:
+            if bulk_root not in ignored_seen:
+                ignored_seen.add(bulk_root)
+                ignored_recorded.append(bulk_root)
+            continue
+        if _is_sensitive(PurePosixPath(candidate.rstrip("/"))):
+            marker = _protected_path_marker(candidate)
+            if marker not in protected_seen:
+                protected_seen.add(marker)
+                protected_markers.append(marker)
+            continue
+        if candidate.endswith("/"):
+            if candidate not in ignored_seen:
+                ignored_seen.add(candidate)
+                ignored_recorded.append(candidate)
+            continue
+        if candidate not in ignored_seen:
+            ignored_seen.add(candidate)
+            ignored_recorded.append(candidate)
+        digest = _fingerprint_ignored_path(repo_root, candidate)
+        ignored_digests.append((candidate, digest))
+
     return GitState(
         head=head,
         branch=branch,
-        status_porcelain=tuple(line for line in status_text.splitlines() if line.strip()),
-        ignored_porcelain=ignored_lines,
+        status_porcelain=status_porcelain,
+        ignored_porcelain=tuple(ignored_recorded),
         ignored_digests=tuple(ignored_digests),
+        status_entries=status_entries,
+        protected_ignored_markers=tuple(protected_markers),
+        protected_status_markers=tuple(protected_status_markers),
+        baseline_format=BASELINE_FORMAT_Z_V1,
     )
 
 
@@ -443,9 +746,7 @@ def resolve_scoped_path(root: Path, raw_path: str) -> Path:
 
     absolute = normalised
     if _is_sensitive(relative):
-        raise CheckpointError(
-            f"refusing to snapshot a secret-bearing path: {relative.as_posix()}"
-        )
+        raise CheckpointError("refusing to snapshot a secret-bearing path")
     if absolute.is_dir():
         raise CheckpointError(
             f"scoped path is a directory, name each file explicitly: {relative.as_posix()}"
@@ -537,6 +838,16 @@ def create_checkpoint(
     if not scoped:
         raise CheckpointError("at least one --path is required to create a checkpoint")
 
+    root_resolved = root.resolve()
+    scope_directories = sorted(
+        {
+            PurePosixPath(absolute.relative_to(root_resolved).as_posix()).parent.as_posix()
+            for absolute in scoped
+        }
+        or {"."}
+    )
+    git_state = read_git_state(root, scope_directories=scope_directories)
+
     checkpoint_id = _next_checkpoint_id(store_root, task)
     blob_dir = store_root / checkpoint_id / "blobs"
     blob_dir.mkdir(parents=True, exist_ok=True)
@@ -550,7 +861,7 @@ def create_checkpoint(
         store=str(store_root),
         repo_root=str(root),
         note=note,
-        git=read_git_state(root),
+        git=git_state,
         entries=entries,
     )
     manifest_path = store_root / checkpoint_id / "manifest.json"
@@ -590,6 +901,141 @@ def list_checkpoints(store: Path | str | None = None) -> list[Checkpoint]:
     return checkpoints
 
 
+def _sanitize_git_state(
+    git_state: GitState,
+    *,
+    record_modern_issues: bool = False,
+) -> tuple[GitState, tuple[str, ...]]:
+    """Redact any raw sensitive filenames from GitState without reading file contents.
+
+    Sensitive paths in `status_entries`, `status_porcelain`, `ignored_porcelain`,
+    and `ignored_digests` are stripped and replaced with opaque path-only markers
+    (`protected_status_markers` / `protected_ignored_markers`) when their status
+    code and path can be safely validated. Legacy digests for sensitive ignored
+    files are always dropped.
+    """
+
+    issues = list(git_state.baseline_load_issues)
+    is_modern = git_state.baseline_format == BASELINE_FORMAT_Z_V1
+
+    protected_status_list: list[tuple[str, str]] = []
+    protected_status_seen: set[tuple[str, str]] = set()
+    for xy, marker in git_state.protected_status_markers:
+        entry = (xy, marker)
+        if entry not in protected_status_seen:
+            protected_status_seen.add(entry)
+            protected_status_list.append(entry)
+
+    protected_ignored_list: list[str] = []
+    protected_ignored_seen: set[str] = set()
+    for marker in git_state.protected_ignored_markers:
+        if marker not in protected_ignored_seen:
+            protected_ignored_seen.add(marker)
+            protected_ignored_list.append(marker)
+
+    def _add_status_marker(xy: str, path: str) -> None:
+        if not _is_valid_git_status_code(xy):
+            issues.append("sensitive baseline status entry has invalid git status code")
+            return
+        normalised, path_error = _validate_git_path(path)
+        if path_error is not None or normalised is None:
+            issues.append(f"sensitive baseline status entry has invalid path: {path_error}")
+            return
+        marker_entry = (xy, _protected_path_marker(normalised))
+        if marker_entry not in protected_status_seen:
+            protected_status_seen.add(marker_entry)
+            protected_status_list.append(marker_entry)
+
+    def _add_ignored_marker(path: str) -> None:
+        normalised, path_error = _validate_git_path(path)
+        if path_error is not None or normalised is None:
+            issues.append(f"sensitive baseline ignored path is invalid: {path_error}")
+            return
+        marker = _protected_path_marker(normalised)
+        if marker not in protected_ignored_seen:
+            protected_ignored_seen.add(marker)
+            protected_ignored_list.append(marker)
+
+    clean_status_entries: list[tuple[str, str]] = []
+    for xy, path in git_state.status_entries:
+        if _path_is_sensitive(path):
+            _add_status_marker(xy, path)
+            if record_modern_issues and is_modern:
+                issues.append(
+                    "modern baseline contained unsafe raw sensitive status_entries item"
+                )
+            continue
+        clean_status_entries.append((xy, path))
+
+    clean_status_porcelain: list[str] = []
+    for line in git_state.status_porcelain:
+        if _line_contains_sensitive_path(line):
+            if record_modern_issues and is_modern:
+                issues.append(
+                    "modern baseline contained unsafe raw sensitive status_porcelain line"
+                )
+            if len(line) >= 4 and line[2] == " ":
+                xy = line[:2]
+                raw_candidate = line[3:]
+                if _is_ambiguous_legacy_porcelain_path(raw_candidate):
+                    issues.append(
+                        "baseline contained ambiguous legacy quoted/escaped sensitive status line"
+                    )
+                else:
+                    candidate = (
+                        raw_candidate.split(" -> ", 1)[1]
+                        if " -> " in raw_candidate
+                        else raw_candidate
+                    )
+                    if _path_is_sensitive(candidate):
+                        _add_status_marker(xy, candidate)
+                    else:
+                        issues.append(
+                            "baseline contained sensitive rename/status line requiring manual review"
+                        )
+            else:
+                issues.append("baseline contained malformed sensitive status line")
+            continue
+        clean_status_porcelain.append(line)
+
+    clean_ignored_porcelain: list[str] = []
+    for item in git_state.ignored_porcelain:
+        if _path_is_sensitive(item):
+            _add_ignored_marker(item)
+            if record_modern_issues and is_modern:
+                issues.append(
+                    "modern baseline contained unsafe raw sensitive ignored_porcelain item"
+                )
+            continue
+        clean_ignored_porcelain.append(item)
+
+    clean_ignored_digests: list[tuple[str, str]] = []
+    for path, digest in git_state.ignored_digests:
+        if _path_is_sensitive(path):
+            _add_ignored_marker(path)
+            if record_modern_issues and is_modern:
+                issues.append(
+                    "modern baseline contained unsafe raw sensitive ignored_digests item"
+                )
+            continue
+        clean_ignored_digests.append((path, digest))
+
+    deduped_issues = tuple(dict.fromkeys(_sanitize_issue_message(item) for item in issues))
+    sanitized = GitState(
+        head=git_state.head,
+        branch=git_state.branch,
+        status_porcelain=tuple(clean_status_porcelain),
+        ignored_porcelain=tuple(clean_ignored_porcelain),
+        ignored_digests=tuple(clean_ignored_digests),
+        status_entries=tuple(clean_status_entries),
+        protected_ignored_markers=tuple(protected_ignored_list),
+        protected_status_markers=tuple(protected_status_list),
+        baseline_format=git_state.baseline_format,
+        baseline_load_issues=deduped_issues,
+    )
+    return sanitized, deduped_issues
+
+
 def load_checkpoint(raw: str) -> Checkpoint:
     """Parse a manifest document into a `Checkpoint`."""
 
@@ -600,7 +1046,11 @@ def load_checkpoint(raw: str) -> Checkpoint:
     if not isinstance(payload, dict) or payload.get("schema") != SCHEMA:
         raise CheckpointError(f"checkpoint manifest schema must be {SCHEMA}")
 
-    git_payload = payload.get("git") or {}
+    git_payload = payload.get("git")
+    if git_payload is None:
+        git_payload = {}
+    if not isinstance(git_payload, dict):
+        raise CheckpointError("checkpoint manifest git metadata must be a JSON object")
     entries_payload = payload.get("entries") or []
     try:
         entries = tuple(
@@ -618,6 +1068,176 @@ def load_checkpoint(raw: str) -> Checkpoint:
     except (KeyError, TypeError) as error:
         raise CheckpointError(f"checkpoint manifest entry is malformed: {error}") from error
 
+    load_issues: list[str] = []
+    has_explicit_status_entries = (
+        "status_entries" in git_payload
+        and isinstance(git_payload.get("status_entries"), list)
+    )
+    has_explicit_status_porcelain = (
+        "status_porcelain" in git_payload
+        and isinstance(git_payload.get("status_porcelain"), list)
+    )
+    raw_baseline_format = git_payload.get("baseline_format")
+    if raw_baseline_format == BASELINE_FORMAT_Z_V1:
+        if has_explicit_status_entries and has_explicit_status_porcelain:
+            baseline_format = BASELINE_FORMAT_Z_V1
+        else:
+            baseline_format = "incomplete"
+            if not has_explicit_status_entries:
+                load_issues.append(
+                    "checkpoint manifest is missing explicit status_entries metadata; "
+                    "baseline completeness cannot be verified"
+                )
+            if not has_explicit_status_porcelain:
+                load_issues.append(
+                    "checkpoint manifest is missing explicit status_porcelain metadata; "
+                    "baseline completeness cannot be verified"
+                )
+    elif raw_baseline_format == "incomplete":
+        baseline_format = "incomplete"
+    elif raw_baseline_format is None or raw_baseline_format == "legacy":
+        baseline_format = "legacy"
+    else:
+        baseline_format = "incomplete"
+        load_issues.append("unsupported or malformed checkpoint baseline_format")
+
+    if "baseline_load_issues" in git_payload:
+        raw_load_issues = git_payload.get("baseline_load_issues")
+        if raw_load_issues is None or not isinstance(raw_load_issues, list):
+            load_issues.append(
+                "checkpoint manifest baseline_load_issues must be a list of non-empty strings"
+            )
+        else:
+            for idx, item in enumerate(raw_load_issues):
+                if not isinstance(item, str) or not item.strip():
+                    load_issues.append(f"malformed baseline_load_issues item at index {idx}")
+                    continue
+                load_issues.append(_sanitize_issue_message(item))
+    elif baseline_format == "incomplete" and not load_issues:
+        load_issues.append(
+            "incomplete checkpoint manifest is missing baseline_load_issues metadata"
+        )
+
+    if baseline_format == "incomplete" and not load_issues:
+        load_issues.append(
+            "incomplete checkpoint manifest cannot establish baseline validity"
+        )
+
+    raw_status_entries = git_payload.get("status_entries") if has_explicit_status_entries else []
+    raw_status_porcelain = git_payload.get("status_porcelain")
+    if raw_status_porcelain is None:
+        raw_status_porcelain = []
+    elif not isinstance(raw_status_porcelain, list):
+        load_issues.append("checkpoint manifest status_porcelain must be a list")
+        raw_status_porcelain = []
+
+    raw_protected_status = git_payload.get("protected_status_markers")
+    if raw_protected_status is None:
+        raw_protected_status = []
+    if not isinstance(raw_protected_status, list):
+        raise CheckpointError("checkpoint manifest protected_status_markers must be a list")
+
+    raw_protected_ignored = git_payload.get("protected_ignored_markers")
+    if raw_protected_ignored is None:
+        raw_protected_ignored = []
+    elif not isinstance(raw_protected_ignored, list):
+        load_issues.append("checkpoint manifest protected_ignored_markers must be a list")
+        raw_protected_ignored = []
+
+    raw_ignored_porcelain = git_payload.get("ignored_porcelain")
+    if raw_ignored_porcelain is None:
+        raw_ignored_porcelain = []
+    elif not isinstance(raw_ignored_porcelain, list):
+        load_issues.append("checkpoint manifest ignored_porcelain must be a list")
+        raw_ignored_porcelain = []
+
+    raw_ignored_digests = git_payload.get("ignored_digests")
+    if raw_ignored_digests is None:
+        raw_ignored_digests = []
+    elif not isinstance(raw_ignored_digests, list):
+        load_issues.append("checkpoint manifest ignored_digests must be a list")
+        raw_ignored_digests = []
+
+    parsed_status_entries: list[tuple[str, str]] = []
+    for idx, item in enumerate(raw_status_entries):
+        if (
+            not isinstance(item, (list, tuple))
+            or len(item) != 2
+            or not isinstance(item[0], str)
+            or not isinstance(item[1], str)
+        ):
+            load_issues.append(f"malformed status_entries item at index {idx}")
+            continue
+        parsed_status_entries.append((item[0], item[1]))
+
+    parsed_status_porcelain: list[str] = []
+    for idx, item in enumerate(raw_status_porcelain):
+        if not isinstance(item, str):
+            load_issues.append(f"malformed status_porcelain item at index {idx}")
+            continue
+        parsed_status_porcelain.append(item)
+
+    parsed_ignored_porcelain: list[str] = []
+    for idx, item in enumerate(raw_ignored_porcelain):
+        if not isinstance(item, str):
+            load_issues.append(f"malformed ignored_porcelain item at index {idx}")
+            continue
+        parsed_ignored_porcelain.append(item)
+
+    parsed_ignored_digests: list[tuple[str, str]] = []
+    for idx, item in enumerate(raw_ignored_digests):
+        if (
+            not isinstance(item, (list, tuple))
+            or len(item) != 2
+            or not isinstance(item[0], str)
+            or not isinstance(item[1], str)
+        ):
+            load_issues.append(f"malformed ignored_digests item at index {idx}")
+            continue
+        parsed_ignored_digests.append((item[0], item[1]))
+
+    parsed_protected_ignored: list[str] = []
+    for idx, item in enumerate(raw_protected_ignored):
+        if not isinstance(item, str):
+            load_issues.append(f"malformed protected_ignored_markers item at index {idx}")
+            continue
+        parsed_protected_ignored.append(item)
+
+    parsed_protected_status: list[tuple[str, str]] = []
+    for idx, item in enumerate(raw_protected_status):
+        if (
+            not isinstance(item, (list, tuple))
+            or len(item) != 2
+            or not isinstance(item[0], str)
+            or not isinstance(item[1], str)
+        ):
+            load_issues.append(f"malformed protected_status_markers item at index {idx}")
+            continue
+        parsed_protected_status.append((item[0], item[1]))
+
+    raw_head = git_payload.get("head")
+    if raw_head is not None and not isinstance(raw_head, str):
+        load_issues.append("checkpoint manifest git head must be a string or null")
+        raw_head = None
+
+    raw_branch = git_payload.get("branch")
+    if raw_branch is not None and not isinstance(raw_branch, str):
+        raw_branch = None
+
+    raw_git = GitState(
+        head=raw_head,
+        branch=raw_branch,
+        status_porcelain=tuple(parsed_status_porcelain),
+        ignored_porcelain=tuple(parsed_ignored_porcelain),
+        ignored_digests=tuple(parsed_ignored_digests),
+        status_entries=tuple(parsed_status_entries),
+        protected_ignored_markers=tuple(parsed_protected_ignored),
+        protected_status_markers=tuple(parsed_protected_status),
+        baseline_format=baseline_format,
+        baseline_load_issues=tuple(load_issues),
+    )
+    sanitized_git, _ = _sanitize_git_state(raw_git, record_modern_issues=True)
+
     return Checkpoint(
         checkpoint_id=str(payload.get("checkpoint_id") or ""),
         task_id=str(payload.get("task_id") or ""),
@@ -625,15 +1245,7 @@ def load_checkpoint(raw: str) -> Checkpoint:
         store=str(payload.get("store") or ""),
         repo_root=str(payload.get("repo_root") or ""),
         note=str(payload.get("note") or ""),
-        git=GitState(
-            head=git_payload.get("head"),
-            branch=git_payload.get("branch"),
-            status_porcelain=tuple(git_payload.get("status_porcelain") or []),
-            ignored_porcelain=tuple(git_payload.get("ignored_porcelain") or []),
-            ignored_digests=tuple(
-                tuple(item) for item in (git_payload.get("ignored_digests") or [])
-            ),
-        ),
+        git=sanitized_git,
         entries=entries,
     )
 
@@ -694,95 +1306,139 @@ def restore_checkpoint(
     failures: list[str] = []
     notes: list[str] = []
 
-    for entry in checkpoint.entries:
-        try:
-            target = resolve_scoped_path(root, entry.path)
-            outcome = _restore_one(checkpoint, entry, target)
-        except CheckpointError as error:
-            failed.append(entry.path)
-            failures.append(f"{entry.path}: {error}")
-            continue
-        except OSError as error:
-            failed.append(entry.path)
-            failures.append(f"{entry.path}: {error}")
-            continue
+    has_load_issues = bool(checkpoint.git.baseline_load_issues)
+    classification_failed = False
 
-        if outcome == "restored":
-            restored.append(entry.path)
-        elif outcome == "removed":
-            removed.append(entry.path)
-        else:
-            unchanged.append(entry.path)
+    if has_load_issues:
+        if not purge_new:
+            baseline_note = (
+                "restore refused because checkpoint baseline has recorded load issues: "
+                + "; ".join(checkpoint.git.baseline_load_issues)
+            )
+            notes.append(baseline_note)
+            failed.append("<baseline>")
+            failures.append(f"<baseline>: {baseline_note}")
+    else:
+        for entry in checkpoint.entries:
+            try:
+                target = resolve_scoped_path(root, entry.path)
+                outcome = _restore_one(checkpoint, entry, target)
+            except CheckpointError as error:
+                failed.append(entry.path)
+                failures.append(f"{entry.path}: {error}")
+                continue
+            except OSError as error:
+                failed.append(entry.path)
+                failures.append(f"{entry.path}: {error}")
+                continue
 
-    # Post-restore index verification: even if working tree content matches the
-    # checkpoint, a staged change in the Git index is still worker residue.
-    # The tool never runs git reset --hard, so the index must be checked
-    # explicitly and reported as a failure when it diverges from HEAD.
-    #
-    # This check covers not only manifest entries but also any path that
-    # was purged from the working tree (root-scope purge with opt-in): a
-    # staged addition that was removed from disk still lives in the index.
-    index_paths = [entry.path for entry in checkpoint.entries]
-    if purge_new and "." in _scope_directories(checkpoint) and allow_root_scope_purge:
-        index_paths = discover_new_paths(checkpoint, root)
-    for entry in checkpoint.entries:
-        if entry.path not in index_paths:
-            index_paths.append(entry.path)
+            if outcome == "restored":
+                restored.append(entry.path)
+            elif outcome == "removed":
+                removed.append(entry.path)
+            else:
+                unchanged.append(entry.path)
 
-    for entry in checkpoint.entries:
-        try:
+        # Post-restore index verification: even if working tree content matches the
+        # checkpoint, a staged change in the Git index is still worker residue.
+        # The tool never runs git reset --hard, so the index must be checked
+        # explicitly and reported as a failure when it diverges from HEAD.
+        for entry in checkpoint.entries:
             relative = entry.path
-            index_diff = _run_git_or_raise(
-                root, ["diff", "--cached", "--name-only", "--", relative]
-            )
-            if index_diff and index_diff.strip():
-                failed.append(relative)
-                failures.append(
-                    f"{relative}: staged change remains in Git index after restore; "
-                    "working tree matches checkpoint but index does not"
-                )
-        except CheckpointError:
-            # A Git error during index verification is a hard failure: we
-            # cannot confirm the rollback completed cleanly.
-            failed.append(relative)
-            failures.append(
-                f"{relative}: git diff --cached failed during post-restore "
-                "index verification; rollback cannot be confirmed clean"
-            )
-
-    # Also verify index residue for purged paths (root-scope purge with opt-in)
-    if purge_new and "." in _scope_directories(checkpoint) and allow_root_scope_purge:
-        purged = discover_new_paths(checkpoint, root)
-        for relative in purged:
             try:
                 index_diff = _run_git_or_raise(
-                    root, ["diff", "--cached", "--name-only", "--", relative]
+                    root, ["diff", "--cached", "--name-only", "-z", "--", relative]
                 )
-                if index_diff and index_diff.strip():
+                if _parse_nul_paths(index_diff):
                     if relative not in failed:
                         failed.append(relative)
                         failures.append(
-                            f"{relative}: staged change remains in Git index "
-                            "after purge from working tree"
+                            f"{relative}: staged change remains in Git index after restore; "
+                            "working tree matches checkpoint but index does not"
                         )
             except CheckpointError:
+                # A Git error during index verification is a hard failure: we
+                # cannot confirm the rollback completed cleanly.
                 if relative not in failed:
                     failed.append(relative)
                     failures.append(
                         f"{relative}: git diff --cached failed during post-restore "
-                        "index verification for purged path; rollback cannot be "
-                        "confirmed clean"
+                        "index verification; rollback cannot be confirmed clean"
                     )
 
     if purge_new:
         directories = _scope_directories(checkpoint)
-        if "." in directories and allow_root_scope_purge:
-            for relative in discover_new_paths(checkpoint, root):
+        classification: ScopeChangeClassification | None = None
+        try:
+            classification = _classify_scope_changes(checkpoint, root)
+        except (CheckpointError, OSError) as error:
+            classification_failed = True
+            diagnostic = _sanitize_diagnostic_message(error)
+            failure_note = (
+                "scope change classification failed; purge aborted because repository "
+                f"state could not be safely verified ({diagnostic})"
+            )
+            notes.append(failure_note)
+            if "<scope-classification>" not in failed:
+                failed.append("<scope-classification>")
+            failures.append(f"<scope-classification>: {failure_note}")
+            if has_load_issues:
+                baseline_note = (
+                    "checkpoint baseline also has recorded load issues: "
+                    + "; ".join(checkpoint.git.baseline_load_issues)
+                )
+                notes.append(baseline_note)
+                failures.append(f"<baseline>: {baseline_note}")
+
+        if classification is not None:
+            can_purge_root = (
+                "." in directories
+                and allow_root_scope_purge
+                and classification.baseline_valid
+            )
+
+            baseline_note = ""
+            if not classification.baseline_valid:
+                if "." in directories and allow_root_scope_purge:
+                    baseline_note = (
+                        "root-scope purge refused because checkpoint baseline is incomplete or ambiguous: "
+                        + "; ".join(classification.baseline_issues)
+                    )
+                else:
+                    baseline_note = (
+                        "checkpoint baseline validation failed: "
+                        + "; ".join(classification.baseline_issues)
+                    )
+                notes.append(baseline_note)
+            elif not can_purge_root:
+                if "." in directories:
+                    purge_note = (
+                        "purge of newly created paths skipped: the checkpoint scope covers "
+                        "the repository root, so removing untracked files tree-wide is not "
+                        "inside an explicit scope; pass allow_root_scope_purge=True to opt in"
+                    )
+                else:
+                    purge_note = (
+                        "purge of newly created paths skipped: checkpoint scope does not cover "
+                        "the repository root; subdirectory purge is not supported"
+                    )
+                notes.append(purge_note)
+
+            # Only newly created, untracked, non-ignored, non-sensitive, non-bulk
+            # paths may ever be unlinked, and only when root-scope purge is opted in
+            # with a verified complete baseline.
+            for relative in classification.new_untracked:
+                if not can_purge_root:
+                    if relative not in failed:
+                        failed.append(relative)
+                        failures.append(f"{relative}: {notes[-1]}")
+                    continue
                 try:
                     target = resolve_scoped_path(root, relative)
                 except CheckpointError as error:
-                    failed.append(relative)
-                    failures.append(f"{relative}: {error}")
+                    if relative not in failed:
+                        failed.append(relative)
+                        failures.append(f"{relative}: {error}")
                     continue
                 try:
                     if target.is_dir() and not target.is_symlink():
@@ -791,42 +1447,62 @@ def restore_checkpoint(
                     if target.exists() or target.is_symlink():
                         raise CheckpointError("path still exists after removal")
                 except (CheckpointError, OSError) as error:
-                    failed.append(relative)
-                    failures.append(f"{relative}: {error}")
+                    if relative not in failed:
+                        failed.append(relative)
+                        failures.append(f"{relative}: {error}")
                     continue
                 removed.append(relative)
-        else:
-            if "." in directories:
-                purge_note = (
-                    "purge of newly created paths skipped: the checkpoint scope covers "
-                    "the repository root, so removing untracked files tree-wide is not "
-                    "inside an explicit scope; pass allow_root_scope_purge=True to opt in"
-                )
-            else:
-                purge_note = (
-                    "purge of newly created paths skipped: checkpoint scope does not cover "
-                    "the repository root; subdirectory purge is not supported"
-                )
-            notes.append(purge_note)
-            for relative in discover_new_paths(checkpoint, root):
-                # Distinguish between purge-blocked new files and pre-existing
-                # ignored files whose content drifted. The latter must not be
-                # reported as "purge skipped" because the file was never meant
-                # to be deleted.
-                if relative in _ignored_content_drift(checkpoint, root, directories):
-                    failed.append(relative)
-                    failures.append(
-                        f"{relative}: pre-existing ignored file content changed "
-                        "after checkpoint; worker output detected, file preserved"
-                    )
-                else:
-                    failed.append(relative)
-                    failures.append(f"{relative}: {purge_note}")
+
+            # Every non-untracked or protected post-checkpoint change is ALWAYS
+            # preserved on disk and reported as a failure requiring manual review.
+            non_purgeable_groups: tuple[tuple[tuple[str, ...], str], ...] = (
+                (
+                    classification.staged_new,
+                    "staged new file exists in Git index; preserved and never purged",
+                ),
+                (
+                    classification.tracked_out_of_scope,
+                    "tracked file outside checkpoint manifest changed after checkpoint; "
+                    "preserved and never purged",
+                ),
+                (
+                    classification.ignored_drift,
+                    "pre-existing ignored file content changed after checkpoint; "
+                    "worker output detected, file preserved",
+                ),
+                (
+                    classification.new_ignored,
+                    "ignored path appeared after checkpoint; preserved and never purged",
+                ),
+                (
+                    classification.new_sensitive_ignored,
+                    "protected sensitive ignored path appeared after checkpoint; "
+                    "preserved and never purged",
+                ),
+                (
+                    classification.ambiguous,
+                    "path could not be safely verified as newly created untracked output "
+                    "(protected path or incomplete baseline); preserved and never purged",
+                ),
+            )
+            for group_paths, message in non_purgeable_groups:
+                for relative in group_paths:
+                    if relative not in failed:
+                        failed.append(relative)
+                        failures.append(f"{relative}: {message}")
+
+            if not classification.baseline_valid:
+                failures.append(f"<baseline>: {baseline_note}")
+                if not failed:
+                    failed.append("<baseline>")
 
     status = "restored"
-    if failed:
+    if classification_failed or has_load_issues:
+        status = "failed"
+    elif failed:
         status = "failed" if not (restored or removed) else "partial"
 
+    manual_required = bool(failed or classification_failed or has_load_issues)
     report = RestoreReport(
         checkpoint_id=checkpoint.checkpoint_id,
         task_id=checkpoint.task_id,
@@ -837,10 +1513,10 @@ def restore_checkpoint(
         unchanged=tuple(unchanged),
         failed=tuple(failed),
         failures=tuple(failures),
-        manual_intervention_required=bool(failed),
+        manual_intervention_required=manual_required,
         notes=tuple(notes),
     )
-    if failed:
+    if manual_required:
         raise RollbackError(report)
     return report
 
@@ -941,152 +1617,383 @@ def _scope_directories(checkpoint: Checkpoint) -> list[str]:
     return sorted(directories or {"."})
 
 
-def _untracked_in_directories(root: Path, directories: Sequence[str]) -> list[str]:
-    """List untracked, non-ignored files inside the given directories."""
+@dataclass(frozen=True)
+class ScopeChangeClassification:
+    """Explicit classification of post-checkpoint changes inside checkpoint scope.
 
-    status = _run_git(
-        root,
-        ["status", "--porcelain", "--untracked-files=all", "--", *directories],
-    )
-    if not status:
-        return []
-    untracked = []
-    for line in status.splitlines():
-        if not line.startswith("?? "):
-            continue
-        candidate = line[3:].strip().strip('"')
-        if candidate:
-            untracked.append(PurePosixPath(candidate).as_posix())
-    return untracked
-
-
-def _changed_paths_in_directories(root: Path, directories: Sequence[str]) -> list[str]:
-    """List every path with uncommitted changes inside the directories.
-
-    Unlike `_untracked_in_directories`, this also reports tracked files
-    that were modified or deleted, so a change the checkpoint does not
-    cover cannot hide inside a checkpoint scope directory.
+    Only `new_untracked` paths may be deleted when `purge_new=True` and
+    `allow_root_scope_purge=True` and `baseline_valid` is True. Every other
+    category is never deleted by purge and is reported for manual intervention.
     """
 
-    status = _run_git_or_raise(
-        root,
-        ["status", "--porcelain", "--untracked-files=all", "--", *directories],
-    )
-    changed = []
-    for line in status.splitlines():
-        if len(line) < 3:
-            continue
-        candidate = line[3:].strip()
-        if " -> " in candidate:
-            candidate = candidate.split(" -> ", 1)[1]
-        candidate = candidate.strip('"')
-        if candidate:
-            changed.append(PurePosixPath(candidate).as_posix())
-    return changed
+    baseline_valid: bool
+    baseline_issues: tuple[str, ...]
+    new_untracked: tuple[str, ...]
+    staged_new: tuple[str, ...]
+    tracked_out_of_scope: tuple[str, ...]
+    new_ignored: tuple[str, ...]
+    new_sensitive_ignored: tuple[str, ...]
+    ignored_drift: tuple[str, ...]
+    ambiguous: tuple[str, ...]
+
+    @property
+    def all_detected(self) -> list[str]:
+        combined = (
+            set(self.new_untracked)
+            | set(self.staged_new)
+            | set(self.tracked_out_of_scope)
+            | set(self.new_ignored)
+            | set(self.new_sensitive_ignored)
+            | set(self.ignored_drift)
+            | set(self.ambiguous)
+        )
+        return sorted(combined)
 
 
-def _all_paths_at_checkpoint(checkpoint: Checkpoint) -> set[str]:
-    """All paths Git reported at checkpoint time (tracked, untracked, ignored, etc.)."""
-
-    paths: set[str] = set()
-    for line in checkpoint.git.status_porcelain:
-        if len(line) < 3:
-            continue
-        candidate = line[3:].strip()
-        if " -> " in candidate:
-            candidate = candidate.split(" -> ", 1)[1]
-        candidate = candidate.strip('"')
-        if candidate:
-            paths.add(PurePosixPath(candidate).as_posix())
-    # Also include ignored files from checkpoint baseline
-    for line in checkpoint.git.ignored_porcelain:
-        candidate = line.strip().strip('"')
-        if candidate:
-            paths.add(PurePosixPath(candidate).as_posix())
-    return paths
+def _matches_directory_prefix(path: str, prefixes: tuple[str, ...]) -> bool:
+    return any(path.startswith(prefix) or f"{path}/" == prefix for prefix in prefixes)
 
 
-def _ignored_content_drift(checkpoint: Checkpoint, root: Path, directories: Sequence[str]) -> list[str]:
-    """Detect ignored files whose content changed since the checkpoint.
+def _is_ambiguous_legacy_porcelain_path(raw_candidate: str) -> bool:
+    """True when a legacy non-`-z` porcelain path uses quoting or escaping."""
 
-    Pre-existing ignored files are never deleted, but a content change is
-    still worker output and must be reported. Symlinks are compared by
-    their resolved target string. Files that were not ignored at checkpoint
-    time are not pre-existing and are excluded here (they are handled by
-    the worker-created discovery path).
+    return '"' in raw_candidate or "\\" in raw_candidate
+
+
+def _baseline_status_entries(checkpoint: Checkpoint) -> tuple[tuple[tuple[str, str], ...], tuple[str, ...]]:
+    """Return `(entries, baseline_issues)` from the checkpoint's Git baseline.
+
+    Only manifests explicitly marked with `baseline_format == BASELINE_FORMAT_Z_V1`,
+    a valid Git HEAD, valid status codes and normalised paths, valid protected
+    markers, and an exact compatibility projection between `status_entries` and
+    `status_porcelain` can establish baseline completeness for destructive
+    root-scope purge. Legacy, incomplete, inconsistent, or malformed manifests
+    always report `baseline_issues` so root-scope purge fails closed.
     """
 
-    baseline_digests = dict(checkpoint.git.ignored_digests)
-    drifted: list[str] = []
-    current_ignored = _ignored_in_directories(root, directories)
-    for relative in current_ignored:
-        if relative not in baseline_digests:
-            # Not pre-existing at checkpoint time; handled by worker-created path
-            continue
-        target = root / relative
-        try:
-            if target.is_symlink():
-                current_digest = _sha256(os.readlink(target).encode("utf-8"))
-            elif target.is_file():
-                current_digest = _sha256(target.read_bytes())
-            else:
-                raise CheckpointError(
-                    f"ignored path {relative} is neither file nor symlink"
+    issues: list[str] = list(checkpoint.git.baseline_load_issues)
+    if not isinstance(checkpoint.git.head, str) or not checkpoint.git.head.strip():
+        issues.append("checkpoint baseline has no recorded Git HEAD")
+
+    if checkpoint.git.baseline_format == BASELINE_FORMAT_Z_V1:
+        entries: list[tuple[str, str]] = []
+        expected_porcelain: list[str] = []
+        for idx, (xy, path) in enumerate(checkpoint.git.status_entries):
+            if not _is_valid_git_status_code(xy):
+                issues.append(f"malformed baseline status code at index {idx}: {xy!r}")
+                continue
+            normalised, path_error = _validate_git_path(path)
+            if path_error is not None or normalised is None:
+                issues.append(f"invalid baseline status path at index {idx}: {path_error}")
+                continue
+            if _path_is_sensitive(normalised):
+                issues.append(
+                    f"unsafe raw sensitive baseline status path at index {idx}"
                 )
-            if current_digest != baseline_digests[relative]:
-                drifted.append(relative)
-        except CheckpointError:
-            raise
-        except OSError as error:
-            raise CheckpointError(
-                f"cannot fingerprint ignored path {relative} during drift check: {error}"
-            ) from error
-    return drifted
+                continue
+            entries.append((xy, normalised))
+            expected_porcelain.append(f"{xy} {normalised}")
+
+        if tuple(expected_porcelain) != checkpoint.git.status_porcelain:
+            issues.append(
+                "modern baseline status_entries and status_porcelain representations do not match"
+            )
+
+        for idx, (xy, marker) in enumerate(checkpoint.git.protected_status_markers):
+            if not _is_valid_git_status_code(xy) or not _is_valid_marker(marker):
+                issues.append(
+                    f"malformed protected baseline status marker at index {idx}"
+                )
+
+        for idx, marker in enumerate(checkpoint.git.protected_ignored_markers):
+            if not _is_valid_marker(marker):
+                issues.append(
+                    f"malformed protected baseline ignored marker at index {idx}"
+                )
+
+        return tuple(entries), tuple(dict.fromkeys(issues))
+
+    # Legacy or incomplete baseline: completeness cannot be assumed merely from
+    # a valid Git HEAD or an empty status list, so record an explicit issue that
+    # forces root-scope purge to fail closed.
+    if checkpoint.git.baseline_format == "incomplete":
+        if not any("status_entries" in item or "status_porcelain" in item for item in issues):
+            issues.append(
+                "checkpoint manifest is missing explicit status_entries metadata; "
+                "baseline completeness cannot be verified"
+            )
+    else:
+        issues.append(
+            "legacy checkpoint manifest lacks fail-closed porcelain-z baseline "
+            "metadata; completeness cannot be verified for root-scope purge"
+        )
+
+    legacy_entries: list[tuple[str, str]] = []
+    for idx, line in enumerate(checkpoint.git.status_porcelain):
+        if len(line) < 4 or line[2] != " ":
+            issues.append(f"malformed legacy baseline status line at index {idx}")
+            continue
+        xy = line[:2]
+        if not _is_valid_git_status_code(xy):
+            issues.append(
+                f"invalid git status code in legacy baseline at index {idx}: {xy!r}"
+            )
+            continue
+        raw_candidate = line[3:]
+        if _is_ambiguous_legacy_porcelain_path(raw_candidate):
+            issues.append(
+                f"ambiguous legacy quoted/escaped path cannot be reliably decoded at index {idx}"
+            )
+            continue
+        candidate = raw_candidate
+        if " -> " in candidate:
+            candidate = candidate.split(" -> ", 1)[1]
+        normalised, path_error = _validate_git_path(candidate)
+        if path_error is not None or normalised is None:
+            issues.append(
+                f"invalid path in legacy baseline status line at index {idx}: {path_error}"
+            )
+            continue
+        if _path_is_sensitive(normalised):
+            issues.append(
+                f"unsafe raw sensitive legacy baseline status line at index {idx}"
+            )
+            continue
+        legacy_entries.append((xy, normalised))
+    return tuple(legacy_entries), tuple(dict.fromkeys(issues))
+
+
+def _status_entries_in_directories(
+    root: Path, directories: Sequence[str]
+) -> tuple[tuple[str, str], ...]:
+    """List `(xy, path)` entries for all uncommitted/untracked paths in `directories`."""
+
+    status_raw = _run_git_or_raise(
+        root,
+        ["status", "--porcelain", "-z", "--untracked-files=all", "--", *directories],
+    )
+    return _parse_porcelain_z(status_raw)
 
 
 def _ignored_in_directories(root: Path, directories: Sequence[str]) -> list[str]:
-    """List ignored files inside the directories."""
+    """List ignored paths inside `directories` with directory collapsing."""
 
-    status = _run_git_or_raise(
+    ignored_raw = _run_git_or_raise(
         root,
-        ["ls-files", "--others", "--ignored", "--exclude-standard", "--", *directories],
+        [
+            "ls-files",
+            "-z",
+            "--others",
+            "--ignored",
+            "--exclude-standard",
+            "--directory",
+            "--",
+            *directories,
+        ],
     )
-    ignored = []
-    for line in status.splitlines():
-        candidate = line.strip().strip('"')
-        if candidate:
-            ignored.append(PurePosixPath(candidate).as_posix())
-    return ignored
+    return _parse_nul_paths(ignored_raw)
 
 
-def _all_status_paths_in_directories(root: Path, directories: Sequence[str]) -> list[str]:
-    """List all paths with any status (staged, unstaged, untracked) inside directories."""
-
-    status = _run_git_or_raise(
-        root,
-        ["status", "--porcelain", "--untracked-files=all", "--", *directories],
+def _is_baseline_untracked_path(
+    path: str,
+    baseline_untracked_exact: set[str],
+    baseline_untracked_dirs: tuple[str, ...],
+) -> bool:
+    return path in baseline_untracked_exact or _matches_directory_prefix(
+        path, baseline_untracked_dirs
     )
-    paths = []
-    for line in status.splitlines():
-        if len(line) < 3:
-            continue
-        candidate = line[3:].strip()
-        if " -> " in candidate:
-            candidate = candidate.split(" -> ", 1)[1]
-        candidate = candidate.strip('"')
-        if candidate:
-            paths.append(PurePosixPath(candidate).as_posix())
-    return paths
 
 
-def _untracked_at_checkpoint(checkpoint: Checkpoint) -> set[str]:
-    """Untracked paths Git already reported when the checkpoint was created."""
+def _is_preexisting_protected_status_path(
+    checkpoint: Checkpoint,
+    xy: str,
+    path: str,
+    *,
+    baseline_valid: bool,
+) -> bool:
+    """Return True iff `path` is a pre-existing protected sensitive status path.
 
-    return {
-        PurePosixPath(line[3:].strip().strip('"')).as_posix()
-        for line in checkpoint.git.status_porcelain
-        if line.startswith("?? ")
+    Unified policy used by both `_classify_scope_changes` and `blocked_check`:
+    - Fails closed (`False`) when baseline validation failed or markers are invalid.
+    - Matches `(xy, marker)` against `protected_status_markers` for all Git status
+      codes (`A `, ` M`, `??`, etc.), and additionally matches
+      `protected_ignored_markers` when `xy == "??"`.
+    - Uses path-only markers and never reads or hashes sensitive file contents.
+    """
+
+    if not baseline_valid:
+        return False
+    if not _is_sensitive(PurePosixPath(path.rstrip("/"))):
+        return False
+    if not _is_valid_git_status_code(xy):
+        return False
+    marker = _protected_path_marker(path)
+    valid_status_markers = {
+        (code, value)
+        for code, value in checkpoint.git.protected_status_markers
+        if _is_valid_git_status_code(code) and _is_valid_marker(value)
     }
+    if (xy, marker) in valid_status_markers:
+        return True
+    if xy == "??":
+        valid_ignored_markers = {
+            value
+            for value in checkpoint.git.protected_ignored_markers
+            if _is_valid_marker(value)
+        }
+        if marker in valid_ignored_markers:
+            return True
+    return False
+
+
+def _classify_scope_changes(
+    checkpoint: Checkpoint,
+    root: Path,
+) -> ScopeChangeClassification:
+    """Classify all post-checkpoint working-tree and ignored changes in scope.
+
+    Performs one fail-closed Git status query and one fail-closed ignored-file
+    query over the checkpoint scope directories, keeping purge-eligible
+    untracked paths strictly separate from tracked files, staged additions,
+    ignored files, sensitive paths, bulk ignored directories, and paths with
+    incomplete or ambiguous baselines.
+    """
+
+    recorded = {entry.path for entry in checkpoint.entries}
+    directories = _scope_directories(checkpoint)
+
+    baseline_entries, baseline_issues = _baseline_status_entries(checkpoint)
+    baseline_valid = not baseline_issues
+
+    baseline_status_paths = {path for _, path in baseline_entries}
+    baseline_untracked_exact = {
+        path for xy, path in baseline_entries if xy == "??" and not path.endswith("/")
+    }
+    baseline_untracked_dirs = tuple(
+        path for xy, path in baseline_entries if xy == "??" and path.endswith("/")
+    )
+
+    baseline_ignored_exact = {
+        _normalise_git_path(item)
+        for item in checkpoint.git.ignored_porcelain
+        if item and not item.endswith("/")
+    }
+    baseline_ignored_dirs = tuple(
+        _normalise_git_path(item)
+        for item in checkpoint.git.ignored_porcelain
+        if item and item.endswith("/")
+    )
+    baseline_digests = dict(checkpoint.git.ignored_digests)
+    baseline_protected_markers = {
+        marker
+        for marker in checkpoint.git.protected_ignored_markers
+        if _is_valid_marker(marker)
+    }
+
+    def _is_baseline_ignored(path: str) -> bool:
+        return path in baseline_ignored_exact or _matches_directory_prefix(
+            path, baseline_ignored_dirs
+        )
+
+    current_status_entries = _status_entries_in_directories(root, directories)
+    current_ignored_raw = _ignored_in_directories(root, directories)
+
+    new_untracked: set[str] = set()
+    staged_new: set[str] = set()
+    tracked_out_of_scope: set[str] = set()
+    new_ignored: set[str] = set()
+    new_sensitive_ignored: set[str] = set()
+    ignored_drift: set[str] = set()
+    ambiguous: set[str] = set()
+
+    for xy, path in current_status_entries:
+        if path in recorded:
+            continue
+        is_sensitive_path = _is_sensitive(PurePosixPath(path.rstrip("/")))
+        if is_sensitive_path:
+            if _is_preexisting_protected_status_path(
+                checkpoint, xy, path, baseline_valid=baseline_valid
+            ):
+                continue
+            label = _redacted_sensitive_label(path)
+            if xy == "??" or not baseline_valid:
+                ambiguous.add(label)
+            elif xy[0] == "A":
+                staged_new.add(label)
+            else:
+                tracked_out_of_scope.add(label)
+            continue
+
+        if xy == "??":
+            if (
+                _is_baseline_untracked_path(
+                    path, baseline_untracked_exact, baseline_untracked_dirs
+                )
+                or path in baseline_status_paths
+                or _is_baseline_ignored(path)
+            ):
+                continue
+            if (
+                not baseline_valid
+                or path.endswith("/")
+                or _is_bulk_ignored(path)
+            ):
+                ambiguous.add(path)
+            else:
+                new_untracked.add(path)
+            continue
+
+        # Tracked or staged entry (never eligible for purge).
+        if path in baseline_status_paths:
+            continue
+        if xy[0] == "A":
+            staged_new.add(path)
+        else:
+            tracked_out_of_scope.add(path)
+
+    for candidate in current_ignored_raw:
+        if candidate in recorded:
+            continue
+        bulk_root = _bulk_ignored_root(candidate)
+        if bulk_root is not None:
+            if _is_baseline_ignored(bulk_root) or _is_baseline_ignored(candidate):
+                continue
+            new_ignored.add(bulk_root)
+            continue
+        if _is_sensitive(PurePosixPath(candidate.rstrip("/"))):
+            marker = _protected_path_marker(candidate)
+            if (
+                baseline_valid
+                and (marker in baseline_protected_markers or _is_baseline_ignored(candidate))
+            ):
+                continue
+            new_sensitive_ignored.add(_redacted_sensitive_label(candidate))
+            continue
+        if candidate.endswith("/"):
+            if _is_baseline_ignored(candidate):
+                continue
+            new_ignored.add(candidate)
+            continue
+        if candidate in baseline_digests:
+            current_digest = _fingerprint_ignored_path(root, candidate)
+            if current_digest != baseline_digests[candidate]:
+                ignored_drift.add(candidate)
+            continue
+        if _is_baseline_ignored(candidate):
+            continue
+        new_ignored.add(candidate)
+
+    return ScopeChangeClassification(
+        baseline_valid=baseline_valid,
+        baseline_issues=baseline_issues,
+        new_untracked=tuple(sorted(new_untracked)),
+        staged_new=tuple(sorted(staged_new)),
+        tracked_out_of_scope=tuple(sorted(tracked_out_of_scope)),
+        new_ignored=tuple(sorted(new_ignored)),
+        new_sensitive_ignored=tuple(sorted(new_sensitive_ignored)),
+        ignored_drift=tuple(sorted(ignored_drift)),
+        ambiguous=tuple(sorted(ambiguous)),
+    )
 
 
 def discover_new_paths(
@@ -1097,35 +2004,16 @@ def discover_new_paths(
 ) -> list[str]:
     """Return paths that appeared or changed in the scope after the checkpoint.
 
-    This includes:
-    - Untracked files (status ??)
-    - Staged new files (status A)
-    - Staged modifications (status M in index)
-    - Staged deletions (status D in index)
-    - Unstaged modifications/deletions
-    - Ignored files that appeared after checkpoint
-    - Pre-existing ignored files whose content changed
-
-    Paths that existed at checkpoint time (recorded in git.status_porcelain)
-    or are explicitly in the checkpoint manifest are excluded.
+    Includes newly created untracked files, staged additions, tracked changes
+    outside the checkpoint manifest, newly created ignored files, and
+    pre-existing non-excluded ignored files whose content changed. Paths that
+    existed in the baseline or are explicitly recorded in the manifest are
+    excluded. Sensitive ignored files and bulk ignored directories are never
+    read or fingerprinted.
     """
 
     root = resolve_repo_for_checkpoint(checkpoint, repo_root, allow_repo_mismatch=allow_repo_mismatch)
-    recorded = {entry.path for entry in checkpoint.entries}
-    baseline_paths = _all_paths_at_checkpoint(checkpoint)
-    directories = _scope_directories(checkpoint)
-
-    # All paths with any git status in scope directories
-    current_status_paths = set(_all_status_paths_in_directories(root, directories))
-    # All ignored files in scope directories
-    current_ignored_paths = set(_ignored_in_directories(root, directories))
-    # Pre-existing ignored files whose content changed
-    ignored_drift = set(_ignored_content_drift(checkpoint, root, directories))
-
-    # Worker-created paths = (current status paths ∪ current ignored paths) - baseline - recorded
-    worker_created = (current_status_paths | current_ignored_paths) - baseline_paths - recorded
-
-    return sorted(worker_created | ignored_drift)
+    return _classify_scope_changes(checkpoint, root).all_detected
 
 
 def rollback(
@@ -1438,9 +2326,31 @@ def blocked_check(
     scope_detected: list[str] = []
     if latest is not None:
         classified = {*controlled_by_checkpoint, *clean, *uncontrolled}
-        already_untracked = _untracked_at_checkpoint(latest)
-        for changed in _changed_paths_in_directories(root, _scope_directories(latest)):
-            if changed in already_untracked or changed in classified:
+        baseline_entries, baseline_issues = _baseline_status_entries(latest)
+        baseline_valid = not baseline_issues
+        baseline_untracked_exact = {
+            path for xy, path in baseline_entries if xy == "??" and not path.endswith("/")
+        }
+        baseline_untracked_dirs = tuple(
+            path for xy, path in baseline_entries if xy == "??" and path.endswith("/")
+        )
+        for xy, changed in _status_entries_in_directories(root, _scope_directories(latest)):
+            if _is_sensitive(PurePosixPath(changed.rstrip("/"))):
+                if _is_preexisting_protected_status_path(
+                    latest, xy, changed, baseline_valid=baseline_valid
+                ):
+                    continue
+                label = _redacted_sensitive_label(changed)
+                if label not in classified and label not in uncontrolled:
+                    uncontrolled.append(label)
+                    scope_detected.append(label)
+                continue
+            if (
+                _is_baseline_untracked_path(
+                    changed, baseline_untracked_exact, baseline_untracked_dirs
+                )
+                or changed in classified
+            ):
                 continue
             uncontrolled.append(changed)
             scope_detected.append(changed)
@@ -1482,13 +2392,19 @@ def blocked_check(
 
 
 def _has_uncommitted_difference(root: Path, relative: str) -> bool:
-    """True when the path differs from HEAD, including being untracked or absent."""
+    """True when the path differs from HEAD, including being untracked or absent.
 
-    tracked = _run_git(root, ["ls-files", "--error-unmatch", "--", relative])
-    if tracked is None:
+    Fails closed (`CheckpointError`) if Git cannot be queried, so a Git error
+    can never be misreported as a clean working tree.
+    """
+
+    tracked_raw = _run_git_or_raise(root, ["ls-files", "-z", "--", relative])
+    if not _parse_nul_paths(tracked_raw):
         return True
-    diff = _run_git(root, ["status", "--porcelain", "--", relative])
-    return bool(diff and diff.strip())
+    status_raw = _run_git_or_raise(
+        root, ["status", "--porcelain", "-z", "--untracked-files=all", "--", relative]
+    )
+    return bool(_parse_porcelain_z(status_raw))
 
 
 def build_parser() -> argparse.ArgumentParser:
