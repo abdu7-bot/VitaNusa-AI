@@ -319,4 +319,8 @@ Untuk mencegah manipulasi pada rantai pasok data maupun dependensi backend:
 | **`IS005`** | `DOC + TOOL + CODE + TEST` | **Ya** (+ keputusan lisensi GPL) | M2: Audit lisensi **Quranic Arabic Corpus** (GNU GPL), loader kata/akar kata/morfologi, serta query endpoint/retriever | Audit lisensi terdokumentasi sebelum kode M2 ditulis, test lookup akar kata & morfologi, review terpisah |
 | **`IS006`** | `DOC + CODE + TEST` | **Ya** (+ verifikasi manusia berilmu syar'i) | M3: Impor & verifikasi Tafsir klasik, *Asbabun Nuzul*, Hadits Shahih/Hasan, serta penanda *ijma'*/*ikhtilaf* | Filter keras hanya `shahih`/`hasan` + `review_status='approved'`, test pemisahan lapisan wahyu vs tafsir, review terpisah |
 
+*(Catatan status rilis Kutubus Sittah & Tafsir — `IS008`:)*
+- *Korpus Hadits mendukung 6 kitab **Kutubus Sittah** (`bukhari`, `muslim`, `abudawud`, `tirmidhi`, `nasai`, `ibnmajah`) dengan klasifikasi derajat konservatif berbasis metadata per entri atau manifes kurasi eksplisit (`docs/architecture/hadith-curation-manifest.json`); hadits `dhaif`, `maudhu`, `unknown`, atau berstatus `draft`/`rejected` dikecualikan dari FTS5 dan retrieval.*
+- *Skema dan accessor read-only Tafsir/`Asbabun Nuzul` & *ikhtilaf* (`tafsir_entries`, `scholarly_positions`, `get_tafsir`, `get_scholarly_positions`) telah tersedia dan teruji, namun **konten tafsir terkurasi belum dipasok pada rilis ini** hingga sumber klasik berlisensi terbuka dan terverifikasi manusia disetujui secara eksplisit.*
+
 *(Catatan: `IS001` adalah task kelas `DOC` saja dan tidak mengubah `backend/app/`, `frontend`, `scripts/`, `CI`, maupun manifest dependensi.)*

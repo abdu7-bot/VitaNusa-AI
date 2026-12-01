@@ -3,13 +3,65 @@
  * Constructs all nodes strictly with createElement and textContent.
  */
 
-export function resolveApiBase(metaContent = '', windowOrigin = '') {
-  const trimmed = String(metaContent || '').trim().replace(/\/+$/, '');
-  if (trimmed) return trimmed;
-  if (windowOrigin && !windowOrigin.startsWith('file:')) {
+const HADITH_COLLECTION_TITLES = Object.freeze({
+  bukhari: 'Shahih al-Bukhari',
+  muslim: 'Shahih Muslim',
+  abudawud: 'Sunan Abi Dawud',
+  tirmidhi: "Jami' at-Tirmidzi",
+  nasai: "Sunan an-Nasa'i",
+  ibnmajah: 'Sunan Ibnu Majah',
+});
+
+function normalizeApiOrigin(rawUrl, { stripAsk = false } = {}) {
+  let trimmed = String(rawUrl || '').trim();
+  if (!trimmed) return '';
+  try {
+    const parsed = new URL(trimmed);
+    if (!['http:', 'https:'].includes(parsed.protocol)) {
+      return '';
+    }
+    if (stripAsk && parsed.pathname.endsWith('/ask')) {
+      parsed.pathname = parsed.pathname.slice(0, -4) || '/';
+    }
+    const cleanPath = parsed.pathname.replace(/\/+$/, '');
+    return `${parsed.origin}${cleanPath === '/' ? '' : cleanPath}`;
+  } catch {
     return '';
   }
-  return 'http://127.0.0.1:8000';
+}
+
+function isLocalDevOrigin(origin) {
+  if (!origin) return false;
+  try {
+    const parsed = new URL(origin);
+    return (
+      ['http:', 'https:'].includes(parsed.protocol) &&
+      ['localhost', '127.0.0.1'].includes(parsed.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function resolveApiBase(
+  metaContent = '',
+  windowOrigin = '',
+  { envApiBase = '', envAskUrl = '', windowApiBase = '', windowAskUrl = '' } = {},
+) {
+  const candidates = [
+    normalizeApiOrigin(windowApiBase),
+    normalizeApiOrigin(windowAskUrl, { stripAsk: true }),
+    normalizeApiOrigin(metaContent),
+    normalizeApiOrigin(envApiBase),
+    normalizeApiOrigin(envAskUrl, { stripAsk: true }),
+  ];
+  for (const candidate of candidates) {
+    if (candidate) return candidate;
+  }
+  if (isLocalDevOrigin(windowOrigin)) {
+    return '';
+  }
+  return null;
 }
 
 export function buildSurahsUrl(baseUrl = '') {
@@ -59,6 +111,18 @@ export function buildHadithDetailUrl(baseUrl = '', collection = 'bukhari', hadit
   return `${baseUrl}/islamic/hadith/${encodeURIComponent(col)}/${encodeURIComponent(num)}`;
 }
 
+export function buildHadithNumberLookupUrl(baseUrl = '', hadithNumber = '1', collection = '') {
+  const col = String(collection || '').trim().toLowerCase();
+  const num = String(hadithNumber || '').trim();
+  if (!num) {
+    throw new RangeError('Nomor hadits wajib diisi.');
+  }
+  if (col) {
+    return buildHadithDetailUrl(baseUrl, col, num);
+  }
+  return `${baseUrl}/islamic/hadith/number/${encodeURIComponent(num)}`;
+}
+
 export function buildHadithSearchUrl(baseUrl = '', query = '', collection = '', limit = 15) {
   const cleaned = String(query || '').trim();
   if (cleaned.length < 2) {
@@ -75,10 +139,9 @@ export function formatVerseCitation(verse) {
 }
 
 export function formatHadithHeader(hadith) {
-  const colTitle = hadith.collection
-    ? hadith.collection.charAt(0).toUpperCase() + hadith.collection.slice(1)
-    : 'Hadits';
-  return `HR ${colTitle} No. ${hadith.hadithNumber} (Derajat: ${hadith.grade})`;
+  const colKey = String(hadith.collection || '').trim().toLowerCase();
+  const colTitle = HADITH_COLLECTION_TITLES[colKey] || (colKey ? `HR ${colKey}` : 'Hadits');
+  return `${colTitle} No. ${hadith.hadithNumber} (Derajat: ${hadith.grade})`;
 }
 
 export function formatMorphologySummary(word) {
@@ -141,10 +204,28 @@ async function fetchJson(url) {
 
 function mountExplorer() {
   const metaEl = document.querySelector('meta[name="vitanusa-api-base"]');
+  const askMetaEl = document.querySelector('meta[name="vitanusa-backend-ask-url"]');
   const apiBase = resolveApiBase(
     metaEl ? metaEl.getAttribute('content') || '' : '',
     window.location.origin,
+    {
+      windowApiBase: window.VITANUSA_ISLAMIC_API_BASE || '',
+      windowAskUrl: window.VITANUSA_BACKEND_ASK_URL || '',
+      envApiBase: import.meta.env?.VITE_ISLAMIC_API_BASE || '',
+      envAskUrl:
+        (askMetaEl ? askMetaEl.getAttribute('content') || '' : '') ||
+        import.meta.env?.VITE_NUSA_BACKEND_ASK_URL ||
+        '',
+    },
   );
+  const MISSING_CONFIG_ERROR =
+    'Konfigurasi backend API belum disetel untuk hosting statis. Atur meta vitanusa-api-base atau VITE_ISLAMIC_API_BASE.';
+
+  function ensureConfigured(statusBox) {
+    if (apiBase !== null) return true;
+    setStatus(statusBox, MISSING_CONFIG_ERROR, true);
+    return false;
+  }
 
   const tabButtons = Array.from(document.querySelectorAll('.tab-btn'));
   const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
@@ -290,6 +371,7 @@ function mountExplorer() {
   }
 
   async function loadVerse(surah, ayah) {
+    if (!ensureConfigured(quranStatus)) return;
     wordInspector.hidden = true;
     wordInspector.replaceChildren();
     rootOccurrences.replaceChildren();
@@ -313,6 +395,7 @@ function mountExplorer() {
   searchForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     searchResults.replaceChildren();
+    if (!ensureConfigured(searchStatus)) return;
     setStatus(searchStatus, 'Mencari ayat terverifikasi...');
     try {
       const data = await fetchJson(buildQuranSearchUrl(apiBase, searchInput.value, 15));
@@ -326,7 +409,7 @@ function mountExplorer() {
         ar.setAttribute('lang', 'ar');
         card.appendChild(ar);
         if (verse.translationId) card.appendChild(createEl('p', '', verse.translationId));
-        const openBtn = createEl('button', 'primary', 'Analisa Kata & Tafsir');
+        const openBtn = createEl('button', 'primary', 'Analisa Kata & Ayat');
         openBtn.type = 'button';
         openBtn.addEventListener('click', () => {
           activateTab('tab-quran');
@@ -365,15 +448,24 @@ function mountExplorer() {
   hadithForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     hadithResults.replaceChildren();
+    if (!ensureConfigured(hadithStatus)) return;
     const rawQuery = hadithQueryInput.value.trim();
     const col = hadithCollection.value;
     setStatus(hadithStatus, 'Mencari hadits shahih terverifikasi...');
     try {
       if (/^\d+$/.test(rawQuery)) {
-        const targetCol = col || 'bukhari';
-        const item = await fetchJson(buildHadithDetailUrl(apiBase, targetCol, rawQuery));
-        setStatus(hadithStatus, `Menampilkan ${formatHadithHeader(item)}.`);
-        renderHadithCards([item]);
+        if (!col) {
+          const data = await fetchJson(buildHadithNumberLookupUrl(apiBase, rawQuery, ''));
+          setStatus(
+            hadithStatus,
+            `Ditemukan ${data.count} hadits terverifikasi untuk nomor ${rawQuery} lintas Kutubus Sittah.`,
+          );
+          renderHadithCards(data.hadiths || []);
+        } else {
+          const item = await fetchJson(buildHadithDetailUrl(apiBase, col, rawQuery));
+          setStatus(hadithStatus, `Menampilkan ${formatHadithHeader(item)}.`);
+          renderHadithCards([item]);
+        }
       } else {
         const data = await fetchJson(buildHadithSearchUrl(apiBase, rawQuery, col, 15));
         setStatus(hadithStatus, `Ditemukan ${data.count} hadits terverifikasi untuk "${data.query}".`);
@@ -385,6 +477,13 @@ function mountExplorer() {
   });
 
   async function init() {
+    if (apiBase === null) {
+      setStatus(quranStatus, MISSING_CONFIG_ERROR, true);
+      setStatus(searchStatus, MISSING_CONFIG_ERROR, true);
+      setStatus(hadithStatus, MISSING_CONFIG_ERROR, true);
+      return;
+    }
+
     try {
       const surahData = await fetchJson(buildSurahsUrl(apiBase));
       const options = [];

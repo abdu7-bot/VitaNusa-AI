@@ -212,12 +212,14 @@ class BuildIslamicCorpusTests(unittest.TestCase):
                 self.assertEqual(len(rhm), 1)
                 self.assertEqual((rhm[0].surah_number, rhm[0].ayah_number), (1, 2))
 
-    def test_hadith_directory_build_and_fts_search(self) -> None:
+    def test_hadith_directory_requires_curation_and_classifies_kutubus_sittah_conservatively(self) -> None:
+        manifest_path = REPO_ROOT / "docs" / "architecture" / "hadith-curation-manifest.json"
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             src = root / "src"
             hadith_dir = root / "hadith"
-            out = root / "out"
+            out_unverified = root / "out-unverified"
+            out_curated = root / "out-curated"
             _write_synthetic_sources(src)
             hadith_dir.mkdir(parents=True, exist_ok=True)
 
@@ -239,29 +241,124 @@ class BuildIslamicCorpusTests(unittest.TestCase):
                 (hadith_dir / f"ara-{col}.min.json").write_text(json.dumps(ara), encoding="utf-8")
                 (hadith_dir / f"ind-{col}.min.json").write_text(json.dumps(ind), encoding="utf-8")
 
-            rc = builder.main(
+            (hadith_dir / "ara-abudawud.min.json").write_text(
+                json.dumps(
+                    {
+                        "metadata": {"sections": {"1": "Sunan"}},
+                        "hadiths": [
+                            {"hadithnumber": 10, "text": "تجربة حديث صحيح سنن"},
+                            {"hadithnumber": 11, "text": "تجربة حديث حسن صحيح"},
+                            {"hadithnumber": 12, "text": "تجربة حديث مختلف فيه"},
+                            {"hadithnumber": 13, "text": "تجربة حديث موضوع"},
+                            {"hadithnumber": 14, "text": "تجربة حديث بلا درجة"},
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (hadith_dir / "ind-abudawud.min.json").write_text(
+                json.dumps(
+                    {
+                        "metadata": {"sections": {"1": "Sunan"}},
+                        "hadiths": [
+                            {
+                                "hadithnumber": 10,
+                                "text": "Terjemahan sunan shahih tentang niat.",
+                                "grades": [{"name": "Al-Albani", "grade": "Sahih"}],
+                                "reference": {"book": 1, "hadith": 10},
+                            },
+                            {
+                                "hadithnumber": 11,
+                                "text": "Terjemahan sunan hasan sahih.",
+                                "grades": [
+                                    {"name": "Al-Albani", "grade": "Hasan Sahih"},
+                                    {"name": "Shuaib Al Arnaut", "grade": "Sahih"},
+                                ],
+                                "reference": {"book": 1, "hadith": 11},
+                            },
+                            {
+                                "hadithnumber": 12,
+                                "text": "Terjemahan sunan yang dinyatakan dhaif oleh sebagian ahli.",
+                                "grades": [
+                                    {"name": "Al-Albani", "grade": "Sahih"},
+                                    {"name": "Zubair Ali Zai", "grade": "Daif"},
+                                ],
+                                "reference": {"book": 1, "hadith": 12},
+                            },
+                            {
+                                "hadithnumber": 13,
+                                "text": "Terjemahan sunan mawdu.",
+                                "grades": [{"name": "Al-Albani", "grade": "Mawdu"}],
+                                "reference": {"book": 1, "hadith": 13},
+                            },
+                            {
+                                "hadithnumber": 14,
+                                "text": "Terjemahan sunan tanpa metadata grade.",
+                                "reference": {"book": 1, "hadith": 14},
+                            },
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            # 1) Without curation manifest, ungraded Bukhari/Muslim & uncurated Sunan must NOT be auto-approved.
+            rc_unverified = builder.main(
                 [
                     "--source-dir",
                     str(src),
                     "--hadith-dir",
                     str(hadith_dir),
                     "--output-dir",
-                    str(out),
+                    str(out_unverified),
                     "--allow-partial",
                 ]
             )
-            self.assertEqual(rc, 0)
+            self.assertEqual(rc_unverified, 0)
+            with IslamicCorpus.open(out_unverified) as corpus:
+                self.assertIsNone(corpus.get_hadith("bukhari", "1"))
+                self.assertIsNone(corpus.get_hadith("abudawud", "10"))
+                self.assertEqual(corpus.search_hadiths("niat"), ())
 
-            with IslamicCorpus.open(out) as corpus:
-                h = corpus.get_hadith("bukhari", "1")
-                self.assertIsNotNone(h)
-                assert h is not None
-                self.assertEqual(h.grade, "shahih")
-                self.assertEqual(h.book_name, "Kitab Awal")
+            # 2) With curation manifest, approved Shahih/Hasan pass while Daif/Mawdu/Unknown remain excluded.
+            rc_curated = builder.main(
+                [
+                    "--source-dir",
+                    str(src),
+                    "--hadith-dir",
+                    str(hadith_dir),
+                    "--hadith-curation-manifest",
+                    str(manifest_path),
+                    "--output-dir",
+                    str(out_curated),
+                    "--allow-partial",
+                ]
+            )
+            self.assertEqual(rc_curated, 0)
+
+            with IslamicCorpus.open(out_curated) as corpus:
+                h_buk = corpus.get_hadith("bukhari", "1")
+                self.assertIsNotNone(h_buk)
+                assert h_buk is not None
+                self.assertEqual(h_buk.grade, "shahih")
+                self.assertEqual(h_buk.book_name, "Kitab Awal")
                 self.assertIsNone(corpus.get_hadith("bukhari", "2"))
 
+                h_abu_10 = corpus.get_hadith("abudawud", "10")
+                h_abu_11 = corpus.get_hadith("abudawud", "11")
+                self.assertIsNotNone(h_abu_10)
+                self.assertIsNotNone(h_abu_11)
+                assert h_abu_10 is not None and h_abu_11 is not None
+                self.assertEqual(h_abu_10.grade, "shahih")
+                self.assertEqual(h_abu_11.grade, "hasan")
+
+                # Disputed (Daif), fabricated (Mawdu), and ungraded (Unknown) stay excluded.
+                self.assertIsNone(corpus.get_hadith("abudawud", "12"))
+                self.assertIsNone(corpus.get_hadith("abudawud", "13"))
+                self.assertIsNone(corpus.get_hadith("abudawud", "14"))
+
                 hits = corpus.search_hadiths("niat")
-                self.assertEqual(len(hits), 2)
+                self.assertEqual(len(hits), 3)
 
 
 if __name__ == "__main__":

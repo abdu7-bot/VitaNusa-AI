@@ -378,6 +378,41 @@ class PostLlmDalilGuardTests(unittest.TestCase):
         self.assertEqual(routed.response.error_code, "unverified_dalil_in_llm_output")
         self.assertTrue(routed.all_providers_failed)
 
+    def test_surah_name_and_ayah_number_must_match_allowed_pair(self) -> None:
+        bundle = AllowedDalilBundle(
+            verse_refs=["2:168"],
+            arabic_texts=[self.SYNTHETIC_ARABIC],
+        )
+        for mismatch in (
+            "Al-Mulk ayat 168 menegaskan hal tersebut.",
+            "Surah Al-Mulk ayat 168 menjelaskan hal ini.",
+            "QS 2:168 dan Al-Mulk ayat 168 saling melengkapi.",
+            "Al-Xyz ayat 168 mengajarkan kebaikan.",
+            "Lihat ayat 168.",
+        ):
+            with self.subTest(mismatch=mismatch):
+                res = validate_llm_response(
+                    self._response(mismatch),
+                    allowed_dalil_bundle=bundle,
+                    enforce_dalil_verification=True,
+                )
+                self.assertEqual(res.status, "blocked")
+                self.assertEqual(res.content, "")
+                self.assertEqual(res.error_code, "unverified_dalil_in_llm_output")
+
+        for valid_named in (
+            "Al-Baqarah ayat 168 menegaskan agar manusia memakan yang halal dan baik.",
+            "Surah Al-Baqarah ayat 168 merupakan rujukan terverifikasi.",
+            "Pada QS 2:168 (ayat 168) ditegaskan prinsip tersebut.",
+        ):
+            with self.subTest(valid_named=valid_named):
+                res = validate_llm_response(
+                    self._response(valid_named),
+                    allowed_dalil_bundle=bundle,
+                    enforce_dalil_verification=True,
+                )
+                self.assertEqual(res.status, "success")
+
 
 if __name__ == "__main__":
     unittest.main()

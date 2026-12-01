@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- Untuk hosting statis (mis. GitHub Pages), setel URL backend produksi di meta content ini,
+       atau melalui VITE_ISLAMIC_API_BASE / VITE_NUSA_BACKEND_ASK_URL saat build Vite. -->
   <meta name="vitanusa-api-base" content="" />
   <title>VitaNusa AI — Qur'an &amp; Dalil Explorer Terverifikasi</title>
   <style>
@@ -232,7 +234,7 @@
     <div class="tabs" role="tablist" aria-label="Mode Explorer">
       <button type="button" class="tab-btn" role="tab" id="tab-quran" aria-selected="true" aria-controls="panel-quran">Al-Qur'an &amp; Per Kata</button>
       <button type="button" class="tab-btn" role="tab" id="tab-search" aria-selected="false" aria-controls="panel-search">Cari Ayat (Terjemahan)</button>
-      <button type="button" class="tab-btn" role="tab" id="tab-hadith" aria-selected="false" aria-controls="panel-hadith">Hadits Shahih (Bukhari &amp; Muslim)</button>
+      <button type="button" class="tab-btn" role="tab" id="tab-hadith" aria-selected="false" aria-controls="panel-hadith">Hadits Kutubus Sittah (6 Kitab)</button>
     </div>
 
     <section class="panel" id="panel-quran" role="tabpanel" aria-labelledby="tab-quran">
@@ -270,9 +272,13 @@
         <div class="field">
           <label for="hadith-collection">Kitab</label>
           <select id="hadith-collection">
-            <option value="">Semua (Bukhari &amp; Muslim)</option>
+            <option value="">Semua (Kutubus Sittah — 6 Kitab)</option>
             <option value="bukhari">Shahih al-Bukhari</option>
             <option value="muslim">Shahih Muslim</option>
+            <option value="abudawud">Sunan Abi Dawud</option>
+            <option value="tirmidhi">Jami' at-Tirmidzi</option>
+            <option value="nasai">Sunan an-Nasa'i</option>
+            <option value="ibnmajah">Sunan Ibnu Majah</option>
           </select>
         </div>
         <div class="field grow">
@@ -291,7 +297,8 @@
         <li>Teks Arab Al-Qur'an Utsmani verbatim: <a href="https://tanzil.net" target="_blank" rel="noopener noreferrer">Tanzil Project (tanzil.net)</a>.</li>
         <li>Terjemahan Bahasa Indonesia: Kementerian Agama RI melalui Tanzil Project (disimpan terpisah dari teks Arab).</li>
         <li>Analisa kata, akar kata (<em>judhur</em>), lemma, <em>sharf</em>, dan <em>nahwu</em>: <a href="http://corpus.quran.com" target="_blank" rel="noopener noreferrer">Quranic Arabic Corpus v0.4 (GNU GPL)</a>.</li>
-        <li>Korpus Hadits: Shahih al-Bukhari dan Shahih Muslim (hanya hadits berstatus <code>shahih</code>/<code>hasan</code> dan <code>approved</code> yang disajikan).</li>
+        <li>Korpus Hadits (Kutubus Sittah): Shahih al-Bukhari, Shahih Muslim, Sunan Abi Dawud, Jami' at-Tirmidzi, Sunan an-Nasa'i, dan Sunan Ibnu Majah. Hanya hadits berstatus <code>shahih</code>/<code>hasan</code> dan <code>approved</code> (berdasarkan metadata derajat ulama atau manifes kurasi terverifikasi) yang disajikan; hadits <code>dhaif</code>/<code>maudhu</code>/<code>unknown</code> tidak ditampilkan.</li>
+        <li>Catatan Tafsir &amp; Asbabun Nuzul: skema dan akses data telah tersedia, namun konten tafsir terkurasi belum dipasok pada rilis ini.</li>
       </ul>
       <div id="sources-manifest-summary"></div>
     </footer>

@@ -31,12 +31,99 @@ from .verifier import (
 
 DEFAULT_CORPUS_DIR = Path(__file__).resolve().parents[2] / "data" / "islamic"
 
+HADITH_COLLECTION_ALIASES: dict[str, str] = {
+    "bukhari": "bukhari",
+    "al-bukhari": "bukhari",
+    "muslim": "muslim",
+    "abudawud": "abudawud",
+    "abu dawud": "abudawud",
+    "abi dawud": "abudawud",
+    "abu daud": "abudawud",
+    "abi daud": "abudawud",
+    "tirmidhi": "tirmidhi",
+    "tirmidzi": "tirmidhi",
+    "at-tirmidzi": "tirmidhi",
+    "at-tirmidhi": "tirmidhi",
+    "turmudzi": "tirmidhi",
+    "nasai": "nasai",
+    "nasa'i": "nasai",
+    "an-nasai": "nasai",
+    "an-nasa'i": "nasai",
+    "ibnmajah": "ibnmajah",
+    "ibn majah": "ibnmajah",
+    "ibnu majah": "ibnmajah",
+}
+
+HADITH_DISPLAY_ALIASES: dict[str, tuple[str, ...]] = {
+    "bukhari": ("hr. bukhari", "hr bukhari", "shahih bukhari", "sahih bukhari", "bukhari"),
+    "muslim": ("hr. muslim", "hr muslim", "shahih muslim", "sahih muslim", "muslim"),
+    "abudawud": (
+        "hr. abu dawud",
+        "hr abu dawud",
+        "hr. abi dawud",
+        "sunan abu dawud",
+        "sunan abi dawud",
+        "hr. abudawud",
+        "abudawud",
+        "abu dawud",
+    ),
+    "tirmidhi": (
+        "hr. tirmidzi",
+        "hr tirmidzi",
+        "hr. at-tirmidzi",
+        "hr. tirmidhi",
+        "jami at-tirmidzi",
+        "tirmidzi",
+        "tirmidhi",
+    ),
+    "nasai": (
+        "hr. nasai",
+        "hr. nasa'i",
+        "hr. an-nasa'i",
+        "hr. an-nasai",
+        "sunan an-nasa'i",
+        "sunan an-nasai",
+        "sunan nasai",
+        "nasai",
+    ),
+    "ibnmajah": (
+        "hr. ibnu majah",
+        "hr ibnu majah",
+        "hr. ibn majah",
+        "sunan ibnu majah",
+        "sunan ibn majah",
+        "hr. ibnmajah",
+        "ibnmajah",
+        "ibnu majah",
+    ),
+}
+
+
+def normalize_hadith_collection(raw: str | None) -> str | None:
+    if not isinstance(raw, str):
+        return None
+    cleaned = re.sub(r"\s+", " ", raw.strip().lower())
+    if not cleaned:
+        return None
+    return HADITH_COLLECTION_ALIASES.get(cleaned, cleaned)
+
+
+_HADITH_COL_GROUP = (
+    r"(?:"
+    r"(?:al-?)?bukhari|muslim|"
+    r"(?:abu|abi)\s+da[uw]ud|abudawud|"
+    r"(?:at-?)?tirmid[hz]i|turmudzi|"
+    r"(?:an-?)?nasa'?i|"
+    r"ibn[u]?\s+majah|ibnmajah"
+    r")"
+)
+
 _EXPLICIT_QURAN_REF_PATTERN = re.compile(
     r"\b(?:q\.?\s*s\.?|surah|surat)\s*(?:[a-z][a-z'\-\s]{0,30}?)?\(?\s*(\d{1,3})\s*\)?\s*:\s*(\d{1,3})\b",
     re.IGNORECASE,
 )
 _EXPLICIT_HADITH_REF_PATTERN = re.compile(
-    r"\b(?:h\.?\s*r\.?\s*|sha?hih\s+|sahih\s+|hadit?s\s+)(?:al-?)?(bukhari|muslim)\b\s*(?:no\.?|nomor|#|:)?\s*(\d{1,5})\b",
+    rf"\b(?:h\.?\s*r\.?\s*|sha?hih\s+|sahih\s+|sunan\s+|jami'?\s+|hadit?s\s+)({_HADITH_COL_GROUP})\b\s*(?:no\.?|nomor|#|:)?\s*(\d{{1,5}})\b",
     re.IGNORECASE,
 )
 _QURAN_HINT_PATTERN = re.compile(
@@ -53,13 +140,13 @@ _QURAN_TOPIC_QUERY_PATTERN = re.compile(
     re.IGNORECASE,
 )
 _EXPLICIT_DALIL_REQUEST_PATTERN = re.compile(
-    r"\b(?:"
+    rf"\b(?:"
     r"tunjukkan\s+ayat|tampilkan\s+ayat|isi\s+qs|bunyi\s+ayat|"
     r"hadits\s+tentang|hadis\s+tentang|"
     r"ayat\s+tentang|dalil\s+(?:al-?)?qur'?an\s+tentang|"
     r"dalil\s+al-?qur'?an|dalil\s+quran|dalil\s+hadits|"
     r"(?:q\.?\s*s\.?|surah|surat)\s*(?:[a-z][a-z'\-\s]{0,30}?)?\d{1,3}\s*:\s*\d{1,3}|"
-    r"(?:h\.?\s*r\.?\s*|sha?hih\s+|sahih\s+|hadit?s\s+)(?:al-?)?(?:bukhari|muslim)\b\s*(?:no\.?|nomor|#|:)?\s*\d{1,5}"
+    rf"(?:h\.?\s*r\.?\s*|sha?hih\s+|sahih\s+|sunan\s+|jami'?\s+|hadit?s\s+){_HADITH_COL_GROUP}\b\s*(?:no\.?|nomor|#|:)?\s*\d{{1,5}}"
     r")\b",
     re.IGNORECASE,
 )
@@ -116,7 +203,9 @@ def extract_hadith_references(question: str) -> tuple[tuple[str, str], ...]:
     results: list[tuple[str, str]] = []
     seen: set[tuple[str, str]] = set()
     for match in _EXPLICIT_HADITH_REF_PATTERN.finditer(question):
-        col = match.group(1).strip().lower()
+        col = normalize_hadith_collection(match.group(1))
+        if not col:
+            continue
         num = str(int(match.group(2)))
         key = (col, num)
         if key not in seen:
@@ -182,13 +271,8 @@ def _tafsir_to_schema(entry: VerifiedTafsirEntry) -> IslamicScholarlyNote:
 def _hadith_allowed_refs(hadith: VerifiedHadith) -> list[str]:
     col = hadith.collection.lower()
     num = hadith.hadith_number.lower()
-    return [
-        f"hr. {col} {num}",
-        f"hr {col} {num}",
-        f"shahih {col} {num}",
-        f"sahih {col} {num}",
-        f"{col} {num}",
-    ]
+    prefixes = HADITH_DISPLAY_ALIASES.get(col, (f"hr. {col}", f"hr {col}", col))
+    return [f"{prefix} {num}" for prefix in prefixes]
 
 
 def retrieve_islamic_evidence(

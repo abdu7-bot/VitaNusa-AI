@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 import os
 import uuid
 from hmac import compare_digest
@@ -18,6 +19,7 @@ from .islamic.retriever import (
     _tafsir_to_schema,
     _verse_to_schema,
     get_islamic_corpus_dir,
+    normalize_hadith_collection,
     retrieve_islamic_evidence,
 )
 from .islamic.verifier import VerseAtomicityError
@@ -85,7 +87,49 @@ SEARCH_PREVIEW_RATE_LIMITER = RateLimiter(requests=_positive_env_int("VITANUSA_S
 ISLAMIC_RATE_LIMITER = RateLimiter(requests=_positive_env_int("VITANUSA_ISLAMIC_RATE_LIMIT_REQUESTS", 120), window_seconds=RATE_LIMIT_WINDOW_SECONDS)
 
 
-app = FastAPI(title="VitaNusa AI Brain", description="Backend otak dasar VitaNusa AI", version="0.2.0")
+def validate_islamic_corpus_on_startup(target_app: FastAPI) -> str:
+    """Verify local Islamic corpus & manifest at startup; fail fast when required."""
+
+    require_corpus = os.getenv("VITANUSA_REQUIRE_ISLAMIC_CORPUS", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+    }
+    try:
+        with _open_islamic_corpus() as corpus:
+            sources = corpus.get_sources_manifest()
+            if not sources:
+                raise CorpusIntegrityError("sources_manifest is empty")
+        target_app.state.islamic_corpus_status = "ready"
+        return "ready"
+    except HTTPException as exc:
+        target_app.state.islamic_corpus_status = "unavailable"
+        if require_corpus:
+            raise RuntimeError(
+                f"VITANUSA_REQUIRE_ISLAMIC_CORPUS is enabled but corpus validation failed: {exc.detail}"
+            ) from exc
+        return "unavailable"
+    except CorpusError as exc:
+        target_app.state.islamic_corpus_status = "unavailable"
+        if require_corpus:
+            raise RuntimeError(
+                f"VITANUSA_REQUIRE_ISLAMIC_CORPUS is enabled but corpus validation failed: {exc}"
+            ) from exc
+        return "unavailable"
+
+
+@asynccontextmanager
+async def _app_lifespan(fastapi_app: FastAPI):
+    validate_islamic_corpus_on_startup(fastapi_app)
+    yield
+
+
+app = FastAPI(
+    title="VitaNusa AI Brain",
+    description="Backend otak dasar VitaNusa AI",
+    version="0.2.0",
+    lifespan=_app_lifespan,
+)
 app.add_middleware(SecurityMiddleware)
 app.add_middleware(CORSMiddleware, allow_origins=get_allowed_origins(), allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$", allow_credentials=True, allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"])
 
@@ -138,7 +182,10 @@ def home():
 
 @app.get("/health")
 def health():
-    return {"status": "healthy"}
+    return {
+        "status": "healthy",
+        "islamicCorpus": getattr(app.state, "islamic_corpus_status", "unknown"),
+    }
 
 
 @app.get("/navigator/topics")
@@ -464,9 +511,10 @@ def islamic_hadith_search(
     query_text = q.strip()
     if len(query_text) < 2:
         raise HTTPException(status_code=400, detail="Query pencarian minimal dua karakter.")
+    normalized_collection = normalize_hadith_collection(collection) if collection else None
     with _open_islamic_corpus() as corpus:
         try:
-            hadiths = corpus.search_hadiths(query_text, collection=collection, limit=limit)
+            hadiths = corpus.search_hadiths(query_text, collection=normalized_collection, limit=limit)
         except CorpusError as exc:
             raise HTTPException(
                 status_code=503,
@@ -479,6 +527,42 @@ def islamic_hadith_search(
     )
 
 
+@app.get("/islamic/hadith/number/{hadith_number}", response_model=IslamicHadithSearchResponse)
+def islamic_hadith_by_number(
+    hadith_number: str,
+    collection: str | None = Query(default=None, max_length=30),
+    limit: int = Query(default=12, ge=1, le=50),
+    request: Request = None,
+) -> IslamicHadithSearchResponse:
+    _enforce_rate_limit(request, ISLAMIC_RATE_LIMITER)
+    cleaned_number = hadith_number.strip()
+    if not cleaned_number or len(cleaned_number) > 30:
+        raise HTTPException(status_code=400, detail="Nomor hadits tidak valid.")
+    normalized_collection = normalize_hadith_collection(collection) if collection else None
+    with _open_islamic_corpus() as corpus:
+        try:
+            hadiths = corpus.get_hadiths_by_number(
+                cleaned_number,
+                collection=normalized_collection,
+                limit=limit,
+            )
+        except CorpusError as exc:
+            raise HTTPException(
+                status_code=503,
+                detail="Korpus lokal tidak tersedia atau gagal verifikasi integritas.",
+            ) from exc
+    if not hadiths:
+        raise HTTPException(
+            status_code=404,
+            detail="Hadits terverifikasi (shahih/hasan) dengan nomor tersebut tidak ditemukan.",
+        )
+    return IslamicHadithSearchResponse(
+        query=cleaned_number,
+        count=len(hadiths),
+        hadiths=[_hadith_to_schema(h) for h in hadiths],
+    )
+
+
 @app.get("/islamic/hadith/{collection}/{hadith_number}", response_model=IslamicHadithEvidence)
 def islamic_hadith_detail(
     collection: str,
@@ -486,9 +570,10 @@ def islamic_hadith_detail(
     request: Request = None,
 ) -> IslamicHadithEvidence:
     _enforce_rate_limit(request, ISLAMIC_RATE_LIMITER)
+    normalized_collection = normalize_hadith_collection(collection) or collection
     with _open_islamic_corpus() as corpus:
         try:
-            hadith = corpus.get_hadith(collection, hadith_number)
+            hadith = corpus.get_hadith(normalized_collection, hadith_number)
         except CorpusError as exc:
             raise HTTPException(
                 status_code=503,

@@ -50,14 +50,32 @@ HADITH_COLLECTIONS = {
     "bukhari": {
         "ara": "ara-bukhari.min.json",
         "ind": "ind-bukhari.min.json",
-        "title": "Sahih al-Bukhari (Arab & Terjemahan Indonesia)",
-        "grader_source": "Sahih al-Bukhari (Imam al-Bukhari)",
+        "title": "Shahih al-Bukhari (Arab & Terjemahan Indonesia)",
     },
     "muslim": {
         "ara": "ara-muslim.min.json",
         "ind": "ind-muslim.min.json",
-        "title": "Sahih Muslim (Arab & Terjemahan Indonesia)",
-        "grader_source": "Sahih Muslim (Imam Muslim)",
+        "title": "Shahih Muslim (Arab & Terjemahan Indonesia)",
+    },
+    "abudawud": {
+        "ara": "ara-abudawud.min.json",
+        "ind": "ind-abudawud.min.json",
+        "title": "Sunan Abi Dawud (Arab & Terjemahan Indonesia)",
+    },
+    "tirmidhi": {
+        "ara": "ara-tirmidhi.min.json",
+        "ind": "ind-tirmidhi.min.json",
+        "title": "Jami' at-Tirmidzi (Arab & Terjemahan Indonesia)",
+    },
+    "nasai": {
+        "ara": "ara-nasai.min.json",
+        "ind": "ind-nasai.min.json",
+        "title": "Sunan an-Nasa'i (Arab & Terjemahan Indonesia)",
+    },
+    "ibnmajah": {
+        "ara": "ara-ibnmajah.min.json",
+        "ind": "ind-ibnmajah.min.json",
+        "title": "Sunan Ibnu Majah (Arab & Terjemahan Indonesia)",
     },
 }
 
@@ -581,7 +599,7 @@ def fetch_morphology_source(target_dir: Path) -> Path:
 
 
 def fetch_hadith_sources(target_dir: Path) -> Path:
-    """Download paired Arabic and Indonesian Bukhari/Muslim JSON files into target_dir."""
+    """Download paired Arabic and Indonesian Kutubus Sittah JSON files into target_dir."""
 
     target_dir.mkdir(parents=True, exist_ok=True)
     for spec in HADITH_COLLECTIONS.values():
@@ -590,6 +608,23 @@ def fetch_hadith_sources(target_dir: Path) -> Path:
             dest = target_dir / filename
             dest.write_bytes(fetch_url_bytes(f"{HADITH_CDN_BASE}/{filename}"))
     return target_dir
+
+
+def load_hadith_curation_manifest(manifest_path: Path) -> tuple[dict[str, object], str]:
+    """Load and validate an explicit human curation manifest JSON file."""
+
+    if not manifest_path.exists() or not manifest_path.is_file():
+        raise CorpusBuildError(f"missing hadith curation manifest: {manifest_path}")
+    try:
+        payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise CorpusBuildError(f"invalid hadith curation manifest JSON: {manifest_path}") from exc
+    if not isinstance(payload, dict) or payload.get("schema_version") != 1:
+        raise CorpusBuildError("hadith curation manifest must have schema_version=1")
+    collections = payload.get("collections")
+    if not isinstance(collections, dict) or not str(payload.get("reviewed_by") or "").strip():
+        raise CorpusBuildError("hadith curation manifest must declare reviewed_by and collections")
+    return payload, compute_file_sha256(manifest_path)
 
 
 def _normalize_hadith_number(raw_num: object) -> str:
@@ -617,22 +652,114 @@ def _sanitize_external_hadith_text(text: object) -> str | None:
     return stripped or None
 
 
+def _classify_hadith_grade_bucket(raw_grade: str) -> str:
+    lowered = re.sub(r"[\s'`-]+", " ", raw_grade.strip().lower())
+    if not lowered:
+        return "unknown"
+    if any(tok in lowered for tok in ("maudu", "mawdu", "mawdhu", "fabricated", "palsu")):
+        return "maudhu"
+    if any(
+        tok in lowered
+        for tok in ("daif", "dhaif", "da if", "daeef", "weak", "munkar", "matruk", "batil", "shadh", "shaz")
+    ):
+        return "dhaif"
+    if "hasan" in lowered:
+        return "hasan"
+    if "sahih" in lowered or "shahih" in lowered:
+        return "shahih"
+    return "unknown"
+
+
+def _classify_hadith_entry(
+    collection: str,
+    raw_grades: object,
+    curation_entry: dict[str, object] | None,
+    *,
+    collection_title: str,
+) -> tuple[str, str, str, str]:
+    """Conservatively classify hadith grade & review_status without auto-approving unverified data."""
+
+    parsed_grades: list[tuple[str, str]] = []
+    if isinstance(raw_grades, list):
+        for entry in raw_grades:
+            if not isinstance(entry, dict):
+                continue
+            scholar = _sanitize_external_hadith_text(entry.get("name")) or ""
+            grade_text = _sanitize_external_hadith_text(entry.get("grade")) or ""
+            if grade_text:
+                parsed_grades.append((scholar, grade_text))
+
+    policy = str((curation_entry or {}).get("policy") or "").strip()
+
+    if parsed_grades:
+        buckets = {_classify_hadith_grade_bucket(grade_text) for _, grade_text in parsed_grades}
+        takhrij_notes = "; ".join(
+            f"{scholar}: {grade_text}" if scholar else grade_text
+            for scholar, grade_text in parsed_grades
+        )
+        scholar_names = ", ".join(
+            dict.fromkeys(scholar for scholar, _ in parsed_grades if scholar)
+        ) or "upstream-scholarly-grades"
+
+        if "maudhu" in buckets:
+            return "maudhu", scholar_names, "rejected", takhrij_notes
+        if "dhaif" in buckets:
+            return "dhaif", scholar_names, "draft", takhrij_notes
+        if "unknown" in buckets:
+            return "unknown", scholar_names, "draft", takhrij_notes
+
+        final_grade = "hasan" if "hasan" in buckets else "shahih"
+        review_status = (
+            "approved"
+            if policy in {"per_entry_grades_conservative", "collection_shahihayn_curated"}
+            else "draft"
+        )
+        return final_grade, scholar_names, review_status, takhrij_notes
+
+    if policy == "collection_shahihayn_curated" and collection in {"bukhari", "muslim"}:
+        grader_source = str(
+            (curation_entry or {}).get("grader_source") or collection_title
+        ).strip()
+        evidence_basis = str(
+            (curation_entry or {}).get("evidence_basis")
+            or "Approved via explicit human curation manifest."
+        ).strip()
+        return "shahih", grader_source, "approved", evidence_basis
+
+    return (
+        "unknown",
+        "unverified-no-per-entry-grade",
+        "draft",
+        "No verifiable per-entry grade metadata and no curation manifest approval.",
+    )
+
+
 def parse_hadith_directory(
     hadith_dir: Path,
     *,
     verified_by: str,
     verified_at: str,
+    allow_partial: bool = False,
+    curation_manifest: dict[str, object] | None = None,
 ) -> tuple[list[tuple[object, ...]], list[tuple[object, ...]], dict[str, str]]:
-    """Parse paired Arabic + Indonesian Bukhari/Muslim JSON files."""
+    """Parse paired Arabic + Indonesian Kutubus Sittah JSON files with conservative grading."""
 
     hadith_rows: list[tuple[object, ...]] = []
     manifest_sources: list[tuple[object, ...]] = []
     file_hashes: dict[str, str] = {}
+    curation_collections = (
+        curation_manifest.get("collections", {})
+        if isinstance(curation_manifest, dict)
+        and isinstance(curation_manifest.get("collections"), dict)
+        else {}
+    )
 
     for collection, spec in HADITH_COLLECTIONS.items():
         ara_path = hadith_dir / spec["ara"]
         ind_path = hadith_dir / spec["ind"]
         if not ara_path.is_file() or not ind_path.is_file():
+            if allow_partial:
+                continue
             raise CorpusBuildError(
                 f"missing required hadith files for {collection}: {ara_path.name}, {ind_path.name}"
             )
@@ -643,6 +770,9 @@ def parse_hadith_directory(
         file_hashes[f"{collection}_ind_sha256"] = ind_sha
         pair_sha = hashlib.sha256(f"{ara_sha}:{ind_sha}".encode("ascii")).hexdigest()
         source_id = f"hadith-{collection}"
+        raw_curation = curation_collections.get(collection)
+        curation_entry = raw_curation if isinstance(raw_curation, dict) else None
+        policy_label = str((curation_entry or {}).get("policy") or "unverified_no_manifest")
 
         manifest_sources.append(
             (
@@ -652,7 +782,7 @@ def parse_hadith_directory(
                 "fawazahmed0/hadith-api (Unlicense wrapper; collection provenance recorded)",
                 "1",
                 "Public Domain / Attribution",
-                f"Paired {spec['ara']} and {spec['ind']} with hard shahih filter.",
+                f"Paired {spec['ara']} and {spec['ind']}; curation policy={policy_label}.",
                 f"{HADITH_CDN_BASE}/{spec['ind']}",
                 pair_sha,
                 verified_by,
@@ -672,6 +802,7 @@ def parse_hadith_directory(
             sections = {}
 
         ara_map: dict[str, str] = {}
+        ara_grades_map: dict[str, object] = {}
         for item in ara_payload.get("hadiths", []):
             if not isinstance(item, dict):
                 continue
@@ -679,6 +810,8 @@ def parse_hadith_directory(
             cleaned = _sanitize_external_hadith_text(item.get("text"))
             if num and cleaned and num not in ara_map:
                 ara_map[num] = cleaned
+                if item.get("grades"):
+                    ara_grades_map[num] = item.get("grades")
 
         seen_nums: set[str] = set()
         for item in ind_payload.get("hadiths", []):
@@ -700,6 +833,14 @@ def parse_hadith_directory(
                 if isinstance(raw_book_name, str) and raw_book_name.strip():
                     book_name = raw_book_name.strip()
 
+            raw_grades = item.get("grades") or ara_grades_map.get(num)
+            grade, grader_source, review_status, takhrij_notes = _classify_hadith_entry(
+                collection,
+                raw_grades,
+                curation_entry,
+                collection_title=spec["title"],
+            )
+
             hadith_rows.append(
                 (
                     f"{collection}:{num}",
@@ -709,13 +850,13 @@ def parse_hadith_directory(
                     matan,
                     None,
                     translation,
-                    "shahih",
-                    spec["grader_source"],
-                    None,
+                    grade,
+                    grader_source,
+                    takhrij_notes,
                     source_id,
-                    "approved",
-                    verified_by,
-                    verified_at,
+                    review_status,
+                    verified_by if review_status == "approved" else None,
+                    verified_at if review_status == "approved" else None,
                 )
             )
 
@@ -767,6 +908,7 @@ def build_corpus(
     allow_partial: bool = False,
     morphology_path: Path | None = None,
     hadith_dir: Path | None = None,
+    hadith_curation_manifest_path: Path | None = None,
 ) -> dict[str, object]:
     """Build and self-verify the M1/M2/M3 SQLite corpus atomically."""
 
@@ -842,12 +984,25 @@ def build_corpus(
     hadith_rows: list[tuple[object, ...]] = []
     hadith_manifest_sources: list[tuple[object, ...]] = []
     hadith_file_hashes: dict[str, str] = {}
+    curation_manifest_sha256: str | None = None
+    curation_manifest: dict[str, object] | None = None
+    if hadith_curation_manifest_path is not None:
+        curation_manifest, curation_manifest_sha256 = load_hadith_curation_manifest(
+            hadith_curation_manifest_path
+        )
     if hadith_dir is not None:
         hadith_rows, hadith_manifest_sources, hadith_file_hashes = parse_hadith_directory(
             hadith_dir,
             verified_by=verified_by,
             verified_at=now_iso,
+            allow_partial=allow_partial,
+            curation_manifest=curation_manifest,
         )
+    approved_hadith_rows = [
+        row
+        for row in hadith_rows
+        if row[7] in ("shahih", "hasan") and row[11] == "approved"
+    ]
 
     with tempfile.TemporaryDirectory(prefix="vitanusa-islamic-build-") as tmp_str:
         staging_dir = Path(tmp_str)
@@ -953,13 +1108,14 @@ def build_corpus(
                     "INSERT INTO hadiths VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     hadith_rows,
                 )
-                conn.executemany(
-                    "INSERT INTO hadiths_fts VALUES (?, ?, ?, ?)",
-                    [
-                        (row[0], row[1], row[3], row[6])
-                        for row in hadith_rows
-                    ],
-                )
+                if approved_hadith_rows:
+                    conn.executemany(
+                        "INSERT INTO hadiths_fts VALUES (?, ?, ?, ?)",
+                        [
+                            (row[0], row[1], row[3], row[6])
+                            for row in approved_hadith_rows
+                        ],
+                    )
             conn.commit()
         finally:
             conn.close()
@@ -975,13 +1131,19 @@ def build_corpus(
             "surah_count": len(surahs),
             "verse_count": len(verified_rows),
             "morphology_word_count": len(morphology_rows),
-            "hadith_count": len(hadith_rows),
+            "hadith_count": len(approved_hadith_rows),
+            "hadith_total_count": len(hadith_rows),
             "sources": {
                 "tanzil_uthmani_sha256": source_hashes["uthmani"],
                 "tanzil_simple_clean_sha256": source_hashes["simple_clean"],
                 "tanzil_id_indonesian_sha256": source_hashes["id_trans"],
                 "tanzil_metadata_sha256": source_hashes["metadata"],
                 **({"quranic_arabic_corpus_sha256": morphology_sha256} if morphology_sha256 else {}),
+                **(
+                    {"hadith_curation_manifest_sha256": curation_manifest_sha256}
+                    if curation_manifest_sha256
+                    else {}
+                ),
                 **hadith_file_hashes,
             },
         }
@@ -1036,6 +1198,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--fetch-morphology", action="store_true")
     parser.add_argument("--hadith-dir", type=Path, default=None)
     parser.add_argument("--fetch-hadith", action="store_true")
+    parser.add_argument("--hadith-curation-manifest", type=Path, default=None)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--verified-by", default="tanzil-upstream-sha256-builder")
     parser.add_argument("--allow-partial", action="store_true")
@@ -1068,6 +1231,7 @@ def main(argv: list[str] | None = None) -> int:
                 allow_partial=args.allow_partial,
                 morphology_path=morph_path,
                 hadith_dir=hadith_dir,
+                hadith_curation_manifest_path=args.hadith_curation_manifest,
             )
     except Exception as exc:
         print(f"Corpus build failed: {exc}", file=sys.stderr)
@@ -1077,6 +1241,7 @@ def main(argv: list[str] | None = None) -> int:
         "Islamic corpus build passed: "
         f"surahs={manifest['surah_count']} verses={manifest['verse_count']} "
         f"words={manifest['morphology_word_count']} hadiths={manifest['hadith_count']} "
+        f"hadiths_total={manifest['hadith_total_count']} "
         f"sqlite_sha256={manifest['sqlite_sha256']}"
     )
     return 0

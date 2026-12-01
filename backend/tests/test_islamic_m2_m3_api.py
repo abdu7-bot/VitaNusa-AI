@@ -410,6 +410,83 @@ class IslamicM2M3ApiTests(unittest.TestCase):
         )
         self.assertEqual(allowed.status, "success")
 
+    def test_multi_collection_number_lookup_and_startup_corpus_requirement(self) -> None:
+        from app.main import validate_islamic_corpus_on_startup
+
+        with tempfile.TemporaryDirectory() as empty_dir:
+            with patch.dict(
+                os.environ,
+                {
+                    "VITANUSA_ISLAMIC_CORPUS_DIR": empty_dir,
+                    "VITANUSA_REQUIRE_ISLAMIC_CORPUS": "true",
+                },
+            ):
+                with self.assertRaises(RuntimeError):
+                    validate_islamic_corpus_on_startup(app)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = _build_full_test_corpus(Path(tmp))
+            conn = sqlite3.connect(db_path)
+            try:
+                conn.execute(
+                    """
+                    INSERT INTO sources_manifest VALUES (
+                        'hadith-abudawud', 'hadith', 'Sunan Abi Dawud', 'Tester',
+                        '1', 'Public Domain', 'Test', 'https://example.org/abudawud',
+                        'abcd', 'reviewer-test', '2026-12-01T00:00:00Z', 'active'
+                    )
+                    """
+                )
+                conn.execute(
+                    """
+                    INSERT INTO hadiths VALUES (
+                        'abudawud:1', 'abudawud', 'Sunan', '1',
+                        'تجربة حديث سنن ابي داود', NULL,
+                        'Terjemahan hadits Sunan Abi Dawud nomor 1 yang shahih.',
+                        'shahih', 'Al-Albani', 'Al-Albani: Sahih',
+                        'hadith-abudawud', 'approved', 'reviewer-test', '2026-12-01T00:00:00Z'
+                    )
+                    """
+                )
+                conn.commit()
+            finally:
+                conn.close()
+            manifest_path = Path(tmp) / "manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["sqlite_sha256"] = compute_file_sha256(db_path)
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+            with patch.dict(
+                os.environ,
+                {
+                    "VITANUSA_ISLAMIC_CORPUS_DIR": tmp,
+                    "VITANUSA_REQUIRE_ISLAMIC_CORPUS": "true",
+                },
+            ):
+                self.assertEqual(validate_islamic_corpus_on_startup(app), "ready")
+                with self._client() as client:
+                    r_health = client.get("/health")
+                    self.assertEqual(r_health.status_code, 200)
+                    self.assertEqual(r_health.json()["islamicCorpus"], "ready")
+
+                    r_num = client.get("/islamic/hadith/number/1")
+                    self.assertEqual(r_num.status_code, 200)
+                    d_num = r_num.json()
+                    self.assertEqual(d_num["count"], 2)
+                    self.assertEqual(
+                        [h["collection"] for h in d_num["hadiths"]],
+                        ["bukhari", "abudawud"],
+                    )
+
+                    r_ask = client.post("/ask", json={"question": "Tunjukkan HR. Abu Dawud 1"})
+                    self.assertEqual(r_ask.status_code, 200)
+                    d_ask = r_ask.json()
+                    self.assertEqual(d_ask["islamicEvidence"]["status"], "verified_match")
+                    self.assertEqual(d_ask["islamicEvidence"]["hadiths"][0]["collection"], "abudawud")
+
+                    r_missing = client.get("/islamic/hadith/number/999999")
+                    self.assertEqual(r_missing.status_code, 404)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -4,6 +4,7 @@ import test from 'node:test';
 
 import {
   buildHadithDetailUrl,
+  buildHadithNumberLookupUrl,
   buildHadithSearchUrl,
   buildQuranSearchUrl,
   buildQuranVerseUrl,
@@ -17,7 +18,20 @@ import {
 
 test('URL builders enforce bounds and encode query parameters safely', () => {
   assert.equal(resolveApiBase('', 'http://localhost:5173'), '');
-  assert.equal(resolveApiBase('https://api.example.org/', 'http://localhost:5173'), 'https://api.example.org');
+  assert.equal(resolveApiBase('', 'http://127.0.0.1:4173'), '');
+  assert.equal(resolveApiBase('', 'https://abdu7-bot.github.io'), null);
+  assert.equal(resolveApiBase('', 'file://'), null);
+  assert.equal(
+    resolveApiBase('https://api.example.org/', 'https://abdu7-bot.github.io'),
+    'https://api.example.org',
+  );
+  assert.equal(
+    resolveApiBase('', 'https://abdu7-bot.github.io', {
+      envAskUrl: 'https://vitanusa-ai-backend.onrender.com/ask',
+    }),
+    'https://vitanusa-ai-backend.onrender.com',
+  );
+  assert.equal(resolveApiBase('javascript:alert(1)', 'https://abdu7-bot.github.io'), null);
   assert.equal(buildQuranVerseUrl('', 2, 168), '/islamic/quran/2/168');
   assert.throws(() => buildQuranVerseUrl('', 0, 1), RangeError);
   assert.throws(() => buildQuranVerseUrl('', 115, 1), RangeError);
@@ -30,6 +44,8 @@ test('URL builders enforce bounds and encode query parameters safely', () => {
   assert.match(rootUrl, /^\/islamic\/quran\/root\/%D8%B1%D8%AD%D9%85\?limit=20$/);
 
   assert.equal(buildHadithDetailUrl('', 'Bukhari', '1'), '/islamic/hadith/bukhari/1');
+  assert.equal(buildHadithNumberLookupUrl('', '1', ''), '/islamic/hadith/number/1');
+  assert.equal(buildHadithNumberLookupUrl('', '1', 'abudawud'), '/islamic/hadith/abudawud/1');
   assert.equal(
     buildHadithSearchUrl('', 'niat amal', 'muslim', 5),
     '/islamic/hadith/search?q=niat+amal&limit=5&collection=muslim',
@@ -43,7 +59,11 @@ test('formatters and error extraction produce clear safe Indonesian messages', (
   );
   assert.equal(
     formatHadithHeader({ collection: 'bukhari', hadithNumber: '1', grade: 'shahih' }),
-    'HR Bukhari No. 1 (Derajat: shahih)',
+    'Shahih al-Bukhari No. 1 (Derajat: shahih)',
+  );
+  assert.equal(
+    formatHadithHeader({ collection: 'abudawud', hadithNumber: '10', grade: 'hasan' }),
+    'Sunan Abi Dawud No. 10 (Derajat: hasan)',
   );
   assert.equal(
     formatMorphologySummary({ posTag: 'ADJ', rootArabic: 'رحم', lemma: 'رَحِيم', syntaxRole: 'GEN' }),

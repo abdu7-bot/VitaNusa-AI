@@ -715,6 +715,68 @@ class IslamicCorpus:
             raise CorpusIntegrityError("failed to query verified hadith") from exc
         return self._row_to_hadith(row) if row is not None else None
 
+    def get_hadiths_by_number(
+        self,
+        hadith_number: str,
+        *,
+        collection: str | None = None,
+        limit: int = 12,
+    ) -> tuple[VerifiedHadith, ...]:
+        """Return approved shahih/hasan hadiths matching hadith_number across Kutubus Sittah."""
+
+        if not self._has_table("hadiths"):
+            return ()
+        num = hadith_number.strip() if isinstance(hadith_number, str) else ""
+        if not num:
+            return ()
+        bounded_limit = max(1, min(int(limit), 50))
+        col_filter = (
+            collection.strip().lower()
+            if isinstance(collection, str) and collection.strip()
+            else None
+        )
+
+        sql = """
+            SELECT
+                h.hadith_id,
+                h.collection,
+                h.book_name,
+                h.hadith_number,
+                h.matan_arabic,
+                h.sanad_summary,
+                h.translation_id,
+                h.grade,
+                h.grader_source,
+                h.takhrij_notes,
+                h.source_id
+            FROM hadiths AS h
+            JOIN sources_manifest AS sm ON sm.source_id = h.source_id
+            WHERE h.hadith_number = ?
+              AND h.grade IN ('shahih', 'hasan')
+              AND h.review_status = 'approved'
+              AND sm.status = 'active'
+        """
+        params: list[object] = [num]
+        if col_filter is not None:
+            sql += " AND lower(h.collection) = ?"
+            params.append(col_filter)
+        sql += (
+            " ORDER BY CASE lower(h.collection)"
+            " WHEN 'bukhari' THEN 1"
+            " WHEN 'muslim' THEN 2"
+            " WHEN 'abudawud' THEN 3"
+            " WHEN 'tirmidhi' THEN 4"
+            " WHEN 'nasai' THEN 5"
+            " WHEN 'ibnmajah' THEN 6"
+            " ELSE 99 END ASC, h.hadith_id ASC LIMIT ?"
+        )
+        params.append(bounded_limit)
+        try:
+            rows = self._conn.execute(sql, tuple(params)).fetchall()
+        except sqlite3.Error as exc:
+            raise CorpusIntegrityError("failed to query hadiths by number") from exc
+        return tuple(self._row_to_hadith(row) for row in rows)
+
     def search_hadiths(
         self,
         query: str,
