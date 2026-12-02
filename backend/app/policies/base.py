@@ -24,6 +24,7 @@ POLICY_DOMAINS = frozenset(
         "privacy",
         "user_wellbeing",
         "commercial_ethics",
+        "multiplayer_safety",
     }
 )
 

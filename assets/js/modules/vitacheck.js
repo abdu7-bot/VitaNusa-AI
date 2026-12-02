@@ -150,6 +150,63 @@ const RESULT_COPY = {
   },
 };
 
+const INSIGHT_TEMPLATES = {
+  tidur: {
+    strong: 'Tidur Anda cukup baik. Pertahankan ritmal malam.',
+    medium: 'Tidur kadang terganggu. Coba tidur 15 menit lebih awal.',
+    low: 'Tidur butuh perhatian. Mulai dari satu malam tidur tepat waktu.'
+  },
+  air: {
+    strong: 'Minum air teratur. Lanjutkan kebiasaan ini.',
+    medium: 'Kadang lupa minum. Siapkan botol di dekat aktivitas.',
+    low: 'Sering kurang minum. Target: 1 gelas setiap bangun & sebelum makan.'
+  },
+  makan: {
+    strong: 'Pola makan seimbang. Pertahankan kesadaran porsi.',
+    medium: 'Kadang telat makan. Rapikan satu waktu makan dulu.',
+    low: 'Pola makan tidak teratur. Mulai dari sarapan rutin.'
+  },
+  gerak: {
+    strong: 'Gerak rutin. Lanjutkan konsistensi.',
+    medium: 'Kadang bergerak. Tambah jalan kaki 10 menit setelah sholat.',
+    low: 'Jarang bergerak. Mulai 5 menit stretching pagi.'
+  },
+  pencernaan: {
+    strong: 'Pencernaan nyaman. Jaga serat & air.',
+    medium: 'Kadang tidak nyaman. Perhatikan pemicu makanan.',
+    low: 'Sering bermasalah. Catat makanan & konsultasi tenaga kesehatan.'
+  },
+  energi: {
+    strong: 'Energi stabil. Jaga tidur & nutrisi.',
+    medium: 'Kadang lelah. Kurangi kafein sore & tambah tidur.',
+    low: 'Sering lelah. Cek tidur, air, & beban mental.'
+  },
+  stres: {
+    strong: 'Pikiran tenang. Jaga ruang nafas harian.',
+    medium: 'Kadang tekanan. Ambil jeda nafas 3x saat kewalahan.',
+    low: 'Sering berat. Cari dukungan & kurangi beban non-esensial.'
+  },
+  literasi: {
+    strong: 'Literasi produk kuat. Terus cek label & klaim.',
+    medium: 'Kadang percaya testimoni. Latih cek KLIK sebelum beli.',
+    low: 'Sering tergoda klaim instan. Mulai baca label hari ini.'
+  }
+};
+
+export function getInsightCardForSharing(payload) {
+  const attentionArea = payload.attentionIds?.[0] || payload.focusIds?.[0] || 'tidur';
+  const band = payload.resultBand || 'medium';
+  const templates = INSIGHT_TEMPLATES[attentionArea] || INSIGHT_TEMPLATES.tidur;
+  const insight = templates[band];
+  return {
+    insight,
+    insightType: 'vitacheck',
+    attentionArea,
+    scoreBand: band,
+    timestamp: new Date().toISOString()
+  };
+}
+
 const ARTICLE_RECOMMENDATIONS = {
   habits: {
     slug: 'kebiasaan-sehat-7-hari',

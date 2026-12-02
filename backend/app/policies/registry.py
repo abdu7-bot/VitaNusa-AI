@@ -8,7 +8,9 @@ from .content_integrity import ContentIntegrityPolicy
 from .halal_thayyib import HalalThayyibPolicy
 from .islamic_boundary import IslamicBoundaryPolicy
 from .medical_safety import MedicalSafetyPolicy
+from .multiplayer_safety import MultiplayerSafetyPolicy
 from .product_claims import ProductClaimsPolicy
+from .user_wellbeing import UserWellbeingPolicy
 
 POLICY_REGISTRY: tuple[BasePolicy, ...] = (
     MedicalSafetyPolicy(),
@@ -17,6 +19,8 @@ POLICY_REGISTRY: tuple[BasePolicy, ...] = (
     HalalThayyibPolicy(),
     ProductClaimsPolicy(),
     ContentIntegrityPolicy(),
+    MultiplayerSafetyPolicy(),
+    UserWellbeingPolicy(),
 )
 
 
