@@ -114,6 +114,7 @@ def open_identity_debt(
     *,
     repo_root: Path = DEFAULT_REPO_ROOT,
     deadline_hours: int = DEFAULT_DEADLINE_HOURS,
+    opened_by: str | None = None,
 ) -> dict | None:
     """Open an identity-debt entry. Returns the entry, or ``None`` if one is
     already open for the same non-canonical ID (de-duplication)."""
@@ -124,11 +125,16 @@ def open_identity_debt(
             return None
 
     opened = _now()
+    actor = opened_by
+    if actor is None:
+        raw = triggered_by.get("actor") if isinstance(triggered_by, dict) else None
+        actor = raw if isinstance(raw, str) and raw.strip() else "unknown"
     entry = {
         "id": _next_debt_id(entries),
         "prev_sha": _last_sha(entries),
         "non_canonical_id": non_canonical_id,
         "triggered_by": triggered_by,
+        "opened_by": actor,
         "opened_at": _iso(opened),
         "deadline": _iso(opened + timedelta(hours=deadline_hours)),
         "status": "open",
@@ -168,11 +174,25 @@ def verify_identity_debt(repo_root: Path = DEFAULT_REPO_ROOT) -> dict:
         if deadline is not None and now > deadline:
             overdue.append(entry)
 
+    self_closed: list[dict] = []
+    by_id = {e.get("id"): e for e in entries if e.get("status") == "open"}
+    for entry in entries:
+        if entry.get("status") != "closed" or not entry.get("refers_to"):
+            continue
+        origin = by_id.get(entry["refers_to"])
+        if origin is None:
+            continue
+        opener = str(origin.get("opened_by", "")).strip().lower()
+        closer = str(entry.get("closed_by", "")).strip().lower()
+        if opener and closer and opener == closer:
+            self_closed.append(entry)
+
     return {
         "chain_ok": chain_ok,
         "entry_count": len(entries),
         "open": open_debts,
         "overdue": overdue,
+        "self_closed": self_closed,
     }
 
 
@@ -208,6 +228,13 @@ def close_identity_debt(
     )
     if target is None:
         raise ValueError(f"Open debt not found: {debt_id}")
+
+    opener = str(target.get("opened_by", "")).strip().lower()
+    closer = str(closed_by).strip().lower()
+    if opener and closer and opener == closer:
+        raise PermissionError(
+            "A worker may not close the identity-debt it opened (self-close blocked)"
+        )
 
     closed = _now()
     close_entry = {

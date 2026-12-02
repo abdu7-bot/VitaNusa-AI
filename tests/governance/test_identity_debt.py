@@ -107,5 +107,65 @@ class CloseTests(unittest.TestCase):
             debt.close_identity_debt("debt-20200101-001", "x", "owner", ["a", "b"], repo_root=self.root)
 
 
+class SelfCloseGuardTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def test_opener_cannot_close_own_debt_even_with_token(self) -> None:
+        entry = debt.open_identity_debt(
+            "VN-RECOVERY-003", {"type": "commit"}, repo_root=self.root, opened_by="kilo-1"
+        )
+        token = self.root / "tasks" / "audit" / debt.OWNER_TOKEN_NAME
+        token.parent.mkdir(parents=True, exist_ok=True)
+        token.write_text("owner", encoding="utf-8")
+        with self.assertRaises(PermissionError):
+            debt.close_identity_debt(entry["id"], "x", "KILO-1", [], repo_root=self.root)
+
+    def test_other_actor_can_close_with_token(self) -> None:
+        entry = debt.open_identity_debt(
+            "VN-RECOVERY-003", {"type": "commit"}, repo_root=self.root, opened_by="kilo-1"
+        )
+        token = self.root / "tasks" / "audit" / debt.OWNER_TOKEN_NAME
+        token.parent.mkdir(parents=True, exist_ok=True)
+        token.write_text("owner", encoding="utf-8")
+        closed = debt.close_identity_debt(entry["id"], "normalized", "owner", [], repo_root=self.root)
+        self.assertEqual(closed["status"], "closed")
+
+    def test_opened_by_defaults_from_triggered_by_actor(self) -> None:
+        entry = debt.open_identity_debt(
+            "VN-RECOVERY-003", {"type": "commit", "actor": "kilo-1"}, repo_root=self.root
+        )
+        self.assertEqual(entry["opened_by"], "kilo-1")
+
+    def test_verify_reports_self_closed_anomaly(self) -> None:
+        entry = debt.open_identity_debt(
+            "VN-RECOVERY-003", {"type": "commit"}, repo_root=self.root, opened_by="kilo-1"
+        )
+        # Simulate an illegal self-close already in the chain.
+        path = self.root / "tasks" / "audit" / "identity-debt.jsonl"
+        lines = path.read_text().splitlines()
+        base = json.loads(lines[0])
+        close_entry = {
+            "id": f"{entry['id']}-close",
+            "prev_sha": base["sha"],
+            "refers_to": entry["id"],
+            "status": "closed",
+            "closed_at": "2026-12-02T00:00:00+00:00",
+            "closed_by": "kilo-1",
+            "close_reason": "illegal",
+            "signoffs": [],
+            "original_deadline": base["deadline"],
+            "overdue": False,
+        }
+        close_entry["sha"] = debt._canonical_sha(close_entry)
+        path.write_text("\n".join(lines + [json.dumps(close_entry)]) + "\n", encoding="utf-8")
+        state = debt.verify_identity_debt(self.root)
+        self.assertEqual(len(state["self_closed"]), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

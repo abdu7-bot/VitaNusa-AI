@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from dataclasses import asdict, dataclass, field
@@ -829,6 +830,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.open_identity_debt:
         from identity_debt import open_identity_debt  # local import to avoid cycle
 
+        actor = os.environ.get("TASK_ACTOR", "kilo")
         seen: set[str] = set()
         for issue in snapshot.issues:
             if issue.code != "non-canonical-task-id":
@@ -844,6 +846,7 @@ def main(argv: list[str] | None = None) -> int:
                 non_canonical,
                 {"type": "parse", "ref": issue.location},
                 repo_root=args.repo_root,
+                opened_by=actor,
             )
 
     if args.task:
