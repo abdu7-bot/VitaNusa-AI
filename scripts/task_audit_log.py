@@ -169,6 +169,12 @@ def validate_entry_payload(entry: dict[str, Any]) -> None:
     ):
         raise AuditLogError(f"invalid commit_sha format: {commit_sha!r}")
 
+    impl_sha = entry.get("implementation_commit_sha")
+    if impl_sha is not None and (
+        not isinstance(impl_sha, str) or not COMMIT_SHA_RE.fullmatch(impl_sha)
+    ):
+        raise AuditLogError(f"invalid implementation_commit_sha format: {impl_sha!r}")
+
     note = entry.get("note")
     if not isinstance(note, str):
         raise AuditLogError("field 'note' must be a string")
@@ -261,6 +267,10 @@ def read_and_verify_audit_file(
                     f"does not mention task ID {file_task_id}"
                 )
 
+        if verify_git and entry.get("implementation_commit_sha"):
+            impl_sha = entry["implementation_commit_sha"]
+            _git_commit_subject(repo_root, impl_sha)
+
         expected_prev = entry["entry_sha256"]
         entries.append(entry)
 
@@ -281,6 +291,7 @@ def append_audit_entry(
     validation: dict[str, Any] | None = None,
     approval: dict[str, Any] | None = None,
     commit_sha: str | None = None,
+    implementation_commit_sha: str | None = None,
     note: str = "",
     timestamp: str | None = None,
     repo_root: Path = DEFAULT_REPO_ROOT,
@@ -313,6 +324,7 @@ def append_audit_entry(
         "validation": validation,
         "approval": approval,
         "commit_sha": commit_sha,
+        "implementation_commit_sha": implementation_commit_sha,
         "result": result,
         "note": note,
         "prev_entry_sha256": prev_hash,
@@ -398,6 +410,7 @@ def main(argv: list[str] | None = None) -> int:
     p_app.add_argument("--validation-json", default=None)
     p_app.add_argument("--approval-json", default=None)
     p_app.add_argument("--commit-sha", default=None)
+    p_app.add_argument("--implementation-commit-sha", default=None)
     p_app.add_argument("--note", default="")
     p_app.add_argument("--timestamp", default=None)
 
@@ -422,6 +435,7 @@ def main(argv: list[str] | None = None) -> int:
                 validation=_parse_json_arg(args.validation_json, label="validation-json"),
                 approval=_parse_json_arg(args.approval_json, label="approval-json"),
                 commit_sha=args.commit_sha,
+                implementation_commit_sha=args.implementation_commit_sha,
                 note=args.note,
                 timestamp=args.timestamp,
                 repo_root=args.repo_root,

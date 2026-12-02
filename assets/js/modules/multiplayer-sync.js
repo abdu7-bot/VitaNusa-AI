@@ -6,6 +6,7 @@ const DB_NAME = 'VitaNusaOfflineDB';
 const DB_VERSION = 1;
 
 let dbPromise = null;
+const failureCallbacks = new Map();
 
 function openDB() {
   if (dbPromise) return dbPromise;
@@ -80,7 +81,7 @@ export const multiplayerSync = {
 
   async _executeMutation(mutation) {
     const { collection, docId, data, operation } = mutation;
-    const { getFirestore, collection: fsCollection, doc, setDoc, updateDoc, deleteDoc, serverTimestamp } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js');
+    const { getFirestore, collection: fsCollection, doc, setDoc, updateDoc, deleteDoc, deleteField, serverTimestamp } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js');
     const app = await getPublicFirebaseApp();
     const db = getFirestore(app);
 
@@ -96,8 +97,12 @@ export const multiplayerSync = {
         break;
       }
       case 'update': {
-        const { __serverTimestamps, ...rest } = data || {};
-        await updateDoc(ref, rest);
+        const { __serverTimestamps, __deleteFields, ...rest } = data || {};
+        const payload = { ...rest };
+        for (const field of (__deleteFields || [])) {
+          payload[field] = deleteField();
+        }
+        await updateDoc(ref, payload);
         break;
       }
       case 'delete':
@@ -125,6 +130,10 @@ export const multiplayerSync = {
     });
   },
 
+  onMutationFailed(id, callback) {
+    if (typeof callback === 'function') failureCallbacks.set(id, callback);
+  },
+
   async _incrementRetry(id) {
     const db = await openDB();
     return new Promise((resolve, reject) => {
@@ -135,7 +144,14 @@ export const multiplayerSync = {
         const mutation = request.result;
         if (mutation) {
           mutation.retryCount = (mutation.retryCount || 0) + 1;
-          if (mutation.retryCount > 10) mutation.synced = true;
+          if (mutation.retryCount > 10) {
+            mutation.synced = true;
+            const cb = failureCallbacks.get(id);
+            if (cb) {
+              failureCallbacks.delete(id);
+              try { cb(mutation); } catch (e) { console.warn('Failure callback error:', e); }
+            }
+          }
           const putRequest = store.put(mutation);
           putRequest.onsuccess = () => resolve();
           putRequest.onerror = () => reject(putRequest.error);

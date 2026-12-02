@@ -386,9 +386,9 @@ service cloud.firestore {
       allow update: if uid == request.auth.uid && isValidHalaqahMemberUpdate(request.resource.data);
     }
 
-    match /halaqahs/{halaqahId}/checkIns/{date} {
+    match /halaqahs/{halaqahId}/checkIns/{date}/{uid} {
       allow get, list: if isHalaqahMember(halaqahId);
-      allow create: if isHalaqahMember(halaqahId) && isValidCheckIn(request.resource.data);
+      allow create: if isHalaqahMember(halaqahId) && uid == request.auth.uid && isValidCheckIn(request.resource.data);
       allow update: if isHalaqahMember(halaqahId) && isValidCheckInUpdate(request.resource.data);
     }
 

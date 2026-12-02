@@ -5,9 +5,11 @@ const HALAQAH_MAX_MEMBERS = 5;
 const CHECK_IN_REACTIONS = ['doa', 'manfaat', 'tanya', 'saya_juga'];
 
 let currentHalaqah = null;
+let currentCheckIns = {};
 let currentUser = null;
 let authUnsubscribe = null;
 let checkInUnsubscribe = null;
+let checkInsUnsubscribe = null;
 let container = null;
 
 function buildHalaqahShell(root) {
@@ -50,8 +52,8 @@ function switchTab(shell, tabName) {
 
 function renderCheckInPanel(panel, halaqah) {
   const today = new Date().toISOString().split('T')[0];
-  const userCheckIn = halaqah.checkIns?.[today]?.[currentUser?.uid];
-  const allCheckIns = halaqah.checkIns?.[today] || {};
+  const userCheckIn = currentCheckIns[currentUser?.uid];
+  const allCheckIns = currentCheckIns;
 
   panel.innerHTML = `
     <div class="halaqah-checkin">
@@ -103,8 +105,8 @@ function renderCheckInPanel(panel, halaqah) {
       };
 
       await multiplayerSync.queueMutation(
-        `halaqahs/${halaqah.id}/checkIns`,
-        today,
+        `halaqahs/${halaqah.id}/checkIns/${today}`,
+        currentUser.uid,
         checkInData,
         'create'
       );
@@ -151,6 +153,7 @@ function attachReactionListeners(panel, halaqahId, date) {
   panel.querySelectorAll('[data-reaction]').forEach(btn => {
     btn.addEventListener('click', async () => {
       const reaction = btn.dataset.reaction;
+      const targetUser = btn.dataset.targetUser;
       // Optimistic update
       const wasActive = btn.classList.contains('active');
       btn.classList.toggle('active');
@@ -158,33 +161,30 @@ function attachReactionListeners(panel, halaqahId, date) {
       const countEl = btn.querySelector('.halaqah-reaction-count');
       countEl.textContent = parseInt(countEl.textContent) + (wasActive ? -1 : 1);
 
-      // Queue mutation: read the actual check-in doc from the subcollection and merge
-      // reactions so other members' reactions are preserved (currentHalaqah.checkIns is
-      // never populated; check-ins live in halaqahs/{id}/checkIns/{date}).
-      try {
-        const { getFirestore, doc, getDoc } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js');
-        const { getPublicFirebaseApp } = await import('./user-auth.js');
-        const app = await getPublicFirebaseApp();
-        const db = getFirestore(app);
-        const checkInSnap = await getDoc(doc(db, 'halaqahs', halaqahId, 'checkIns', date));
-        const existingReactions = checkInSnap.exists() ? (checkInSnap.data().reactions || {}) : {};
-        const nextReactions = { ...existingReactions };
-        if (wasActive) {
-          delete nextReactions[currentUser.uid];
-        } else {
-          nextReactions[currentUser.uid] = reaction;
-        }
-        await multiplayerSync.queueMutation(
-          `halaqahs/${halaqahId}/checkIns`,
-          date,
-          { reactions: nextReactions },
-          'update'
-        );
-      } catch (error) {
-        console.warn('Reaction update failed:', error);
+      const revert = () => {
         btn.classList.toggle('active');
         btn.setAttribute('aria-pressed', wasActive);
         countEl.textContent = parseInt(countEl.textContent) + (wasActive ? 1 : -1);
+      };
+
+      // Atomic per-user update: write only this user's reaction field-path so the
+      // change is race-free (no stale full-map read) and passes isValidCheckInUpdate.
+      try {
+        const fieldPath = `reactions.${currentUser.uid}`;
+        const payload = wasActive
+          ? { __deleteFields: [fieldPath] }
+          : { [fieldPath]: reaction };
+        const id = await multiplayerSync.queueMutation(
+          `halaqahs/${halaqahId}/checkIns/${date}`,
+          targetUser,
+          payload,
+          'update'
+        );
+        // Reconcile: if the queued mutation ultimately fails to sync, revert the UI.
+        multiplayerSync.onMutationFailed(id, revert);
+      } catch (error) {
+        console.warn('Reaction queue failed:', error);
+        revert();
       }
     });
   });
@@ -526,7 +526,7 @@ export function initHalaqah({ containerSelector = '#halaqah-container', halaqahI
   });
 
   async function loadHalaqah(id) {
-    const { getFirestore, doc, getDoc, onSnapshot } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js');
+    const { getFirestore, doc, getDoc, onSnapshot, collection } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js');
     const { getPublicFirebaseApp } = await import('./user-auth.js');
     const app = await getPublicFirebaseApp();
     const db = getFirestore(app);
@@ -539,6 +539,20 @@ export function initHalaqah({ containerSelector = '#halaqah-container', halaqahI
       }
     });
     checkInUnsubscribe = unsub;
+
+    // Subscribe to today's check-ins subcollection (one doc per user per date).
+    const today = new Date().toISOString().split('T')[0];
+    const checkInsRef = collection(db, 'halaqahs', id, 'checkIns', today);
+    checkInsUnsubscribe = onSnapshot(checkInsRef, (snap) => {
+      currentCheckIns = {};
+      snap.docs.forEach((d) => {
+        const data = d.data();
+        currentCheckIns[data.userId] = { id: d.id, ...data };
+      });
+      renderAllPanels();
+    }, (error) => {
+      console.warn('Check-ins subscription failed:', error);
+    });
   }
 
   function renderAllPanels() {
@@ -555,6 +569,7 @@ export function initHalaqah({ containerSelector = '#halaqah-container', halaqahI
     destroy() {
       authUnsubscribe?.();
       checkInUnsubscribe?.();
+      checkInsUnsubscribe?.();
     }
   };
 }

@@ -323,8 +323,8 @@ export function initVitaPath({ containerSelector = '#vitapath-container' } = {})
     if (user && shareToHalaqah && halaqahId) {
       // Queue for sync
       await multiplayerSync.queueMutation(
-        `halaqahs/${halaqahId}/checkIns`,
-        new Date().toISOString().split('T')[0],
+        `halaqahs/${halaqahId}/checkIns/${new Date().toISOString().split('T')[0]}`,
+        user.uid,
         {
           halaqahId,
           userId: user.uid,

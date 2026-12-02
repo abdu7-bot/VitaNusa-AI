@@ -307,6 +307,50 @@ class TaskAuditAndEnforcementTests(unittest.TestCase):
             with self.assertRaises(enforcer.EnforcementError):
                 enforcer.check_commit_traceability("HEAD", repo_root=root)
 
+    def test_implementation_commit_sha_validated_by_verifier(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._init_git_repo(root)
+            (root / "README.md").write_text("init\n", encoding="utf-8")
+            subprocess.run(["git", "add", "README.md"], cwd=root, check=True, capture_output=True)
+            subprocess.run(["git", "commit", "-m", "chore: init (T010)"], cwd=root, check=True, capture_output=True)
+            impl_sha = subprocess.run(
+                ["git", "rev-parse", "HEAD"], cwd=root, check=True, capture_output=True, text=True
+            ).stdout.strip()
+
+            audit.append_audit_entry(
+                task_id="T010",
+                actor="impl-agent",
+                role="implementer",
+                action="implement",
+                workspace="canonical",
+                branch="main",
+                task_class="CODE",
+                result="pass",
+                commit_sha=impl_sha,
+                implementation_commit_sha=impl_sha,
+                repo_root=root,
+            )
+            # Existing implementation commit validates.
+            audit.verify_all_audit_files(repo_root=root, verify_git=True)
+
+            # A bogus implementation SHA is rejected by the verifier.
+            audit.append_audit_entry(
+                task_id="T010",
+                actor="impl-agent",
+                role="implementer",
+                action="implement",
+                workspace="canonical",
+                branch="main",
+                task_class="CODE",
+                result="pass",
+                commit_sha=impl_sha,
+                implementation_commit_sha="deadbeef",
+                repo_root=root,
+            )
+            with self.assertRaises(audit.AuditLogError):
+                audit.verify_all_audit_files(repo_root=root, verify_git=True)
+
     # ------------------------------------------------------------------
     # T006: enforced path coverage
     # ------------------------------------------------------------------
