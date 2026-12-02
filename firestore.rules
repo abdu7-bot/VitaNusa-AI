@@ -183,7 +183,7 @@ service cloud.firestore {
 
     function isValidPact(pactData) {
       return pactData.keys().hasAll(["userIds", "habit", "startedAt", "targetDays", "status"])
-        && pactData.keys().hasOnly(["userIds", "habit", "startedAt", "targetDays", "status", "completedAt"])
+        && pactData.keys().hasOnly(["userIds", "habit", "startedAt", "targetDays", "status", "completedAt", "checkInMode"])
         && pactData.userIds is list
         && pactData.userIds.size() == 2
         && pactData.userIds.hasAll([request.auth.uid])
@@ -210,7 +210,7 @@ service cloud.firestore {
 
     function isValidJamaah(jamaahData) {
       return jamaahData.keys().hasAll(["name", "category", "creatorId", "memberIds", "createdAt", "settings"])
-        && jamaahData.keys().hasOnly(["name", "category", "creatorId", "memberIds", "createdAt", "settings", "challenge", "insightWall"])
+        && jamaahData.keys().hasOnly(["name", "category", "description", "creatorId", "memberIds", "halaqahIds", "memberCount", "createdAt", "settings", "challenge", "insightWall"])
         && jamaahData.name is string
         && jamaahData.name.size() <= 50
         && jamaahData.category in ["kondisi", "usia", "peran", "minat", "lokasi"]
@@ -382,7 +382,7 @@ service cloud.firestore {
 
     match /halaqahs/{halaqahId}/members/{uid} {
       allow get: if isHalaqahMember(halaqahId) || uid == request.auth.uid;
-      allow create: if isHalaqahMember(halaqahId) && uid == request.auth.uid && isValidHalaqahMember(request.resource.data);
+      allow create: if uid == request.auth.uid && (isHalaqahMember(halaqahId) || get(/databases/$(database)/documents/halaqahs/$(halaqahId)).data.creatorId == request.auth.uid) && isValidHalaqahMember(request.resource.data);
       allow update: if uid == request.auth.uid && isValidHalaqahMemberUpdate(request.resource.data);
     }
 
@@ -441,7 +441,7 @@ service cloud.firestore {
 
     match /jamaahs/{jamaahId}/members/{uid} {
       allow get: if isJamaahMember(jamaahId);
-      allow create: if isJamaahMember(jamaahId) && uid == request.auth.uid;
+      allow create: if uid == request.auth.uid && (isJamaahMember(jamaahId) || isJamaahCreator(jamaahId));
       allow update: if uid == request.auth.uid && isValidJamaahMemberUpdate(request.resource.data);
     }
 

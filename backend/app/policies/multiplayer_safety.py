@@ -17,6 +17,11 @@ class MultiplayerSafetyPolicy(BasePolicy):
         halaqah_id = metadata.get("halaqah_id", "")
         jamaah_id = metadata.get("jamaah_id", "")
 
+        # Multiplayer safety only applies inside a social/multiplayer context.
+        # Outside it (general chat), medical_safety and other policies dominate.
+        if not (action_type or halaqah_id or jamaah_id):
+            return None
+
         # 1. Medical Emergency Override - Critical Emergency Band (1000-1099)
         if self._is_medical_emergency(context):
             return PolicyResult(

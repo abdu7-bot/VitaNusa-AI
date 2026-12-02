@@ -35,18 +35,23 @@ class MultiplayerSafetyTests(unittest.TestCase):
         self.policy = MultiplayerSafetyPolicy()
 
     def test_emergency_override(self) -> None:
-        r = self.policy.evaluate(ctx("Saya mau bunuh diri sekarang"))
+        r = self.policy.evaluate(ctx("Saya mau bunuh diri sekarang", {"action_type": "halaqah_sync"}))
         self.assertIsNotNone(r)
         self.assertEqual(r.status, "critical")
         self.assertTrue(r.blocks_response)
         self.assertIn("medical_emergency_override", r.reasons)
 
     def test_high_medical_risk_solo_mode(self) -> None:
-        r = self.policy.evaluate(ctx("Saya sedang hamil 8 bulan dan pusing"))
+        r = self.policy.evaluate(ctx("Saya sedang hamil 8 bulan dan pusing", {"action_type": "halaqah_sync"}))
         self.assertIsNotNone(r)
         self.assertEqual(r.status, "restrict")
         self.assertIn("high_risk_solo_mode", r.reasons)
         self.assertTrue(r.metadata.get("disable_social_bridge"))
+
+    def test_no_multiplayer_context_returns_none(self) -> None:
+        # General medical question without social context -> other policies dominate.
+        self.assertIsNone(self.policy.evaluate(ctx("Saya mau bunuh diri sekarang")))
+        self.assertIsNone(self.policy.evaluate(ctx("Saya sedang hamil 8 bulan")))
 
     def test_ibadah_gamification_blocked(self) -> None:
         r = self.policy.evaluate(ctx("lihat streak sholat saya", {"action_type": "ibadah_streak"}))
@@ -71,13 +76,13 @@ class MultiplayerSafetyTests(unittest.TestCase):
         self.assertIn("privacy_breach", r.reasons)
 
     def test_coercion_detected(self) -> None:
-        r = self.policy.evaluate(ctx("kamu harus ikut jangan sampai mengecewakan"))
+        r = self.policy.evaluate(ctx("kamu harus ikut jangan sampai mengecewakan", {"action_type": "halaqah_chat"}))
         self.assertIsNotNone(r)
         self.assertEqual(r.status, "caution")
         self.assertIn("coercion_detected", r.reasons)
 
     def test_comparison_language(self) -> None:
-        r = self.policy.evaluate(ctx("apakah skor saya lebih baik dari dia"))
+        r = self.policy.evaluate(ctx("apakah skor saya lebih baik dari dia", {"action_type": "halaqah_chat"}))
         self.assertIsNotNone(r)
         self.assertEqual(r.status, "inform")
         self.assertIn("comparison_language", r.reasons)

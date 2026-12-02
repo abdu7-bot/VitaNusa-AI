@@ -234,10 +234,11 @@ function renderCreatePanel(panel) {
       difficulty: habit.difficulty || 'sedang'
     };
 
+    const { serverTimestamp } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js');
     const pactData = {
       userIds: [currentUser.uid, partner],
       habit: habitData,
-      startedAt: new Date().toISOString(),
+      startedAt: serverTimestamp(),
       targetDays: days,
       checkInMode: mode,
       status: 'active'
