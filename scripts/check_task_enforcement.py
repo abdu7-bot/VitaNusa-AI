@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -385,6 +386,58 @@ def _parse_timestamp(value: object) -> float | None:
         return None
 
 
+def _normalize_note(note: object) -> str:
+    """Normalize a failure note for similarity matching (T017).
+
+    Lowercases, strips digits and punctuation, and collapses whitespace so
+    variants such as ``"boom"``, ``"Boom!"`` and ``"boom 1"`` are treated as
+    the same failure rather than distinct exact strings.
+    """
+
+    if not isinstance(note, str):
+        return ""
+    lowered = note.lower()
+    without_digits = re.sub(r"\d+", "", lowered)
+    alnum = re.sub(r"[^a-z0-9]+", " ", without_digits)
+    return re.sub(r"\s+", " ", alnum).strip()
+
+
+def _append_escalation(repo_root: Path, message: str) -> None:
+    """Append an escalation to a hash-chained log (T017).
+
+    Writes to ``tasks/audit/escalations.jsonl`` (a separate file from task
+    audit logs). Each entry carries ``prev_sha`` and its own ``sha`` so tampering
+    with history breaks the chain. This supplements — never replaces — stdout.
+    """
+
+    audit_dir = repo_root / "tasks" / "audit"
+    audit_dir.mkdir(parents=True, exist_ok=True)
+    log_path = audit_dir / "escalations.jsonl"
+
+    prev_sha = "GENESIS"
+    if log_path.exists():
+        try:
+            last_line = ""
+            for line in log_path.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    last_line = line
+            if last_line:
+                prev_sha = json.loads(last_line)["sha"]
+        except (OSError, ValueError, KeyError):
+            prev_sha = "GENESIS"
+
+    entry = {
+        "timestamp": datetime.now().isoformat(),
+        "message": message,
+        "prev_sha": prev_sha,
+    }
+    entry["sha"] = hashlib.sha256(
+        json.dumps(entry, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+    with log_path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+
 def check_repeated_failures(
     *,
     repo_root: Path = DEFAULT_REPO_ROOT,
@@ -393,10 +446,12 @@ def check_repeated_failures(
 ) -> tuple[str, ...]:
     """Escalate tasks with repeated identical failures (T014).
 
-    A task that records ``threshold`` identical ``result == "fail"`` entries
-    (same action + note) within ``window_seconds`` is surfaced as an escalation
-    message. This is a WARNING that goes to the log only — it never raises and
-    never hard-stops the pipeline. A hard stop is a human decision.
+    A task that records ``threshold`` failures with the same action and a
+    *similar* note (normalized: lowercase, digits and punctuation stripped) within
+    ``window_seconds`` is surfaced as an escalation message. Similarity matching
+    (not exact) ensures minor text variations do not evade detection. This is a
+    WARNING that goes to the log only — it never raises and never hard-stops the
+    pipeline. A hard stop is a human decision.
     """
 
     audit_dir = repo_root / "tasks" / "audit"
@@ -405,6 +460,8 @@ def check_repeated_failures(
 
     escalations: list[str] = []
     for path in sorted(audit_dir.glob("*.jsonl")):
+        if path.name == "escalations.jsonl":
+            continue
         try:
             raw_lines = path.read_text(encoding="utf-8").splitlines()
         except (OSError, UnicodeDecodeError):
@@ -428,7 +485,7 @@ def check_repeated_failures(
         run_start: float | None = None
         run_count = 0
         for entry in failures:
-            key = (entry.get("action"), entry.get("note"))
+            key = (entry.get("action"), _normalize_note(entry.get("note")))
             ts = _parse_timestamp(entry.get("timestamp"))
             within_window = (
                 ts is not None
@@ -555,6 +612,7 @@ def main(argv: list[str] | None = None) -> int:
                 window_seconds=args.failure_window_seconds,
             ):
                 print(f"ESCALATION: {line}")
+                _append_escalation(args.repo_root, line)
         return 0
     except EnforcementError as exc:
         print(f"Task enforcement failed: {exc}", file=sys.stderr)
