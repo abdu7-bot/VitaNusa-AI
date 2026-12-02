@@ -34,7 +34,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 - [x] T011 Implementasikan task dependency checking. (DONE; `scripts/task_state_parser.py` `check_task_dependencies` + `--check-deps`, 8/8 test, independent review `independent-reviewer-dca1f010` PASS, audit log `tasks/audit/T011.jsonl` terverifikasi; detail di `tasks/active/T011-task-dependency-checking.md`)
 - [x] T012 Implementasikan test gate sebelum task dinyatakan DONE. (DONE; `scripts/check_task_enforcement.py` `--require-test-evidence` 16/16 test, independent review `independent-reviewer-dca11150` PASS, audit log `tasks/audit/T012.jsonl` terverifikasi; detail di `tasks/active/T012-test-gate-before-done.md`)
 - [x] T013 Implementasikan failure/blocked handling. (DONE; `scripts/task_state_parser.py` `check_blocked_handling` + `--check-blocked`, 12/12 test, independent review `independent-reviewer-dca06d92` PASS, audit log `tasks/audit/T013.jsonl` terverifikasi; detail di `tasks/active/T013-failure-blocked-handling.md`)
-- [ ] T014 Implementasikan stop condition untuk kegagalan berulang.
+- [x] T014 Implementasikan stop condition untuk kegagalan berulang. (DONE; `scripts/check_task_enforcement.py` `check_repeated_failures` (eskalasi log, bukan hard-stop) + `--check-failures`, 5/5 test, independent review `independent-reviewer-dc9f67cf` PASS, audit log `tasks/audit/T014.jsonl` terverifikasi; detail di `tasks/active/T014-stop-condition-repeated-failures.md`)
 
 ## P2 — Provider Router
 

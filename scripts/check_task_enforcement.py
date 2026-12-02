@@ -4,10 +4,12 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import subprocess
 import sys
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -374,6 +376,81 @@ def check_commit_traceability(
     return checked
 
 
+def _parse_timestamp(value: object) -> float | None:
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def check_repeated_failures(
+    *,
+    repo_root: Path = DEFAULT_REPO_ROOT,
+    threshold: int = 3,
+    window_seconds: int = 3600,
+) -> tuple[str, ...]:
+    """Escalate tasks with repeated identical failures (T014).
+
+    A task that records ``threshold`` identical ``result == "fail"`` entries
+    (same action + note) within ``window_seconds`` is surfaced as an escalation
+    message. This is a WARNING that goes to the log only — it never raises and
+    never hard-stops the pipeline. A hard stop is a human decision.
+    """
+
+    audit_dir = repo_root / "tasks" / "audit"
+    if not audit_dir.is_dir():
+        return ()
+
+    escalations: list[str] = []
+    for path in sorted(audit_dir.glob("*.jsonl")):
+        try:
+            raw_lines = path.read_text(encoding="utf-8").splitlines()
+        except (OSError, UnicodeDecodeError):
+            continue
+
+        failures: list[dict] = []
+        for line in raw_lines:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                obj = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(obj, dict) and obj.get("result") == "fail":
+                failures.append(obj)
+
+        failures.sort(key=lambda entry: str(entry.get("timestamp", "")))
+
+        run_key: tuple[object, object] | None = None
+        run_start: float | None = None
+        run_count = 0
+        for entry in failures:
+            key = (entry.get("action"), entry.get("note"))
+            ts = _parse_timestamp(entry.get("timestamp"))
+            within_window = (
+                ts is not None
+                and run_start is not None
+                and 0 <= (ts - run_start) <= window_seconds
+            )
+            if key == run_key and within_window:
+                run_count += 1
+            else:
+                run_key = key
+                run_start = ts
+                run_count = 1
+            if run_count >= threshold:
+                escalations.append(
+                    f"{path.stem}: {run_count} identical '{key[0]}' failures within "
+                    f"{window_seconds}s — escalate to human review (not a hard stop)"
+                )
+                break
+
+    return tuple(escalations)
+
+
 def run_enforcement(
     *,
     repo_root: Path = DEFAULT_REPO_ROOT,
@@ -433,6 +510,23 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Reject DONE tasks whose passing 'validate' entry carries no test evidence.",
     )
+    parser.add_argument(
+        "--check-failures",
+        action="store_true",
+        help="Escalate (log only, never hard-stop) tasks with repeated identical failures.",
+    )
+    parser.add_argument(
+        "--failure-threshold",
+        type=int,
+        default=3,
+        help="Number of identical failures that triggers an escalation (default 3).",
+    )
+    parser.add_argument(
+        "--failure-window-seconds",
+        type=int,
+        default=3600,
+        help="Time window in seconds for repeated-failure detection (default 3600).",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -454,6 +548,13 @@ def main(argv: list[str] | None = None) -> int:
             f"agent_reviewed_tasks={summary.agent_reviewed_tasks} "
             f"task_state_issues={summary.task_state_issues}"
         )
+        if args.check_failures:
+            for line in check_repeated_failures(
+                repo_root=args.repo_root,
+                threshold=args.failure_threshold,
+                window_seconds=args.failure_window_seconds,
+            ):
+                print(f"ESCALATION: {line}")
         return 0
     except EnforcementError as exc:
         print(f"Task enforcement failed: {exc}", file=sys.stderr)
