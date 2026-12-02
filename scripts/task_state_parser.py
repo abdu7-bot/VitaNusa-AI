@@ -715,6 +715,32 @@ def check_task_dependencies(snapshot: TaskRepositorySnapshot) -> tuple[ParseIssu
     return tuple(issues)
 
 
+def check_blocked_handling(snapshot: TaskRepositorySnapshot) -> tuple[ParseIssue, ...]:
+    """Surface failure/blocked handling gaps (T013).
+
+    A BLOCKED task should declare the dependency that unblocks it; otherwise the
+    orchestrator has no actionable signal. Emits a warning (not an error) so it
+    stays visible without blocking the queue.
+    """
+
+    issues: list[ParseIssue] = []
+    for entry in sorted(snapshot.tasks_by_id.values(), key=lambda item: item.task_id):
+        if entry.effective_state != "BLOCKED":
+            continue
+        record = entry.active_record
+        deps = record.dependencies if record is not None else ()
+        if not deps:
+            issues.append(
+                ParseIssue(
+                    "warning",
+                    entry.task_id,
+                    "blocked-without-dependency",
+                    f"{entry.task_id} is BLOCKED but declares no dependency to resolve it",
+                )
+            )
+    return tuple(issues)
+
+
 def _format_summary(snapshot: TaskRepositorySnapshot) -> str:
     summary = snapshot.summary_counts()
     lines = [
@@ -751,10 +777,16 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Also validate the task dependency graph (missing/self/circular/unsatisfied).",
     )
+    parser.add_argument(
+        "--check-blocked",
+        action="store_true",
+        help="Also report BLOCKED tasks that declare no unblocking dependency.",
+    )
     args = parser.parse_args(argv)
 
     snapshot = parse_repository_tasks(args.repo_root)
     dependency_issues = check_task_dependencies(snapshot) if args.check_deps else ()
+    blocked_issues = check_blocked_handling(snapshot) if args.check_blocked else ()
 
     if args.task:
         entry = snapshot.tasks_by_id.get(args.task)
@@ -765,10 +797,15 @@ def main(argv: list[str] | None = None) -> int:
             payload = entry.to_dict()
             if args.check_deps:
                 payload["dependency_issues"] = [issue.to_dict() for issue in dependency_issues]
+            if args.check_blocked:
+                payload["blocked_issues"] = [issue.to_dict() for issue in blocked_issues]
             print(json.dumps(payload, indent=2, ensure_ascii=False))
         else:
             print(f"{entry.task_id}: state={entry.effective_state} title={entry.title}")
             for issue in dependency_issues:
+                if issue.location == args.task:
+                    print(f"  [{issue.severity.upper()}] {issue.code}: {issue.message}")
+            for issue in blocked_issues:
                 if issue.location == args.task:
                     print(f"  [{issue.severity.upper()}] {issue.code}: {issue.message}")
         if args.strict and (snapshot.errors or any(i.severity == "error" for i in dependency_issues)):
@@ -779,10 +816,14 @@ def main(argv: list[str] | None = None) -> int:
         payload = snapshot.to_dict()
         if args.check_deps:
             payload["dependency_issues"] = [issue.to_dict() for issue in dependency_issues]
+        if args.check_blocked:
+            payload["blocked_issues"] = [issue.to_dict() for issue in blocked_issues]
         print(json.dumps(payload, indent=2, ensure_ascii=False))
     else:
         print(_format_summary(snapshot))
         for issue in dependency_issues:
+            print(f"  [{issue.severity.upper()}] {issue.location} ({issue.code}): {issue.message}")
+        for issue in blocked_issues:
             print(f"  [{issue.severity.upper()}] {issue.location} ({issue.code}): {issue.message}")
 
     if args.strict and (

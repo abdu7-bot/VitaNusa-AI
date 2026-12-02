@@ -32,7 +32,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 - [x] T010 Implementasikan task-state parser untuk `TODO.md`, `active/`, dan `BACKLOG.md`. (DONE; `scripts/task_state_parser.py` + `tests/governance/test_task_state_parser.py` lulus `8/8` dan `143/143` `tests/governance/`, `--strict` `0` error, lolos independent review `ffe5685a` PASS; detail di `tasks/active/T010-task-state-parser.md`)
 - [x] T011 Implementasikan task dependency checking. (DONE; `scripts/task_state_parser.py` `check_task_dependencies` + `--check-deps`, 8/8 test, independent review `independent-reviewer-dca1f010` PASS, audit log `tasks/audit/T011.jsonl` terverifikasi; detail di `tasks/active/T011-task-dependency-checking.md`)
 - [x] T012 Implementasikan test gate sebelum task dinyatakan DONE. (DONE; `scripts/check_task_enforcement.py` `--require-test-evidence` 16/16 test, independent review `independent-reviewer-dca11150` PASS, audit log `tasks/audit/T012.jsonl` terverifikasi; detail di `tasks/active/T012-test-gate-before-done.md`)
-- [ ] T013 Implementasikan failure/blocked handling.
+- [x] T013 Implementasikan failure/blocked handling. (DONE; `scripts/task_state_parser.py` `check_blocked_handling` + `--check-blocked`, 12/12 test, independent review `independent-reviewer-dca06d92` PASS, audit log `tasks/audit/T013.jsonl` terverifikasi; detail di `tasks/active/T013-failure-blocked-handling.md`)
 - [ ] T014 Implementasikan stop condition untuk kegagalan berulang.
 
 ## P2 — Provider Router
