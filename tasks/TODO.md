@@ -18,6 +18,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 - [x] T004 Buat checkpoint/rollback workflow yang aman untuk autonomous coding. (DONE; remediasi lokal TECH-1..TECH-4 + Round 6 + Round 7 lulus `119` test di `tests/governance/test_task_checkpoint.py`, lolos independent review `de082561` PASS, dan di-commit di `main`; detail di `tasks/active/T004-checkpoint-and-rollback.md`)
 - [x] T005 Tambahkan audit log untuk setiap autonomous task. (DONE; persistence JSONL berantai hash `scripts/task_audit_log.py` + gerbang CI `scripts/check_task_enforcement.py` + job `governance-enforcement` di `.github/workflows/ci.yml`, lolos independent review `43da4009` PASS, dan di-commit di `main`; detail di `tasks/active/T005-autonomous-task-audit-log-and-ci-enforcement.md`)
 - [x] T006 Perketat penegakan governance & CI (path terawasi penuh, gate approval manusia, cek Claimed files, integrasi task_state_parser, pelaporan review jujur). (DONE; implementasi + validasi `15/15` enforcement dan `154/154` governance test lulus, independent review `independent-reviewer-dcae837b` PASS, audit log `tasks/audit/T006.jsonl` terverifikasi; detail di `tasks/active/T006-governance-enforcement-hardening.md`)
+- [x] T007 Remediasi backend VN-BACKEND-003: offload async `/ask` (P1-B) + fsync audit log (P2-C). (DONE; `backend/app/main.py`, `backend/app/audit_log.py`; independent review `independent-reviewer-dca4bc42` PASS, audit log `tasks/audit/T007.jsonl` terverifikasi; detail di `tasks/active/T007-backend-async-audit-durability.md`)
 
 ## VitaGame quality track
 

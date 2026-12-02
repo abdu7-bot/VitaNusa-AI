@@ -146,6 +146,16 @@ class BackendSecurityHttpTests(unittest.IsolatedAsyncioTestCase):
         ):
             self.assertNotIn(sensitive_value, raw_log)
 
+    async def test_audit_log_fsyncs_each_append_for_durability(self) -> None:
+        with patch("app.audit_log.os.fsync") as mock_fsync:
+            response = await self.client.post(
+                "/ask",
+                json={"question": "Apakah istirahat cukup penting?"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(mock_fsync.called)
+
     async def test_feedback_queue_redacts_tokens_secrets_and_uid(self) -> None:
         sensitive_reason = (
             "Bearer private-bearer token=private-token "

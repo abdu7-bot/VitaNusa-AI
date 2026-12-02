@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import asyncio
 import os
 import uuid
 from hmac import compare_digest
@@ -303,7 +304,8 @@ async def ask_ai(request: AskRequest, http_request: Request = None) -> AskRespon
     include_reflection = request.includeQuranicReflection or intent == "quranic_reflection"
     navigator_topic = intent_result.get("navigatorTopic")
     navigator_result = None
-    islamic_result = retrieve_islamic_evidence(
+    islamic_result = await asyncio.to_thread(
+        retrieve_islamic_evidence,
         question,
         intent=intent,
         safety_level=safety_level,

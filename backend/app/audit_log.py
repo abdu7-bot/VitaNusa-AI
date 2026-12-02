@@ -46,6 +46,8 @@ def _append(entry: dict) -> None:
             _LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
             with _LOG_PATH.open("a", encoding="utf-8") as handle:
                 handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
+                handle.flush()
+                os.fsync(handle.fileno())
     except OSError:
         # Audit logging must never break the /ask response.
         pass
