@@ -233,8 +233,8 @@ service cloud.firestore {
     function isValidCheckInUpdate(checkInData) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(["reactions"])
         && checkInData.reactions is map
-        && checkInData.reactions.size() <= 5
-        && checkInData.reactions.keys().hasOnly([request.auth.uid])
+        && checkInData.reactions.size() <= 20
+        && checkInData.reactions.diff(resource.data.get('reactions', {})).affectedKeys().hasOnly([request.auth.uid])
         && checkInData.reactions.values().hasOnly(["doa", "manfaat", "tanya", "saya_juga"]);
     }
 

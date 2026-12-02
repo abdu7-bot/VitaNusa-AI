@@ -31,6 +31,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 - [x] T036 Review fixes: multiplayer_safety BLOCKING (classify_risk→evaluate_safety), serverTimestamp, querySelectorAll, ayah property, getApps pattern, rules progress guard. (DONE; py_compile/node OK, anti-patterns 14/14; detail di `tasks/active/T036-review-fixes.md`)
 - [x] T037 Unit test multiplayer_safety (9/9: emergency, high-risk, ibadah, commercial, privacy, coercion, comparison, streak-anxiety, normal). (DONE; cegah regresi safety; detail di `tasks/active/T037-multiplayer-safety-tests.md`)
 - [x] T038 Firestore rules hardening: diff().affectedKeys() (8 validator), mentorship userIds, jamaahs creator-only, mentorship_requests rule, insights signedIn. (DONE; brace balanced; **emulator test belum dijalankan** — wajib sebelum deploy; detail di `tasks/active/T038-firestore-rules-hardening.md`)
+- [x] T039 Follow-up: vitapath halaqahId (dataset, bukan literal), checkInUpdate reactions diff (izinkan reaktor kedua). (DONE; node/rules/anti-patterns OK; D-10 mentorship create path tetap terdokumentasi; detail di `tasks/active/T039-followup-fixes.md`)
 - [x] VN-SEC-004 Security & structural debt register (D-01..D-10: rate-limit, atribusi sesi, sole-writer, drift-detector, jalur keluar data, dual-control, chicken-egg, XSS, timestamp/payload, mentorship/action_type). (DONE; DOC register; implementasi tiap D-xx butuh task CODE/TEST/ADR + approval + multi-party; detail di `tasks/active/VN-SEC-004-security-debt.md`)
 
 ## VitaGame quality track

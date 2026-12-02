@@ -314,11 +314,12 @@ export function initVitaPath({ containerSelector = '#vitapath-container' } = {})
     const insight = getInsightCardForSharing(currentPayload);
     const shareToHalaqah = shell.socialBridge.querySelector('[name="shareToHalaqah"]').checked;
     const shareAnonymized = shell.socialBridge.querySelector('[name="shareAnonymized"]').checked;
+    const halaqahId = shell.socialBridge.dataset.halaqahId;
 
-    if (user && shareToHalaqah) {
+    if (user && shareToHalaqah && halaqahId) {
       // Queue for sync
       await multiplayerSync.queueMutation(
-        'halaqahs/{halaqahId}/checkIns',
+        `halaqahs/${halaqahId}/checkIns`,
         new Date().toISOString().split('T')[0],
         { ...insight, userId: user.uid },
         'create'
