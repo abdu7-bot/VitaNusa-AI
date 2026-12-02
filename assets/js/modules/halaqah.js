@@ -303,11 +303,11 @@ function renderVerifyPanel(panel, halaqah) {
     });
   }
 
-  panel.querySelector('[data-hq-next-step]').addEventListener('click', () => {
+  panel.querySelectorAll('[data-hq-next-step]').forEach((btn) => btn.addEventListener('click', () => {
     const order = ['claim', 'classify', 'reveal', 'discuss', 'consensus', 'artifact'];
     const idx = order.indexOf(currentStep);
     if (idx < order.length - 1) showStep(order[idx + 1]);
-  });
+  }));
 
   panel.querySelector('[data-hq-claim]').addEventListener('input', (e) => {
     claimText = e.target.value;
@@ -507,9 +507,9 @@ export function initHalaqah({ containerSelector = '#halaqah-container', halaqahI
 
   async function loadHalaqah(id) {
     const { getFirestore, doc, getDoc, onSnapshot } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js');
-    const { getApp } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js');
+    const { getApp, getApps } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js');
     const { firebaseConfig } = await import('../../../admin/firebase-config.js');
-    const app = getApp() || (await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js')).initializeApp(firebaseConfig);
+    const app = getApps().length ? getApp() : (await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js')).initializeApp(firebaseConfig);
     const db = getFirestore(app);
 
     const halaqahRef = doc(db, 'halaqahs', id);

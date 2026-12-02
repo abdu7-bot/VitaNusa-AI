@@ -321,9 +321,9 @@ export function initMentorship({ containerSelector = '#mentorship-container' } =
   async function loadActiveMentorship() {
     try {
       const { getFirestore, collection, query, where, getDocs, onSnapshot } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js');
-      const { getApp } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js');
+      const { getApp, getApps } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js');
       const { firebaseConfig } = await import('../../../admin/firebase-config.js');
-      const app = getApp() || (await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js')).initializeApp(firebaseConfig);
+      const app = getApps().length ? getApp() : (await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js')).initializeApp(firebaseConfig);
       const db = getFirestore(app);
 
       const mentorshipsRef = collection(db, 'mentorships');

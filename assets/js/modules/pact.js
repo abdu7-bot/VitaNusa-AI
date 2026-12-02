@@ -281,9 +281,9 @@ async function loadHistory(panel) {
   const list = panel.querySelector('[data-pact-list]');
   try {
     const { getFirestore, collection, query, where, getDocs, orderBy } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js');
-    const { getApp } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js');
+    const { getApp, getApps } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js');
     const { firebaseConfig } = await import('../../../admin/firebase-config.js');
-    const app = getApp() || (await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js')).initializeApp(firebaseConfig);
+    const app = getApps().length ? getApp() : (await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js')).initializeApp(firebaseConfig);
     const db = getFirestore(app);
 
     const pactsRef = collection(db, 'pacts');
@@ -378,9 +378,9 @@ export function initPact({ containerSelector = '#pact-container' } = {}) {
   async function loadActivePact() {
     try {
       const { getFirestore, collection, query, where, getDocs, onSnapshot } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js');
-      const { getApp } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js');
+      const { getApp, getApps } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js');
       const { firebaseConfig } = await import('../../../admin/firebase-config.js');
-      const app = getApp() || (await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js')).initializeApp(firebaseConfig);
+      const app = getApps().length ? getApp() : (await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js')).initializeApp(firebaseConfig);
       const db = getFirestore(app);
 
       const pactsRef = collection(db, 'pacts');

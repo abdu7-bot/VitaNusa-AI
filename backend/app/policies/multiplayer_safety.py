@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any, Mapping
 
 from .base import BasePolicy, PolicyContext, PolicyResult
-from ..safety import classify_risk, contains_emergency_signal
+from ..safety_v3 import SafetyLevel, contains_emergency_signal, evaluate_safety
 
 
 class MultiplayerSafetyPolicy(BasePolicy):
@@ -140,8 +140,8 @@ class MultiplayerSafetyPolicy(BasePolicy):
         return contains_emergency_signal(context.normalized_question)
 
     def _is_high_medical_risk(self, context: PolicyContext) -> bool:
-        risk_result = classify_risk(context.normalized_question)
-        return risk_result.level in ("high", "critical")
+        decision = evaluate_safety(context.question, context.intent)
+        return decision.level in (SafetyLevel.HIGH_RISK, SafetyLevel.EMERGENCY)
 
     def _is_ibadah_gamification(self, action_type: str) -> bool:
         ibadah_actions = {

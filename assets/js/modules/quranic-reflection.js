@@ -137,7 +137,7 @@ function renderReflection(shell, reflection) {
   if (shell.arabic) shell.arabic.textContent = reflection.ayat.text;
   if (shell.translation) shell.translation.textContent = reflection.ayat.translation;
   if (shell.surah) shell.surah.textContent = reflection.ayat.surah;
-  if (shell.ayah) shell.ayah.textContent = reflection.ayah;
+  if (shell.ayah) shell.ayah.textContent = reflection.ayat.ayah;
   if (shell.promptText) shell.promptText.textContent = reflection.prompt;
   if (shell.input) shell.input.value = '';
 }

@@ -28,6 +28,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 - [x] T019 Wire `--open-identity-debt` + `--block-on-identity-debt` ke CI. (DONE; `.github/workflows/ci.yml`, gate lokal hijau, anti-patterns 14/14; detail di `tasks/active/T019-wire-identity-debt-ci.md`)
 - [x] T027 Close gate hardening: self-close ditolak (worker tak bisa menutup utangnya sendiri) + `opened_by` + `self_closed`. (DONE; `scripts/identity_debt.py`, 12/12 test, 42/42 regresi, gate hijau; detail di `tasks/active/T027-close-gate-hardening.md`)
 - [x] T029 Gamifikasi & wellbeing: 8 modul JS + policy (user_wellbeing, islamic_boundary, registry) + 4 docs. (DONE; syntax OK, anti-patterns 14/14, review PASS; detail di `tasks/active/T029-gamification-wellbeing.md`)
+- [x] T036 Review fixes: multiplayer_safety BLOCKING (classify_risk→evaluate_safety), serverTimestamp, querySelectorAll, ayah property, getApps pattern, rules progress guard. (DONE; py_compile/node OK, anti-patterns 14/14; detail di `tasks/active/T036-review-fixes.md`)
 - [x] VN-SEC-004 Security & structural debt register (D-01..D-10: rate-limit, atribusi sesi, sole-writer, drift-detector, jalur keluar data, dual-control, chicken-egg, XSS, timestamp/payload, mentorship/action_type). (DONE; DOC register; implementasi tiap D-xx butuh task CODE/TEST/ADR + approval + multi-party; detail di `tasks/active/VN-SEC-004-security-debt.md`)
 
 ## VitaGame quality track

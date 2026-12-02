@@ -289,7 +289,7 @@ service cloud.firestore {
         && challengeData.targetCount >= 1
         && challengeData.status in ["active", "completed", "cancelled"]
         && challengeData.participants is list
-        && challengeData.progress is map;
+        && (!challengeData.keys().hasAny(["progress"]) || challengeData.progress is map);
     }
 
     function isValidInsight(insightData) {

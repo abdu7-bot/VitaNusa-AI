@@ -326,9 +326,9 @@ export function initCompetenceTree({ containerSelector = '#competence-tree-conta
   async function loadTree() {
     try {
       const { getFirestore, doc, getDoc } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js');
-      const { getApp } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js');
+      const { getApp, getApps } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js');
       const { firebaseConfig } = await import('../../../admin/firebase-config.js');
-      const app = getApp() || (await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js')).initializeApp(firebaseConfig);
+      const app = getApps().length ? getApp() : (await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js')).initializeApp(firebaseConfig);
       const db = getFirestore(app);
 
       const treeDoc = await getDoc(doc(db, 'users', currentUser.uid, 'competenceTree', 'profile'));
@@ -348,9 +348,9 @@ export function initCompetenceTree({ containerSelector = '#competence-tree-conta
   async function saveTree() {
     try {
       const { getFirestore, doc, setDoc } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js');
-      const { getApp } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js');
+      const { getApp, getApps } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js');
       const { firebaseConfig } = await import('../../../admin/firebase-config.js');
-      const app = getApp() || (await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js')).initializeApp(firebaseConfig);
+      const app = getApps().length ? getApp() : (await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js')).initializeApp(firebaseConfig);
       const db = getFirestore(app);
 
       await setDoc(doc(db, 'users', currentUser.uid, 'competenceTree', 'profile'), {

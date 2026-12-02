@@ -78,16 +78,16 @@ export const multiplayerSync = {
 
   async _executeMutation(mutation) {
     const { collection, docId, data, operation } = mutation;
-    const { getFirestore, collection: fsCollection, doc, setDoc, updateDoc, deleteDoc } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js');
-    const { getApp } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js');
+    const { getFirestore, collection: fsCollection, doc, setDoc, updateDoc, deleteDoc, serverTimestamp } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js');
+    const { getApp, getApps } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js');
     const { firebaseConfig } = await import('../../../admin/firebase-config.js');
-    const app = getApp() || (await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js')).initializeApp(firebaseConfig);
+    const app = getApps().length ? getApp() : (await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js')).initializeApp(firebaseConfig);
     const db = getFirestore(app);
 
     const ref = docId ? doc(db, collection, docId) : doc(fsCollection(db, collection));
     switch (operation) {
       case 'create':
-        await setDoc(ref, { ...data, createdAt: new Date() });
+        await setDoc(ref, { ...data, createdAt: serverTimestamp() });
         break;
       case 'update':
         await updateDoc(ref, data);
@@ -139,9 +139,9 @@ export const multiplayerSync = {
 
   async subscribeCollection(path, callback) {
     const { getFirestore, collection: fsCollection, doc, onSnapshot, query, where, orderBy, limit } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js');
-    const { getApp } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js');
+    const { getApp, getApps } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js');
     const { firebaseConfig } = await import('../../../admin/firebase-config.js');
-    const app = getApp() || (await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js')).initializeApp(firebaseConfig);
+    const app = getApps().length ? getApp() : (await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js')).initializeApp(firebaseConfig);
     const db = getFirestore(app);
 
     const isDoc = path.split('/').length % 2 === 0;
