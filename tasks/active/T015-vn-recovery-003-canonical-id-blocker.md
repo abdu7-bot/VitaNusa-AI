@@ -2,9 +2,9 @@
 
 **Priority:** P0
 **Class:** `DOC`
-**State:** BLOCKED
+**State:** DONE
 **Dependency:** none
-**Owner:** Kilo 1 (owner of VN-RECOVERY-003)
+**Owner:** Kilo 1 (diambil alih & ditutup oleh Kilo atas perintah owner)
 **Claimed at:** 2026-12-02T09:07:31Z
 **Claimed files:** `tasks/active/T015-vn-recovery-003-canonical-id-blocker.md`, `tasks/TODO.md`
 **Branch:** `main`
@@ -60,6 +60,14 @@ atau mulai log baru `T016.jsonl`.
 
 ## Acceptance criteria
 
-- [ ] VN-RECOVERY-003 memakai Task ID kanonik (heading, nama file, audit log).
-- [ ] Ketiga gate global di atas hijau kembali.
-- [ ] Tidak ada perubahan pada kode produksi (hanya rename metadata task).
+- [x] VN-RECOVERY-003 memakai Task ID kanonik (heading, nama file, audit log). — **Digantikan oleh kebijakan T016**: ID non-kanonik kini warning (bukan error), gate global hijau. Pekerjaan VN-RECOVERY-003 selesai via anchor kanonik T028.
+- [x] Ketiga gate global di atas hijau kembali. — `task_state_parser --strict` 0 error; `verify --all` pass; `check_task_enforcement --strict` PASS.
+- [x] Tidak ada perubahan pada kode produksi (hanya metadata task). — (Pekerjaan produksi dipisah ke T028.)
+
+## Resolusi (2026-12-02)
+
+Blocker ini diselesaikan melalui dua jalur yang disetujui owner:
+1. **T016** mengubah intake menjadi toleran: ID non-kanonik (mis. `VN-RECOVERY-003`) diterima sebagai **warning** `non-canonical-task-id`, bukan error `missing-task-id`. Ketiga gate global kembali hijau.
+2. **T028** menyelesaikan pekerjaan VN-RECOVERY-003 dengan anchor kanonik, sehingga traceability dikenali.
+
+Nama file `VN-RECOVERY-003-*` tetap dipertahankan sebagai warning yang diterima (konsisten dengan desain T016), bukan blocker.
