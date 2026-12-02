@@ -151,7 +151,6 @@ function attachReactionListeners(panel, halaqahId, date) {
   panel.querySelectorAll('[data-reaction]').forEach(btn => {
     btn.addEventListener('click', async () => {
       const reaction = btn.dataset.reaction;
-      const targetUser = btn.dataset.targetUser;
       // Optimistic update
       const wasActive = btn.classList.contains('active');
       btn.classList.toggle('active');
@@ -159,20 +158,34 @@ function attachReactionListeners(panel, halaqahId, date) {
       const countEl = btn.querySelector('.halaqah-reaction-count');
       countEl.textContent = parseInt(countEl.textContent) + (wasActive ? -1 : 1);
 
-      // Queue mutation (merge with existing reactions so other members' reactions are preserved)
-      const existingReactions = currentHalaqah?.checkIns?.[date]?.[targetUser]?.reactions || {};
-      const nextReactions = { ...existingReactions };
-      if (wasActive) {
-        delete nextReactions[currentUser.uid];
-      } else {
-        nextReactions[currentUser.uid] = reaction;
+      // Queue mutation: read the actual check-in doc from the subcollection and merge
+      // reactions so other members' reactions are preserved (currentHalaqah.checkIns is
+      // never populated; check-ins live in halaqahs/{id}/checkIns/{date}).
+      try {
+        const { getFirestore, doc, getDoc } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js');
+        const { getPublicFirebaseApp } = await import('./user-auth.js');
+        const app = await getPublicFirebaseApp();
+        const db = getFirestore(app);
+        const checkInSnap = await getDoc(doc(db, 'halaqahs', halaqahId, 'checkIns', date));
+        const existingReactions = checkInSnap.exists() ? (checkInSnap.data().reactions || {}) : {};
+        const nextReactions = { ...existingReactions };
+        if (wasActive) {
+          delete nextReactions[currentUser.uid];
+        } else {
+          nextReactions[currentUser.uid] = reaction;
+        }
+        await multiplayerSync.queueMutation(
+          `halaqahs/${halaqahId}/checkIns`,
+          date,
+          { reactions: nextReactions },
+          'update'
+        );
+      } catch (error) {
+        console.warn('Reaction update failed:', error);
+        btn.classList.toggle('active');
+        btn.setAttribute('aria-pressed', wasActive);
+        countEl.textContent = parseInt(countEl.textContent) + (wasActive ? 1 : -1);
       }
-      await multiplayerSync.queueMutation(
-        `halaqahs/${halaqahId}/checkIns`,
-        date,
-        { reactions: nextReactions },
-        'update'
-      );
     });
   });
 }
