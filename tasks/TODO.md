@@ -30,7 +30,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 ## P1 — Task Orchestrator
 
 - [x] T010 Implementasikan task-state parser untuk `TODO.md`, `active/`, dan `BACKLOG.md`. (DONE; `scripts/task_state_parser.py` + `tests/governance/test_task_state_parser.py` lulus `8/8` dan `143/143` `tests/governance/`, `--strict` `0` error, lolos independent review `ffe5685a` PASS; detail di `tasks/active/T010-task-state-parser.md`)
-- [ ] T011 Implementasikan task dependency checking.
+- [x] T011 Implementasikan task dependency checking. (DONE; `scripts/task_state_parser.py` `check_task_dependencies` + `--check-deps`, 8/8 test, independent review `independent-reviewer-dca1f010` PASS, audit log `tasks/audit/T011.jsonl` terverifikasi; detail di `tasks/active/T011-task-dependency-checking.md`)
 - [ ] T012 Implementasikan test gate sebelum task dinyatakan DONE.
 - [ ] T013 Implementasikan failure/blocked handling.
 - [ ] T014 Implementasikan stop condition untuk kegagalan berulang.

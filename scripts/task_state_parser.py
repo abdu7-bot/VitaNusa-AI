@@ -630,6 +630,91 @@ def parse_repository_tasks(repo_root: Path = DEFAULT_REPO_ROOT) -> TaskRepositor
     )
 
 
+def check_task_dependencies(snapshot: TaskRepositorySnapshot) -> tuple[ParseIssue, ...]:
+    """Validate the task dependency graph: missing, self, circular, unsatisfied (T011).
+
+    - missing-dependency (error): a task depends on an unknown Task ID.
+    - self-dependency (error): a task depends on itself.
+    - circular-dependency (error): the dependency graph contains a cycle.
+    - unsatisfied-dependency (warning): an ACTIVE/TESTING/REVIEW task whose
+      dependency is not yet DONE.
+    """
+
+    issues: list[ParseIssue] = []
+    tasks = snapshot.tasks_by_id
+
+    def deps_of(task_id: str) -> tuple[str, ...]:
+        record = tasks[task_id].active_record
+        return record.dependencies if record is not None else ()
+
+    for task_id in sorted(tasks):
+        for dep in deps_of(task_id):
+            if dep == task_id:
+                issues.append(
+                    ParseIssue("error", task_id, "self-dependency", f"{task_id} depends on itself")
+                )
+            elif dep not in tasks:
+                issues.append(
+                    ParseIssue(
+                        "error",
+                        task_id,
+                        "missing-dependency",
+                        f"{task_id} depends on unknown task {dep}",
+                    )
+                )
+
+    white, gray, black = 0, 1, 2
+    color: dict[str, int] = {task_id: white for task_id in tasks}
+    stack: list[str] = []
+
+    def visit(node: str) -> None:
+        color[node] = gray
+        stack.append(node)
+        for dep in deps_of(node):
+            if dep not in tasks or dep == node:
+                continue
+            if color[dep] == gray:
+                cycle = stack[stack.index(dep) :] + [dep]
+                issues.append(
+                    ParseIssue(
+                        "error",
+                        node,
+                        "circular-dependency",
+                        "dependency cycle: " + " -> ".join(cycle),
+                    )
+                )
+            elif color[dep] == white:
+                visit(dep)
+        stack.pop()
+        color[node] = black
+
+    for task_id in sorted(tasks):
+        if color[task_id] == white:
+            visit(task_id)
+
+    active_states = {"ACTIVE", "TESTING", "REVIEW"}
+    for task_id in sorted(tasks):
+        entry = tasks[task_id]
+        if entry.effective_state not in active_states:
+            continue
+        for dep in deps_of(task_id):
+            dep_entry = tasks.get(dep)
+            if dep_entry is not None and dep_entry.effective_state != "DONE":
+                issues.append(
+                    ParseIssue(
+                        "warning",
+                        task_id,
+                        "unsatisfied-dependency",
+                        (
+                            f"{task_id} is {entry.effective_state} but dependency "
+                            f"{dep} is {dep_entry.effective_state}"
+                        ),
+                    )
+                )
+
+    return tuple(issues)
+
+
 def _format_summary(snapshot: TaskRepositorySnapshot) -> str:
     summary = snapshot.summary_counts()
     lines = [
@@ -661,9 +746,15 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Exit non-zero if any parse or cross-source consistency error is detected.",
     )
+    parser.add_argument(
+        "--check-deps",
+        action="store_true",
+        help="Also validate the task dependency graph (missing/self/circular/unsatisfied).",
+    )
     args = parser.parse_args(argv)
 
     snapshot = parse_repository_tasks(args.repo_root)
+    dependency_issues = check_task_dependencies(snapshot) if args.check_deps else ()
 
     if args.task:
         entry = snapshot.tasks_by_id.get(args.task)
@@ -671,19 +762,32 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Task not found: {args.task}", file=sys.stderr)
             return 1
         if args.json:
-            print(json.dumps(entry.to_dict(), indent=2, ensure_ascii=False))
+            payload = entry.to_dict()
+            if args.check_deps:
+                payload["dependency_issues"] = [issue.to_dict() for issue in dependency_issues]
+            print(json.dumps(payload, indent=2, ensure_ascii=False))
         else:
             print(f"{entry.task_id}: state={entry.effective_state} title={entry.title}")
-        if args.strict and snapshot.errors:
+            for issue in dependency_issues:
+                if issue.location == args.task:
+                    print(f"  [{issue.severity.upper()}] {issue.code}: {issue.message}")
+        if args.strict and (snapshot.errors or any(i.severity == "error" for i in dependency_issues)):
             return 1
         return 0
 
     if args.json:
-        print(json.dumps(snapshot.to_dict(), indent=2, ensure_ascii=False))
+        payload = snapshot.to_dict()
+        if args.check_deps:
+            payload["dependency_issues"] = [issue.to_dict() for issue in dependency_issues]
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
     else:
         print(_format_summary(snapshot))
+        for issue in dependency_issues:
+            print(f"  [{issue.severity.upper()}] {issue.location} ({issue.code}): {issue.message}")
 
-    if args.strict and snapshot.errors:
+    if args.strict and (
+        snapshot.errors or any(issue.severity == "error" for issue in dependency_issues)
+    ):
         return 1
     return 0
 
