@@ -106,7 +106,9 @@ def validate_entry_payload(entry: dict[str, Any]) -> None:
         raise AuditLogError(f"audit entry schema must be '{SCHEMA_VERSION}'")
 
     task_id = entry.get("task_id")
-    if not isinstance(task_id, str) or not TASK_ID_RE.fullmatch(task_id):
+    if not isinstance(task_id, str) or not (
+        TASK_ID_RE.fullmatch(task_id) or LEGACY_TASK_ID_RE.fullmatch(task_id)
+    ):
         raise AuditLogError(f"invalid task_id: {task_id!r}")
 
     actor = entry.get("actor")
@@ -204,7 +206,7 @@ def _git_commit_subject(repo_root: Path, commit_sha: str) -> str:
 
 
 def audit_file_path(task_id: str, repo_root: Path = DEFAULT_REPO_ROOT) -> Path:
-    if not TASK_ID_RE.fullmatch(task_id):
+    if not TASK_ID_RE.fullmatch(task_id) and not LEGACY_TASK_ID_RE.fullmatch(task_id):
         raise AuditLogError(f"invalid task_id: {task_id!r}")
     return repo_root / "tasks" / "audit" / f"{task_id}.jsonl"
 

@@ -116,6 +116,232 @@ service cloud.firestore {
         && historyData.createdAt == request.time;
     }
 
+    // Multiplayer helper functions
+    function isHalaqahMember(halaqahId) {
+      return signedIn() && exists(/databases/$(database)/documents/halaqahs/$(halaqahId)/members/$(request.auth.uid));
+    }
+
+    function isHalaqahFacilitator(halaqahId) {
+      return isHalaqahMember(halaqahId) && get(/databases/$(database)/documents/halaqahs/$(halaqahId)/members/$(request.auth.uid)).data.role == 'facilitator';
+    }
+
+    function isPactParticipant(pactId) {
+      return signedIn() && exists(/databases/$(database)/documents/pacts/$(pactId)) && get(/databases/$(database)/documents/pacts/$(pactId)).data.userIds.hasAll([request.auth.uid]);
+    }
+
+    function isMentorOrApprentice(mentorshipId) {
+      return signedIn() && exists(/databases/$(database)/documents/mentorships/$(mentorshipId)) && get(/databases/$(database)/documents/mentorships/$(mentorshipId)).data.userIds.hasAll([request.auth.uid]);
+    }
+
+    function isJamaahMember(jamaahId) {
+      return signedIn() && exists(/databases/$(database)/documents/jamaahs/$(jamaahId)/members/$(request.auth.uid));
+    }
+
+    function isValidHalaqah(halaqahData) {
+      return halaqahData.keys().hasAll(["name", "creatorId", "memberIds", "createdAt", "settings", "status"])
+        && halaqahData.keys().hasOnly(["name", "creatorId", "memberIds", "createdAt", "settings", "collectiveGarden", "status"])
+        && halaqahData.name is string
+        && halaqahData.name.size() <= 50
+        && halaqahData.creatorId == request.auth.uid
+        && halaqahData.memberIds is list
+        && halaqahData.memberIds.hasAll([request.auth.uid])
+        && halaqahData.memberIds.size() <= 5
+        && halaqahData.createdAt == request.time
+        && halaqahData.settings is map
+        && halaqahData.status == "active";
+    }
+
+    function isValidHalaqahUpdate(halaqahData) {
+      // Only facilitator can update, and only specific fields
+      return halaqahData.keys().hasOnly(["name", "settings", "collectiveGarden", "status"])
+        && (!halaqahData.keys().hasAny(["creatorId", "memberIds", "createdAt"]))
+        && halaqahData.name is string
+        && halaqahData.name.size() <= 50
+        && halaqahData.settings is map
+        && halaqahData.status in ["active", "paused", "archived"];
+    }
+
+    function isValidHalaqahMember(memberData) {
+      return memberData.keys().hasAll(["userId", "displayName", "role", "joinedAt", "preferences"])
+        && memberData.keys().hasOnly(["userId", "displayName", "role", "joinedAt", "lastActiveAt", "preferences"])
+        && memberData.userId == request.auth.uid
+        && memberData.displayName is string
+        && memberData.displayName.size() <= 30
+        && memberData.role in ["member", "facilitator"]
+        && memberData.joinedAt == request.time
+        && memberData.preferences is map;
+    }
+
+    function isValidHalaqahMemberUpdate(memberData) {
+      // Members can only update their own preferences and lastActiveAt
+      return memberData.keys().hasOnly(["preferences", "lastActiveAt"])
+        && (!memberData.keys().hasAny(["userId", "displayName", "role", "joinedAt"]))
+        && memberData.preferences is map;
+    }
+
+    function isValidPact(pactData) {
+      return pactData.keys().hasAll(["userIds", "habit", "startedAt", "targetDays", "status"])
+        && pactData.keys().hasOnly(["userIds", "habit", "startedAt", "targetDays", "status", "completedAt"])
+        && pactData.userIds is list
+        && pactData.userIds.size() == 2
+        && pactData.userIds.hasAll([request.auth.uid])
+        && pactData.habit is map
+        && pactData.startedAt == request.time
+        && pactData.targetDays is int
+        && pactData.targetDays >= 1
+        && pactData.targetDays <= 90
+        && pactData.status == "active";
+    }
+
+    function isValidMentorship(mentorshipData) {
+      return mentorshipData.keys().hasAll(["mentorId", "apprenticeId", "startedAt", "targetNodes", "status"])
+        && mentorshipData.keys().hasOnly(["mentorId", "apprenticeId", "startedAt", "targetNodes", "status", "completedAt", "sessions"])
+        && mentorshipData.mentorId != mentorshipData.apprenticeId
+        && mentorshipData.userIds.hasAll([request.auth.uid])
+        && mentorshipData.targetNodes is list
+        && mentorshipData.startedAt == request.time
+        && mentorshipData.status == "active";
+    }
+
+    function isValidJamaah(jamaahData) {
+      return jamaahData.keys().hasAll(["name", "category", "creatorId", "memberIds", "createdAt", "settings"])
+        && jamaahData.keys().hasOnly(["name", "category", "creatorId", "memberIds", "createdAt", "settings", "challenge", "insightWall"])
+        && jamaahData.name is string
+        && jamaahData.name.size() <= 50
+        && jamaahData.category in ["kondisi", "usia", "peran", "minat", "lokasi"]
+        && jamaahData.creatorId == request.auth.uid
+        && jamaahData.createdAt == request.time
+        && jamaahData.settings is map;
+    }
+
+    function isValidCheckIn(checkInData) {
+      return checkInData.keys().hasAll(["halaqahId", "userId", "insight", "insightType", "createdAt"])
+        && checkInData.keys().hasOnly(["halaqahId", "userId", "insight", "insightType", "reactions", "createdAt"])
+        && checkInData.halaqahId is string
+        && checkInData.userId == request.auth.uid
+        && checkInData.insight is string
+        && checkInData.insight.size() <= 280
+        && checkInData.insightType in ["vitacheck", "commitment", "learning", "reflection"]
+        && checkInData.createdAt == request.time;
+    }
+
+    function isValidCheckInUpdate(checkInData) {
+      return checkInData.keys().hasOnly(["reactions"])
+        && checkInData.reactions is map
+        && checkInData.reactions.size() <= 5
+        && checkInData.reactions.keys().hasOnly([request.auth.uid])
+        && checkInData.reactions.values().hasOnly(["doa", "manfaat", "tanya", "saya_juga"]);
+    }
+
+    function isValidVerificationArtifact(artifactData) {
+      return artifactData.keys().hasAll(["halaqahId", "claim", "classifications", "consensus", "evidenceLinks", "participants", "createdAt"])
+        && artifactData.keys().hasOnly(["halaqahId", "claim", "classifications", "consensus", "minorityNotes", "evidenceLinks", "participants", "createdAt"])
+        && artifactData.halaqahId is string
+        && artifactData.claim is string
+        && artifactData.claim.size() <= 500
+        && artifactData.classifications is map
+        && artifactData.consensus in ["fact", "check", "claim", "no_consensus"]
+        && artifactData.evidenceLinks is list
+        && artifactData.participants is list
+        && artifactData.createdAt == request.time;
+    }
+
+    function isValidStudyCircle(circleData) {
+      return circleData.keys().hasAll(["halaqahId", "articleSlug", "participants", "commitments", "createdAt"])
+        && circleData.keys().hasOnly(["halaqahId", "articleSlug", "participants", "commitments", "summary", "createdAt"])
+        && circleData.halaqahId is string
+        && circleData.articleSlug is string
+        && circleData.participants is list
+        && circleData.commitments is map
+        && circleData.createdAt == request.time;
+    }
+
+    function isValidPactCheckIn(checkInData) {
+      return checkInData.keys().hasAll(["pactId", "userId", "status", "note", "createdAt"])
+        && checkInData.keys().hasOnly(["pactId", "userId", "status", "note", "createdAt"])
+        && checkInData.pactId is string
+        && checkInData.userId == request.auth.uid
+        && checkInData.status in ["done", "missed", "partial"]
+        && checkInData.note is string
+        && checkInData.note.size() <= 200
+        && checkInData.createdAt == request.time;
+    }
+
+    function isValidMentorshipSession(sessionData) {
+      return sessionData.keys().hasAll(["mentorshipId", "week", "topic", "artifacts", "createdAt"])
+        && sessionData.keys().hasOnly(["mentorshipId", "week", "topic", "artifacts", "notes", "createdAt"])
+        && sessionData.mentorshipId is string
+        && sessionData.week is int
+        && sessionData.week >= 1
+        && sessionData.week <= 8
+        && sessionData.topic is string
+        && sessionData.artifacts is list
+        && sessionData.createdAt == request.time;
+    }
+
+    function isValidJamaahChallenge(challengeData) {
+      return challengeData.keys().hasAll(["jamaahId", "title", "goal", "targetCount", "startDate", "endDate", "status", "participants"])
+        && challengeData.keys().hasOnly(["jamaahId", "title", "goal", "targetCount", "startDate", "endDate", "status", "participants", "progress", "rewards"])
+        && challengeData.jamaahId is string
+        && challengeData.title is string
+        && challengeData.goal is string
+        && challengeData.targetCount is int
+        && challengeData.targetCount >= 1
+        && challengeData.status in ["active", "completed", "cancelled"]
+        && challengeData.participants is list
+        && challengeData.progress is map;
+    }
+
+    function isValidInsight(insightData) {
+      return insightData.keys().hasAll(["type", "content", "halaqahCount", "timestamp", "tags"])
+        && insightData.keys().hasOnly(["type", "content", "halaqahCount", "timestamp", "tags"])
+        && insightData.type in ["vitacheck", "commitment", "verification", "learning"]
+        && insightData.content is string
+        && insightData.content.size() <= 280
+        && insightData.halaqahCount is int
+        && insightData.halaqahCount >= 1
+        && insightData.timestamp == request.time
+        && insightData.tags is list;
+    }
+
+    // Update validation functions
+    function isValidPactUpdate(pactData) {
+      return pactData.keys().hasOnly(["habit", "targetDays", "status", "checkInMode"])
+        && (!pactData.keys().hasAny(["userIds", "startedAt", "completedAt"]))
+        && pactData.status in ["active", "paused", "completed", "ended"]
+        && pactData.targetDays is int
+        && pactData.targetDays >= 1
+        && pactData.targetDays <= 90;
+    }
+
+    function isValidMentorshipUpdate(mentorshipData) {
+      return mentorshipData.keys().hasOnly(["targetNodes", "status", "currentWeek", "nextSessionAt"])
+        && (!mentorshipData.keys().hasAny(["mentorId", "apprenticeId", "startedAt", "completedAt", "endedAt", "sessions"]))
+        && mentorshipData.status in ["active", "completed", "ended"]
+        && mentorshipData.currentWeek is int
+        && mentorshipData.currentWeek >= 1
+        && mentorshipData.currentWeek <= 8;
+    }
+
+    function isValidJamaahUpdate(jamaahData) {
+      return jamaahData.keys().hasOnly(["name", "description", "settings", "challenge", "insightWall"])
+        && (!jamaahData.keys().hasAny(["category", "creatorId", "memberIds", "halaqahIds", "createdAt", "memberCount"]))
+        && jamaahData.name is string
+        && jamaahData.name.size() <= 50;
+    }
+
+    function isValidJamaahMemberUpdate(memberData) {
+      // Members can only update their own preferences
+      return memberData.keys().hasOnly(["preferences"])
+        && (!memberData.keys().hasAny(["userId", "joinedAt"]));
+    }
+
+    function isValidJamaahChallengeUpdate(challengeData) {
+      return challengeData.keys().hasOnly(["status", "progress", "rewards"])
+        && (!challengeData.keys().hasAny(["jamaahId", "title", "goal", "targetCount", "startDate", "endDate", "participants"]))
+        && challengeData.status in ["active", "completed", "cancelled"];
+    }
+
     function isPublished() {
       return resource.data.status == "published";
     }
@@ -143,6 +369,86 @@ service cloud.firestore {
         && isValidVitaCheckHistory(request.resource.data);
       allow update: if false;
       allow delete: if isOwnUser(uid);
+    }
+
+    // Multiplayer Collections
+    match /halaqahs/{halaqahId} {
+      allow get: if isHalaqahMember(halaqahId);
+      allow list: if false;
+      allow create: if signedIn() && isValidHalaqah(request.resource.data);
+      allow update: if isHalaqahFacilitator(halaqahId) && isValidHalaqahUpdate(request.resource.data);
+      allow delete: if isHalaqahFacilitator(halaqahId);
+    }
+
+    match /halaqahs/{halaqahId}/members/{uid} {
+      allow get: if isHalaqahMember(halaqahId) || uid == request.auth.uid;
+      allow create: if isHalaqahMember(halaqahId) && uid == request.auth.uid && isValidHalaqahMember(request.resource.data);
+      allow update: if uid == request.auth.uid && isValidHalaqahMemberUpdate(request.resource.data);
+    }
+
+    match /halaqahs/{halaqahId}/checkIns/{date} {
+      allow get, list: if isHalaqahMember(halaqahId);
+      allow create: if isHalaqahMember(halaqahId) && isValidCheckIn(request.resource.data);
+      allow update: if isHalaqahMember(halaqahId) && isValidCheckInUpdate(request.resource.data);
+    }
+
+    match /halaqahs/{halaqahId}/verificationJams/{jamId} {
+      allow get, list: if isHalaqahMember(halaqahId);
+      allow create: if isHalaqahFacilitator(halaqahId) && isValidVerificationArtifact(request.resource.data);
+    }
+
+    match /halaqahs/{halaqahId}/studyCircles/{circleId} {
+      allow get, list: if isHalaqahMember(halaqahId);
+      allow create: if isHalaqahFacilitator(halaqahId) && isValidStudyCircle(request.resource.data);
+    }
+
+    match /pacts/{pactId} {
+      allow get: if isPactParticipant(pactId);
+      allow create: if signedIn() && isValidPact(request.resource.data);
+      allow update: if isPactParticipant(pactId) && isValidPactUpdate(request.resource.data);
+    }
+
+    match /pacts/{pactId}/checkIns/{date} {
+      allow get: if isPactParticipant(pactId);
+      allow create: if isPactParticipant(pactId) && isValidPactCheckIn(request.resource.data);
+    }
+
+    match /mentorships/{mentorshipId} {
+      allow get: if isMentorOrApprentice(mentorshipId);
+      allow create: if signedIn() && isValidMentorship(request.resource.data);
+      allow update: if isMentorOrApprentice(mentorshipId) && isValidMentorshipUpdate(request.resource.data);
+    }
+
+    match /mentorships/{mentorshipId}/sessions/{sessionId} {
+      allow get: if isMentorOrApprentice(mentorshipId);
+      allow create: if isMentorOrApprentice(mentorshipId) && isValidMentorshipSession(request.resource.data);
+    }
+
+    match /jamaahs/{jamaahId} {
+      allow get: if isJamaahMember(jamaahId) || (request.auth != null && resource.data.settings.isPublic == true);
+      allow list: if request.auth != null && resource.data.settings.isPublic == true;
+      allow create: if signedIn() && isValidJamaah(request.resource.data);
+      allow update: if isJamaahMember(jamaahId) && isValidJamaahUpdate(request.resource.data);
+    }
+
+    match /jamaahs/{jamaahId}/members/{uid} {
+      allow get: if isJamaahMember(jamaahId);
+      allow create: if isJamaahMember(jamaahId) && uid == request.auth.uid;
+      allow update: if uid == request.auth.uid && isValidJamaahMemberUpdate(request.resource.data);
+    }
+
+    match /jamaahs/{jamaahId}/challenges/{challengeId} {
+      allow get: if isJamaahMember(jamaahId);
+      allow create: if isJamaahMember(jamaahId) && isValidJamaahChallenge(request.resource.data);
+      allow update: if isJamaahMember(jamaahId) && isValidJamaahChallengeUpdate(request.resource.data);
+    }
+
+    match /insights/{insightId} {
+      allow get: if true;
+      allow list: if true;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
     }
 
     match /articles/{articleId} {
