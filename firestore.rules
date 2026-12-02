@@ -137,6 +137,10 @@ service cloud.firestore {
       return signedIn() && exists(/databases/$(database)/documents/jamaahs/$(jamaahId)/members/$(request.auth.uid));
     }
 
+    function isJamaahCreator(jamaahId) {
+      return signedIn() && exists(/databases/$(database)/documents/jamaahs/$(jamaahId)) && get(/databases/$(database)/documents/jamaahs/$(jamaahId)).data.creatorId == request.auth.uid;
+    }
+
     function isValidHalaqah(halaqahData) {
       return halaqahData.keys().hasAll(["name", "creatorId", "memberIds", "createdAt", "settings", "status"])
         && halaqahData.keys().hasOnly(["name", "creatorId", "memberIds", "createdAt", "settings", "collectiveGarden", "status"])
@@ -152,9 +156,8 @@ service cloud.firestore {
     }
 
     function isValidHalaqahUpdate(halaqahData) {
-      // Only facilitator can update, and only specific fields
-      return halaqahData.keys().hasOnly(["name", "settings", "collectiveGarden", "status"])
-        && (!halaqahData.keys().hasAny(["creatorId", "memberIds", "createdAt"]))
+      // Only facilitator can update, and only specific fields (validate the diff)
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(["name", "settings", "collectiveGarden", "status"])
         && halaqahData.name is string
         && halaqahData.name.size() <= 50
         && halaqahData.settings is map
@@ -173,9 +176,8 @@ service cloud.firestore {
     }
 
     function isValidHalaqahMemberUpdate(memberData) {
-      // Members can only update their own preferences and lastActiveAt
-      return memberData.keys().hasOnly(["preferences", "lastActiveAt"])
-        && (!memberData.keys().hasAny(["userId", "displayName", "role", "joinedAt"]))
+      // Members can only update their own preferences and lastActiveAt (validate the diff)
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(["preferences", "lastActiveAt"])
         && memberData.preferences is map;
     }
 
@@ -194,10 +196,13 @@ service cloud.firestore {
     }
 
     function isValidMentorship(mentorshipData) {
-      return mentorshipData.keys().hasAll(["mentorId", "apprenticeId", "startedAt", "targetNodes", "status"])
-        && mentorshipData.keys().hasOnly(["mentorId", "apprenticeId", "startedAt", "targetNodes", "status", "completedAt", "sessions"])
+      return mentorshipData.keys().hasAll(["mentorId", "apprenticeId", "userIds", "startedAt", "targetNodes", "status"])
+        && mentorshipData.keys().hasOnly(["mentorId", "apprenticeId", "userIds", "startedAt", "targetNodes", "status", "completedAt", "sessions"])
         && mentorshipData.mentorId != mentorshipData.apprenticeId
-        && mentorshipData.userIds.hasAll([request.auth.uid])
+        && mentorshipData.userIds is list
+        && mentorshipData.userIds.size() == 2
+        && mentorshipData.userIds.hasAll([mentorshipData.mentorId, mentorshipData.apprenticeId])
+        && (mentorshipData.mentorId == request.auth.uid || mentorshipData.apprenticeId == request.auth.uid)
         && mentorshipData.targetNodes is list
         && mentorshipData.startedAt == request.time
         && mentorshipData.status == "active";
@@ -226,7 +231,7 @@ service cloud.firestore {
     }
 
     function isValidCheckInUpdate(checkInData) {
-      return checkInData.keys().hasOnly(["reactions"])
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(["reactions"])
         && checkInData.reactions is map
         && checkInData.reactions.size() <= 5
         && checkInData.reactions.keys().hasOnly([request.auth.uid])
@@ -306,8 +311,7 @@ service cloud.firestore {
 
     // Update validation functions
     function isValidPactUpdate(pactData) {
-      return pactData.keys().hasOnly(["habit", "targetDays", "status", "checkInMode"])
-        && (!pactData.keys().hasAny(["userIds", "startedAt", "completedAt"]))
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(["habit", "targetDays", "status", "checkInMode"])
         && pactData.status in ["active", "paused", "completed", "ended"]
         && pactData.targetDays is int
         && pactData.targetDays >= 1
@@ -315,8 +319,7 @@ service cloud.firestore {
     }
 
     function isValidMentorshipUpdate(mentorshipData) {
-      return mentorshipData.keys().hasOnly(["targetNodes", "status", "currentWeek", "nextSessionAt"])
-        && (!mentorshipData.keys().hasAny(["mentorId", "apprenticeId", "startedAt", "completedAt", "endedAt", "sessions"]))
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(["targetNodes", "status", "currentWeek", "nextSessionAt"])
         && mentorshipData.status in ["active", "completed", "ended"]
         && mentorshipData.currentWeek is int
         && mentorshipData.currentWeek >= 1
@@ -324,21 +327,18 @@ service cloud.firestore {
     }
 
     function isValidJamaahUpdate(jamaahData) {
-      return jamaahData.keys().hasOnly(["name", "description", "settings", "challenge", "insightWall"])
-        && (!jamaahData.keys().hasAny(["category", "creatorId", "memberIds", "halaqahIds", "createdAt", "memberCount"]))
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(["name", "description", "settings", "challenge", "insightWall"])
         && jamaahData.name is string
         && jamaahData.name.size() <= 50;
     }
 
     function isValidJamaahMemberUpdate(memberData) {
-      // Members can only update their own preferences
-      return memberData.keys().hasOnly(["preferences"])
-        && (!memberData.keys().hasAny(["userId", "joinedAt"]));
+      // Members can only update their own preferences (validate the diff)
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(["preferences"]);
     }
 
     function isValidJamaahChallengeUpdate(challengeData) {
-      return challengeData.keys().hasOnly(["status", "progress", "rewards"])
-        && (!challengeData.keys().hasAny(["jamaahId", "title", "goal", "targetCount", "startDate", "endDate", "participants"]))
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "progress", "rewards"])
         && challengeData.status in ["active", "completed", "cancelled"];
     }
 
@@ -424,11 +424,19 @@ service cloud.firestore {
       allow create: if isMentorOrApprentice(mentorshipId) && isValidMentorshipSession(request.resource.data);
     }
 
+    match /mentorship_requests/{requestId} {
+      allow get: if signedIn() && resource.data.userId == request.auth.uid;
+      allow list: if signedIn() && resource.data.userId == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if signedIn() && resource.data.userId == request.auth.uid;
+      allow delete: if signedIn() && resource.data.userId == request.auth.uid;
+    }
+
     match /jamaahs/{jamaahId} {
       allow get: if isJamaahMember(jamaahId) || (request.auth != null && resource.data.settings.isPublic == true);
       allow list: if request.auth != null && resource.data.settings.isPublic == true;
       allow create: if signedIn() && isValidJamaah(request.resource.data);
-      allow update: if isJamaahMember(jamaahId) && isValidJamaahUpdate(request.resource.data);
+      allow update: if isJamaahCreator(jamaahId) && isValidJamaahUpdate(request.resource.data);
     }
 
     match /jamaahs/{jamaahId}/members/{uid} {
@@ -444,8 +452,8 @@ service cloud.firestore {
     }
 
     match /insights/{insightId} {
-      allow get: if true;
-      allow list: if true;
+      allow get: if signedIn();
+      allow list: if signedIn();
       allow create: if false;
       allow update: if false;
       allow delete: if false;
