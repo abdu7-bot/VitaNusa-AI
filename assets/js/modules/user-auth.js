@@ -251,6 +251,11 @@ async function getFirebaseRuntime() {
   return firebaseRuntimePromise;
 }
 
+export async function getPublicFirebaseApp() {
+  const runtime = await getFirebaseRuntime();
+  return runtime.app;
+}
+
 export async function initUserAuth() {
   if (!authBootPromise) {
     authBootPromise = getFirebaseRuntime().then(async (runtime) => {

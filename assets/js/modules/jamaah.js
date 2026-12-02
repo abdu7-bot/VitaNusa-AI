@@ -235,9 +235,8 @@ async function loadJamaahList(panel) {
 
   try {
     const { getFirestore, collection, query, where, getDocs, orderBy, limit } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js');
-    const { getApp, getApps } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js');
-    const { firebaseConfig } = await import('../../../admin/firebase-config.js');
-    const app = getApps().length ? getApp() : (await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js')).initializeApp(firebaseConfig);
+    const { getPublicFirebaseApp } = await import('./user-auth.js');
+    const app = await getPublicFirebaseApp();
     const db = getFirestore(app);
 
     let q = query(collection(db, 'jamaahs'), where('settings.isPublic', '==', true), orderBy('memberCount', 'desc'), limit(20));
@@ -279,9 +278,8 @@ async function loadInsights(panel) {
 
   try {
     const { getFirestore, collection, query, where, getDocs, orderBy, limit } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js');
-    const { getApp, getApps } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js');
-    const { firebaseConfig } = await import('../../../admin/firebase-config.js');
-    const app = getApps().length ? getApp() : (await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js')).initializeApp(firebaseConfig);
+    const { getPublicFirebaseApp } = await import('./user-auth.js');
+    const app = await getPublicFirebaseApp();
     const db = getFirestore(app);
 
     let q = query(collection(db, 'insights'), orderBy('timestamp', 'desc'), limit(30));
@@ -369,9 +367,8 @@ async function logProgress(challenge) {
 async function loadMyJamaah() {
   try {
     const { getFirestore, collection, query, where, getDocs, onSnapshot } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js');
-    const { getApp, getApps } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js');
-    const { firebaseConfig } = await import('../../../admin/firebase-config.js');
-    const app = getApps().length ? getApp() : (await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js')).initializeApp(firebaseConfig);
+    const { getPublicFirebaseApp } = await import('./user-auth.js');
+    const app = await getPublicFirebaseApp();
     const db = getFirestore(app);
 
     const jamaahsRef = collection(db, 'jamaahs');

@@ -159,11 +159,18 @@ function attachReactionListeners(panel, halaqahId, date) {
       const countEl = btn.querySelector('.halaqah-reaction-count');
       countEl.textContent = parseInt(countEl.textContent) + (wasActive ? -1 : 1);
 
-      // Queue mutation
+      // Queue mutation (merge with existing reactions so other members' reactions are preserved)
+      const existingReactions = currentHalaqah?.checkIns?.[date]?.[targetUser]?.reactions || {};
+      const nextReactions = { ...existingReactions };
+      if (wasActive) {
+        delete nextReactions[currentUser.uid];
+      } else {
+        nextReactions[currentUser.uid] = reaction;
+      }
       await multiplayerSync.queueMutation(
         `halaqahs/${halaqahId}/checkIns`,
         date,
-        { reactions: { [currentUser.uid]: reaction } },
+        { reactions: nextReactions },
         'update'
       );
     });
@@ -507,9 +514,8 @@ export function initHalaqah({ containerSelector = '#halaqah-container', halaqahI
 
   async function loadHalaqah(id) {
     const { getFirestore, doc, getDoc, onSnapshot } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js');
-    const { getApp, getApps } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js');
-    const { firebaseConfig } = await import('../../../admin/firebase-config.js');
-    const app = getApps().length ? getApp() : (await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js')).initializeApp(firebaseConfig);
+    const { getPublicFirebaseApp } = await import('./user-auth.js');
+    const app = await getPublicFirebaseApp();
     const db = getFirestore(app);
 
     const halaqahRef = doc(db, 'halaqahs', id);

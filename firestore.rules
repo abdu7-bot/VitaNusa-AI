@@ -183,7 +183,7 @@ service cloud.firestore {
 
     function isValidPact(pactData) {
       return pactData.keys().hasAll(["userIds", "habit", "startedAt", "targetDays", "status"])
-        && pactData.keys().hasOnly(["userIds", "habit", "startedAt", "targetDays", "status", "completedAt", "checkInMode"])
+        && pactData.keys().hasOnly(["userIds", "habit", "startedAt", "targetDays", "status", "completedAt", "checkInMode", "createdAt"])
         && pactData.userIds is list
         && pactData.userIds.size() == 2
         && pactData.userIds.hasAll([request.auth.uid])

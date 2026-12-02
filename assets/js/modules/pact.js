@@ -234,11 +234,10 @@ function renderCreatePanel(panel) {
       difficulty: habit.difficulty || 'sedang'
     };
 
-    const { serverTimestamp } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js');
     const pactData = {
       userIds: [currentUser.uid, partner],
       habit: habitData,
-      startedAt: serverTimestamp(),
+      __serverTimestamps: ['startedAt'],
       targetDays: days,
       checkInMode: mode,
       status: 'active'
@@ -282,9 +281,8 @@ async function loadHistory(panel) {
   const list = panel.querySelector('[data-pact-list]');
   try {
     const { getFirestore, collection, query, where, getDocs, orderBy } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js');
-    const { getApp, getApps } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js');
-    const { firebaseConfig } = await import('../../../admin/firebase-config.js');
-    const app = getApps().length ? getApp() : (await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js')).initializeApp(firebaseConfig);
+    const { getPublicFirebaseApp } = await import('./user-auth.js');
+    const app = await getPublicFirebaseApp();
     const db = getFirestore(app);
 
     const pactsRef = collection(db, 'pacts');
@@ -307,12 +305,25 @@ async function loadHistory(panel) {
             <span class="pact-status-badge ${pact.status}">${pact.status}</span>
           </header>
           <p>Mitra: ${partnerId?.slice(0, 8)}... | ${progress.completedDays}/${pact.targetDays} hari | ${progress.percent}%</p>
-          <p class="note">Mulai: ${new Date(pact.startedAt).toLocaleDateString('id-ID')} ${pact.status === 'completed' ? '| Selesai: ' + new Date(pact.completedAt).toLocaleDateString('id-ID') : ''}</p>
+          <p class="note">Mulai: ${formatDate(pact.startedAt)} ${pact.status === 'completed' ? '| Selesai: ' + formatDate(pact.completedAt) : ''}</p>
         </article>
       `}).join('');
   } catch (error) {
     list.innerHTML = '<p class="error">Gagal memuat riwayat.</p>';
   }
+}
+
+function toDate(value) {
+  if (!value) return null;
+  if (typeof value.toDate === 'function') return value.toDate();
+  if (value instanceof Date) return value;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function formatDate(value) {
+  const date = toDate(value);
+  return date ? date.toLocaleDateString('id-ID') : '-';
 }
 
 function calculateProgress(pact) {
@@ -379,9 +390,8 @@ export function initPact({ containerSelector = '#pact-container' } = {}) {
   async function loadActivePact() {
     try {
       const { getFirestore, collection, query, where, getDocs, onSnapshot } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js');
-      const { getApp, getApps } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js');
-      const { firebaseConfig } = await import('../../../admin/firebase-config.js');
-      const app = getApps().length ? getApp() : (await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js')).initializeApp(firebaseConfig);
+      const { getPublicFirebaseApp } = await import('./user-auth.js');
+      const app = await getPublicFirebaseApp();
       const db = getFirestore(app);
 
       const pactsRef = collection(db, 'pacts');

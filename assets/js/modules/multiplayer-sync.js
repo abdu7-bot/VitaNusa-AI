@@ -1,3 +1,5 @@
+import { getPublicFirebaseApp } from './user-auth.js';
+
 const MUTATION_STORE = 'vitanusa_mutations';
 const CACHE_STORE = 'vitanusa_cache';
 const DB_NAME = 'VitaNusaOfflineDB';
@@ -79,19 +81,25 @@ export const multiplayerSync = {
   async _executeMutation(mutation) {
     const { collection, docId, data, operation } = mutation;
     const { getFirestore, collection: fsCollection, doc, setDoc, updateDoc, deleteDoc, serverTimestamp } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js');
-    const { getApp, getApps } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js');
-    const { firebaseConfig } = await import('../../../admin/firebase-config.js');
-    const app = getApps().length ? getApp() : (await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js')).initializeApp(firebaseConfig);
+    const app = await getPublicFirebaseApp();
     const db = getFirestore(app);
 
     const ref = docId ? doc(db, collection, docId) : doc(fsCollection(db, collection));
     switch (operation) {
-      case 'create':
-        await setDoc(ref, { ...data, createdAt: serverTimestamp() });
+      case 'create': {
+        const { __serverTimestamps, ...rest } = data || {};
+        const serverFields = {};
+        for (const field of (__serverTimestamps || [])) {
+          serverFields[field] = serverTimestamp();
+        }
+        await setDoc(ref, { ...rest, ...serverFields, createdAt: serverTimestamp() });
         break;
-      case 'update':
-        await updateDoc(ref, data);
+      }
+      case 'update': {
+        const { __serverTimestamps, ...rest } = data || {};
+        await updateDoc(ref, rest);
         break;
+      }
       case 'delete':
         await deleteDoc(ref);
         break;
@@ -139,9 +147,7 @@ export const multiplayerSync = {
 
   async subscribeCollection(path, callback) {
     const { getFirestore, collection: fsCollection, doc, onSnapshot, query, where, orderBy, limit } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js');
-    const { getApp, getApps } = await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js');
-    const { firebaseConfig } = await import('../../../admin/firebase-config.js');
-    const app = getApps().length ? getApp() : (await import('https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js')).initializeApp(firebaseConfig);
+    const app = await getPublicFirebaseApp();
     const db = getFirestore(app);
 
     const isDoc = path.split('/').length % 2 === 0;

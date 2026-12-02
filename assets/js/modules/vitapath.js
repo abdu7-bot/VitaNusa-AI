@@ -214,6 +214,10 @@ export function initVitaPath({ containerSelector = '#vitapath-container' } = {})
   if (!container) return null;
 
   const shell = buildVitaPathShell(container);
+  const resolvedHalaqahId = container.dataset.halaqahId || '';
+  if (resolvedHalaqahId) {
+    shell.socialBridge.dataset.halaqahId = resolvedHalaqahId;
+  }
   let currentStep = 0;
   let currentPayload = null;
   let user = null;
@@ -321,7 +325,13 @@ export function initVitaPath({ containerSelector = '#vitapath-container' } = {})
       await multiplayerSync.queueMutation(
         `halaqahs/${halaqahId}/checkIns`,
         new Date().toISOString().split('T')[0],
-        { ...insight, userId: user.uid },
+        {
+          halaqahId,
+          userId: user.uid,
+          insight: insight.insight,
+          insightType: insight.insightType,
+          createdAt: new Date().toISOString()
+        },
         'create'
       );
     }
