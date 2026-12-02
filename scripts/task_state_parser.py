@@ -814,11 +814,37 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Also report BLOCKED tasks that declare no unblocking dependency.",
     )
+    parser.add_argument(
+        "--open-identity-debt",
+        action="store_true",
+        help="Open an identity-debt entry (tasks/audit/identity-debt.jsonl) for each "
+        "non-canonical task ID seen. Opt-in so test runs do not mutate the ledger.",
+    )
     args = parser.parse_args(argv)
 
     snapshot = parse_repository_tasks(args.repo_root)
     dependency_issues = check_task_dependencies(snapshot) if args.check_deps else ()
     blocked_issues = check_blocked_handling(snapshot) if args.check_blocked else ()
+
+    if args.open_identity_debt:
+        from identity_debt import open_identity_debt  # local import to avoid cycle
+
+        seen: set[str] = set()
+        for issue in snapshot.issues:
+            if issue.code != "non-canonical-task-id":
+                continue
+            match = LEGACY_TASK_ID_SEARCH_RE.search(issue.message)
+            if not match:
+                continue
+            non_canonical = match.group(0)
+            if non_canonical in seen:
+                continue
+            seen.add(non_canonical)
+            open_identity_debt(
+                non_canonical,
+                {"type": "parse", "ref": issue.location},
+                repo_root=args.repo_root,
+            )
 
     if args.task:
         entry = snapshot.tasks_by_id.get(args.task)

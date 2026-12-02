@@ -27,6 +27,7 @@ from task_state_parser import (  # noqa: E402
     parse_active_task_file,
     parse_repository_tasks,
 )
+from identity_debt import verify_identity_debt  # noqa: E402
 
 TASK_ID_FIND_RE = re.compile(r"\b((?:T|IS|VG|OP)\d{3}[A-Z]?)\b")
 
@@ -517,6 +518,7 @@ def run_enforcement(
     strict: bool = False,
     require_human_reviewer: bool = False,
     require_test_evidence: bool = False,
+    block_on_identity_debt: bool = False,
 ) -> EnforcementSummary:
     """Run all governance enforcement checks and return summary metrics."""
 
@@ -527,6 +529,15 @@ def run_enforcement(
         require_human_reviewer=require_human_reviewer,
         require_test_evidence=require_test_evidence,
     )
+    if block_on_identity_debt:
+        debt_state = verify_identity_debt(repo_root=repo_root)
+        if not debt_state["chain_ok"]:
+            raise EnforcementError("identity-debt chain is broken (tampered or inconsistent)")
+        if debt_state["overdue"]:
+            ids = ", ".join(sorted(str(d.get("id")) for d in debt_state["overdue"]))
+            raise EnforcementError(
+                f"open identity-debt past deadline blocks this gate: {ids}"
+            )
     commits_checked = 0
     if git_range:
         commits_checked = check_commit_traceability(
@@ -573,6 +584,12 @@ def main(argv: list[str] | None = None) -> int:
         help="Escalate (log only, never hard-stop) tasks with repeated identical failures.",
     )
     parser.add_argument(
+        "--block-on-identity-debt",
+        action="store_true",
+        help="Secondary gate: fail if any identity-debt is open past its deadline "
+        "(main --strict gate stays green).",
+    )
+    parser.add_argument(
         "--failure-threshold",
         type=int,
         default=3,
@@ -595,6 +612,7 @@ def main(argv: list[str] | None = None) -> int:
             strict=args.strict,
             require_human_reviewer=args.require_human_reviewer,
             require_test_evidence=args.require_test_evidence,
+            block_on_identity_debt=args.block_on_identity_debt,
         )
         print(
             "Task enforcement passed: "

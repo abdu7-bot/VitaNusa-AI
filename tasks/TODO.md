@@ -24,6 +24,8 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 - [ ] T015 Blocker: VN-RECOVERY-003 memakai ID non-kanonik → 3 gate governance global merah. Wajib ganti ke ID kanonik (contoh diff + tenggat 2026-12-03T09:00:00Z di file). (BLOCKED; Owner: Kilo 1; `tasks/active/T015-vn-recovery-003-canonical-id-blocker.md`)
 - [x] T016 Intake ID toleran (longgar di intake, normalisasi + warning di dalam) agar satu string non-kanonik tak menghentikan rantai gate. (DONE; `scripts/task_state_parser.py`, `scripts/task_audit_log.py`, 4/4 test, independent review `independent-reviewer-dc9e38b4` PASS; gate global hijau, VN-RECOVERY-003 = warning; detail di `tasks/active/T016-tolerant-task-id-intake.md`)
 - [x] T017 Eskalasi ke log terpisah hash-chained (`escalations.jsonl`) + similarity failure matching. (DONE; `scripts/check_task_enforcement.py`, 5/5 test, T014 5/5 tetap lulus, gate hijau; detail di `tasks/active/T017-escalation-log-and-similarity.md`)
+- [x] T018 Identity-debt ledger hash-chained (`identity-debt.jsonl`) + gate sekunder `--block-on-identity-debt` (merah hanya bila overdue; gate utama tetap hijau). Generik, prosedural (owner token / dual-signoff). (DONE; `scripts/identity_debt.py`, 8/8 test, 38/38 regresi, gate hijau; detail di `tasks/active/T018-identity-debt-ledger.md`)
+- [ ] VN-SEC-004 Security & structural debt register (D-01..D-10: rate-limit, atribusi sesi, sole-writer, drift-detector, jalur keluar data, dual-control, chicken-egg, XSS, timestamp/payload, mentorship/action_type). (ACTIVE; DOC; `tasks/active/VN-SEC-004-security-debt.md`; implementasi tiap D-xx butuh task CODE/TEST/ADR + approval + multi-party)
 
 ## VitaGame quality track
 

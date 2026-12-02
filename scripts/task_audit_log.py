@@ -41,6 +41,9 @@ VALID_ACTIONS = frozenset(
 )
 VALID_RESULTS = frozenset({"pass", "fail", "blocked"})
 VALID_TASK_CLASSES = frozenset({"DOC", "TEST", "TOOL", "CONFIG", "CI", "DEPLOY", "CODE", "ADR"})
+# Separate hash-chained ledgers that are NOT task audit logs and must not be
+# verified against the task-audit schema.
+_NON_TASK_LEDGERS = frozenset({"identity-debt", "escalations"})
 
 SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\bbearer\s+[a-z0-9._\-]{8,}", re.IGNORECASE),
@@ -342,6 +345,8 @@ def verify_all_audit_files(
         return {}
     results: dict[str, list[dict[str, Any]]] = {}
     for path in sorted(audit_dir.glob("*.jsonl")):
+        if path.stem in _NON_TASK_LEDGERS:
+            continue
         try:
             results[path.stem] = read_and_verify_audit_file(
                 path,
