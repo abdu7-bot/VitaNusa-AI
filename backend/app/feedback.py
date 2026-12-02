@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import hashlib
+import logging
 import os
 import tempfile
 import time
@@ -33,6 +34,8 @@ _MAX_TEXT_LENGTH = 500
 _DEFAULT_MAX_RECORDS = 1000
 _DEFAULT_RATE_LIMIT_REQUESTS = 10
 _DEFAULT_RATE_LIMIT_WINDOW_SECONDS = 60
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class FeedbackRequest(BaseModel):
@@ -130,7 +133,7 @@ def _append(entry: dict) -> None:
                 os.fsync(handle.fileno())
             _enforce_retention()
     except OSError:
-        pass
+        _LOGGER.warning("feedback queue append failed", exc_info=True)
 
 
 def _enforce_retention() -> None:

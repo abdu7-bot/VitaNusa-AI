@@ -7,6 +7,7 @@ because best-effort redaction cannot make personal health text safe to log.
 from __future__ import annotations
 
 import json
+import logging
 import os
 from datetime import datetime, timezone
 from pathlib import Path
@@ -15,6 +16,7 @@ from threading import Lock
 _DEFAULT_LOG_PATH = Path(__file__).resolve().parent.parent / "data" / "audit_log.jsonl"
 _LOG_PATH = Path(os.getenv("VITANUSA_AUDIT_LOG_PATH", str(_DEFAULT_LOG_PATH)))
 _LOCK = Lock()
+_LOGGER = logging.getLogger(__name__)
 
 
 def log_ask_event(
@@ -49,5 +51,5 @@ def _append(entry: dict) -> None:
                 handle.flush()
                 os.fsync(handle.fileno())
     except OSError:
-        # Audit logging must never break the /ask response.
-        pass
+        # Audit logging must never break the /ask response, but failures must be visible.
+        _LOGGER.warning("audit log append failed", exc_info=True)

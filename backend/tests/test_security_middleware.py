@@ -81,6 +81,37 @@ class SecurityMiddlewareUnitTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_hsts_header_added_in_production(self):
+        with patch.dict("os.environ", {"APP_ENV": "production"}):
+            middleware = SecurityMiddleware(lambda scope, receive, send: None)
+            request = DummyRequest()
+
+            async def next_response(_):
+                return DummyResponse()
+
+            async def run():
+                response = await middleware.dispatch(request, next_response)
+                self.assertEqual(
+                    response.headers["Strict-Transport-Security"],
+                    "max-age=31536000; includeSubDomains",
+                )
+
+            asyncio.run(run())
+
+    def test_hsts_header_absent_outside_production(self):
+        with patch.dict("os.environ", {"APP_ENV": "development"}):
+            middleware = SecurityMiddleware(lambda scope, receive, send: None)
+            request = DummyRequest()
+
+            async def next_response(_):
+                return DummyResponse()
+
+            async def run():
+                response = await middleware.dispatch(request, next_response)
+                self.assertNotIn("Strict-Transport-Security", response.headers)
+
+            asyncio.run(run())
+
 
 if __name__ == "__main__":
     unittest.main()

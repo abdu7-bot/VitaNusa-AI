@@ -135,7 +135,11 @@ app = FastAPI(
     lifespan=_app_lifespan,
 )
 app.add_middleware(SecurityMiddleware)
-app.add_middleware(CORSMiddleware, allow_origins=get_allowed_origins(), allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$", allow_credentials=True, allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"])
+APP_ENV = os.getenv("APP_ENV", "development")
+_LOCALHOST_CORS_REGEX = (
+    r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$" if APP_ENV != "production" else None
+)
+app.add_middleware(CORSMiddleware, allow_origins=get_allowed_origins(), allow_origin_regex=_LOCALHOST_CORS_REGEX, allow_credentials=True, allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"])
 
 
 @app.exception_handler(Exception)

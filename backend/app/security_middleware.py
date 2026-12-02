@@ -56,6 +56,10 @@ class SecurityMiddleware(BaseHTTPMiddleware):
             response.headers.setdefault("Referrer-Policy", "no-referrer")
             response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
             response.headers.setdefault("Cache-Control", "no-store")
+            if os.getenv("APP_ENV", "development") == "production":
+                response.headers.setdefault(
+                    "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+                )
             return response
         finally:
             self._semaphore.release()
