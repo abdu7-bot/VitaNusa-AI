@@ -3,6 +3,12 @@ const NIGHT_END_HOUR = 6;
 const RECHECK_MS = 60 * 1000;
 const STYLE_ID = 'tadabbur-malam-style';
 const CARD_CLASS = 'tadabbur-malam-card';
+const BREATH_ROUNDS = 3;
+const BREATH_PHASES = [
+  { label: 'Tarik napas', seconds: 4, scale: 1.35 },
+  { label: 'Tahan', seconds: 7, scale: 1.35 },
+  { label: 'Hembuskan', seconds: 8, scale: 0.85 }
+];
 
 const REFLECTIONS = [
   {
@@ -43,6 +49,16 @@ const DISCLAIMER = 'Refleksi edukatif, bukan fatwa. Rujuk tafsir ulama untuk kaj
 
 let timerId = null;
 let styleInjected = false;
+let renderedKey = null;
+let breathToken = 0;
+
+function prefersReducedMotion() {
+  try {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return false;
+  }
+}
 
 function isNightNow(date) {
   const hour = date.getHours();
@@ -58,16 +74,16 @@ function pickReflection(date) {
   return REFLECTIONS[dayOfYear(date) % REFLECTIONS.length];
 }
 
-function dismissedKey(date) {
+function nightKey(date) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
   const d = String(date.getDate()).padStart(2, '0');
-  return `tadabbur_malam_dismissed_${y}-${m}-${d}`;
+  return `${y}-${m}-${d}`;
 }
 
 function isDismissedTonight(date) {
   try {
-    return localStorage.getItem(dismissedKey(date)) === '1';
+    return localStorage.getItem(`tadabbur_malam_dismissed_${nightKey(date)}`) === '1';
   } catch {
     return false;
   }
@@ -75,7 +91,7 @@ function isDismissedTonight(date) {
 
 function dismissTonight(date) {
   try {
-    localStorage.setItem(dismissedKey(date), '1');
+    localStorage.setItem(`tadabbur_malam_dismissed_${nightKey(date)}`, '1');
   } catch {}
 }
 
@@ -129,9 +145,37 @@ function injectStyle() {
       font-size: 14px;
     }
     .${CARD_CLASS} .tadabbur-malam-prompt {
-      margin: 0 0 8px;
+      margin: 0 0 10px;
       font-size: 14px;
       color: #cfe3d6;
+    }
+    .${CARD_CLASS} .tadabbur-malam-breath {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 0 0 10px;
+    }
+    .${CARD_CLASS} .tadabbur-malam-orb {
+      flex: 0 0 auto;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #9fe6b8, #4f9e6b);
+      transform: scale(0.85);
+      transition: transform 4s ease-in-out;
+    }
+    .${CARD_CLASS} .tadabbur-malam-breath-label {
+      font-size: 14px;
+      color: #dfe9e2;
+    }
+    .${CARD_CLASS} .tadabbur-malam-breath-btn {
+      border: 1px solid #4f9e6b;
+      background: transparent;
+      color: #9fe6b8;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 13px;
+      cursor: pointer;
     }
     .${CARD_CLASS} .tadabbur-malam-disclaimer {
       margin: 0;
@@ -139,7 +183,10 @@ function injectStyle() {
       color: #93a49a;
     }
     @media (prefers-reduced-motion: no-preference) {
-      .${CARD_CLASS} { transition: opacity 0.2s ease; }
+      .${CARD_CLASS} { transition: opacity 0.25s ease; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .${CARD_CLASS} .tadabbur-malam-orb { transition: none; }
     }
   `;
   document.head.appendChild(style);
@@ -147,14 +194,43 @@ function injectStyle() {
 }
 
 function clearCard() {
+  breathToken++;
   if (typeof document === 'undefined') return;
   document.querySelectorAll(`.${CARD_CLASS}`).forEach((el) => el.remove());
+  renderedKey = null;
+}
+
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function runBreath(card, labelEl, orb) {
+  const token = ++breathToken;
+  const reduced = prefersReducedMotion();
+  for (let round = 0; round < BREATH_ROUNDS; round++) {
+    for (const phase of BREATH_PHASES) {
+      if (token !== breathToken || !card.isConnected) return;
+      labelEl.textContent = `${phase.label} · ${phase.seconds}s`;
+      if (!reduced) {
+        orb.style.transitionDuration = `${phase.seconds}s`;
+        orb.style.transform = `scale(${phase.scale})`;
+      }
+      await wait(phase.seconds * 1000);
+    }
+  }
+  if (token === breathToken && card.isConnected) {
+    labelEl.textContent = 'Selesai. Tarik napas, hadir sejenak.';
+    if (!reduced) {
+      orb.style.transitionDuration = '1s';
+      orb.style.transform = 'scale(0.85)';
+    }
+  }
 }
 
 function renderCard(date) {
   if (typeof document === 'undefined') return;
   injectStyle();
-  clearCard();
+  document.querySelectorAll(`.${CARD_CLASS}`).forEach((el) => el.remove());
   const reflection = pickReflection(date);
   const card = document.createElement('aside');
   card.className = CARD_CLASS;
@@ -166,19 +242,37 @@ function renderCard(date) {
     <p class="tadabbur-malam-text">"${reflection.text}"</p>
     <p class="tadabbur-malam-translation">${reflection.translation}</p>
     <p class="tadabbur-malam-prompt">${reflection.prompt}</p>
+    <div class="tadabbur-malam-breath">
+      <span class="tadabbur-malam-orb" aria-hidden="true"></span>
+      <span class="tadabbur-malam-breath-label">Napas 4-7-8 untuk menenangkan</span>
+      <button class="tadabbur-malam-breath-btn" type="button">Mulai</button>
+    </div>
     <p class="tadabbur-malam-disclaimer">${DISCLAIMER}</p>
   `;
+  const orb = card.querySelector('.tadabbur-malam-orb');
+  const labelEl = card.querySelector('.tadabbur-malam-breath-label');
+  const breathBtn = card.querySelector('.tadabbur-malam-breath-btn');
+  breathBtn.addEventListener('click', () => {
+    breathBtn.disabled = true;
+    runBreath(card, labelEl, orb).finally(() => {
+      if (breathBtn.isConnected) breathBtn.disabled = false;
+    });
+  });
   card.querySelector('.tadabbur-malam-close').addEventListener('click', () => {
     dismissTonight(date);
     clearCard();
   });
   document.body.appendChild(card);
+  renderedKey = nightKey(date);
 }
 
 function tick() {
   const now = new Date();
   if (isNightNow(now) && !isDismissedTonight(now)) {
-    renderCard(now);
+    const key = nightKey(now);
+    if (renderedKey !== key) {
+      renderCard(now);
+    }
   } else {
     clearCard();
   }
