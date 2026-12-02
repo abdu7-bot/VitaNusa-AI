@@ -149,6 +149,7 @@ def check_audit_logs_and_done_tasks(
     repo_root: Path = DEFAULT_REPO_ROOT,
     verify_git: bool = False,
     require_human_reviewer: bool = False,
+    require_test_evidence: bool = False,
 ) -> tuple[int, int, int, int]:
     """Verify hash-chained audit logs, approvals, and review gates on DONE tasks.
 
@@ -183,6 +184,20 @@ def check_audit_logs_and_done_tasks(
             raise EnforcementError(
                 f"DONE task {task_id} audit log lacks a passing 'validate' entry"
             )
+
+        if require_test_evidence:
+            has_evidence = any(
+                entry["action"] == "validate"
+                and entry["result"] == "pass"
+                and isinstance(entry.get("validation"), dict)
+                and entry["validation"].get("status") == "ok"
+                for entry in entries
+            )
+            if not has_evidence:
+                raise EnforcementError(
+                    f"DONE task {task_id} lacks a passing 'validate' entry whose validation "
+                    "status is 'ok' (--require-test-evidence enabled)"
+                )
 
         implementers = {
             entry["actor"].strip()
@@ -367,6 +382,7 @@ def run_enforcement(
     git_range: str | None = None,
     strict: bool = False,
     require_human_reviewer: bool = False,
+    require_test_evidence: bool = False,
 ) -> EnforcementSummary:
     """Run all governance enforcement checks and return summary metrics."""
 
@@ -375,6 +391,7 @@ def run_enforcement(
         repo_root=repo_root,
         verify_git=verify_git or check_head or bool(git_range),
         require_human_reviewer=require_human_reviewer,
+        require_test_evidence=require_test_evidence,
     )
     commits_checked = 0
     if git_range:
@@ -411,6 +428,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Reject DONE tasks whose audit review only reflects an internal agent/subagent reviewer.",
     )
+    parser.add_argument(
+        "--require-test-evidence",
+        action="store_true",
+        help="Reject DONE tasks whose passing 'validate' entry carries no test evidence.",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -421,6 +443,7 @@ def main(argv: list[str] | None = None) -> int:
             git_range=args.git_range,
             strict=args.strict,
             require_human_reviewer=args.require_human_reviewer,
+            require_test_evidence=args.require_test_evidence,
         )
         print(
             "Task enforcement passed: "

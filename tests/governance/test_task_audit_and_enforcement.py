@@ -498,6 +498,43 @@ class TaskAuditAndEnforcementTests(unittest.TestCase):
                     repo_root=root, require_human_reviewer=True
                 )
 
+    def test_require_test_evidence_rejects_validate_without_evidence(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self._create_done_task_record(root, "T103", "TOOL + TEST")
+            audit.append_audit_entry(
+                task_id="T103", actor="impl", role="implementer", action="implement",
+                workspace="canonical", branch="main", task_class="TOOL + TEST",
+                result="pass", commit_sha="1234567", repo_root=root,
+            )
+            # validate WITHOUT a passing status in its validation evidence
+            audit.append_audit_entry(
+                task_id="T103", actor="impl", role="implementer", action="validate",
+                workspace="canonical", branch="main", task_class="TOOL + TEST",
+                result="pass", validation={"note": "no status"}, repo_root=root,
+            )
+            audit.append_audit_entry(
+                task_id="T103", actor="independent-reviewer", role="reviewer", action="review",
+                workspace="canonical", branch="main", task_class="TOOL + TEST",
+                result="pass", reviewer="independent-reviewer", repo_root=root,
+            )
+            # Without the flag, a validate entry without status:ok still passes.
+            enforcer.check_audit_logs_and_done_tasks(repo_root=root)
+            # With the flag, it fails.
+            with self.assertRaises(enforcer.EnforcementError):
+                enforcer.check_audit_logs_and_done_tasks(
+                    repo_root=root, require_test_evidence=True
+                )
+            # Adding a validate entry with status:ok satisfies the gate.
+            audit.append_audit_entry(
+                task_id="T103", actor="impl", role="implementer", action="validate",
+                workspace="canonical", branch="main", task_class="TOOL + TEST",
+                result="pass", validation={"status": "ok"}, repo_root=root,
+            )
+            enforcer.check_audit_logs_and_done_tasks(
+                repo_root=root, require_test_evidence=True
+            )
+
     # ------------------------------------------------------------------
     # T006: task-state consistency integration
     # ------------------------------------------------------------------
