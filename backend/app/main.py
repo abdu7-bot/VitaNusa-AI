@@ -88,7 +88,7 @@ ISLAMIC_RATE_LIMITER = RateLimiter(requests=_positive_env_int("VITANUSA_ISLAMIC_
 
 
 def validate_islamic_corpus_on_startup(target_app: FastAPI) -> str:
-    """Verify local Islamic corpus & manifest at startup; fail fast when required."""
+    """Verify local Islamic corpus SHA-256, licenses, and content integrity at startup."""
 
     require_corpus = os.getenv("VITANUSA_REQUIRE_ISLAMIC_CORPUS", "").strip().lower() in {
         "1",
@@ -97,13 +97,15 @@ def validate_islamic_corpus_on_startup(target_app: FastAPI) -> str:
     }
     try:
         with _open_islamic_corpus() as corpus:
-            sources = corpus.get_sources_manifest()
-            if not sources:
-                raise CorpusIntegrityError("sources_manifest is empty")
+            audit_report = corpus.audit_content_and_licenses(
+                strict_human_reviewer=require_corpus
+            )
         target_app.state.islamic_corpus_status = "ready"
+        target_app.state.islamic_corpus_audit = audit_report.to_health_dict()
         return "ready"
     except HTTPException as exc:
         target_app.state.islamic_corpus_status = "unavailable"
+        target_app.state.islamic_corpus_audit = None
         if require_corpus:
             raise RuntimeError(
                 f"VITANUSA_REQUIRE_ISLAMIC_CORPUS is enabled but corpus validation failed: {exc.detail}"
@@ -111,6 +113,7 @@ def validate_islamic_corpus_on_startup(target_app: FastAPI) -> str:
         return "unavailable"
     except CorpusError as exc:
         target_app.state.islamic_corpus_status = "unavailable"
+        target_app.state.islamic_corpus_audit = None
         if require_corpus:
             raise RuntimeError(
                 f"VITANUSA_REQUIRE_ISLAMIC_CORPUS is enabled but corpus validation failed: {exc}"
@@ -185,6 +188,7 @@ def health():
     return {
         "status": "healthy",
         "islamicCorpus": getattr(app.state, "islamic_corpus_status", "unknown"),
+        "islamicCorpusAudit": getattr(app.state, "islamic_corpus_audit", None),
     }
 
 

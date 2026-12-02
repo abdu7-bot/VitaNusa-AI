@@ -1357,6 +1357,7 @@ def build_corpus(
                         raise CorpusBuildError(
                             f"post-build self-check missing verse or translation for {surah}:{ayah}"
                         )
+                corpus.audit_content_and_licenses(strict_human_reviewer=not allow_partial)
         except CorpusError as exc:
             raise CorpusBuildError(f"post-build IslamicCorpus self-check failed: {exc}") from exc
 

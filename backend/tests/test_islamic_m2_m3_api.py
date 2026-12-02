@@ -448,6 +448,10 @@ class IslamicM2M3ApiTests(unittest.TestCase):
                     )
                     """
                 )
+                # Under IS011 startup content gating, approved entries must not carry dhaif/maudhu grades.
+                conn.execute(
+                    "UPDATE hadiths SET review_status = 'rejected' WHERE hadith_id IN ('bukhari:9001', 'bukhari:9002')"
+                )
                 conn.commit()
             finally:
                 conn.close()

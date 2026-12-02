@@ -18,6 +18,12 @@ from .corpus import (
     load_corpus_manifest,
     verify_corpus_files,
 )
+from .policy_gate import (
+    ALLOWED_SOURCE_LICENSES,
+    ContentAuditReport,
+    validate_human_reviewer_identity,
+    verify_corpus_content_and_licenses,
+)
 from .verifier import (
     ARABIC_SCRIPT_PATTERN,
     FORBIDDEN_CONTROL_CODEPOINTS,
@@ -41,7 +47,9 @@ from .verifier import (
 )
 
 __all__ = [
+    "ALLOWED_SOURCE_LICENSES",
     "ARABIC_SCRIPT_PATTERN",
+    "ContentAuditReport",
     "CorpusError",
     "CorpusIntegrityError",
     "CorpusManifest",
@@ -70,8 +78,10 @@ __all__ = [
     "load_corpus_manifest",
     "normalize_arabic_nfc",
     "reject_duplicate_verse_keys",
+    "validate_human_reviewer_identity",
     "validate_verse_key",
     "verify_atomic_verse_text",
+    "verify_corpus_content_and_licenses",
     "verify_corpus_files",
     "verify_verse_integrity",
 ]

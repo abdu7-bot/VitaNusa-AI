@@ -964,3 +964,17 @@ class IslamicCorpus:
             )
             for row in rows
         )
+
+    def audit_content_and_licenses(
+        self,
+        *,
+        strict_human_reviewer: bool = True,
+    ):
+        """Audit source licenses, human reviewer attribution, and approved content integrity."""
+
+        from .policy_gate import verify_corpus_content_and_licenses
+
+        return verify_corpus_content_and_licenses(
+            self._conn,
+            strict_human_reviewer=strict_human_reviewer,
+        )
