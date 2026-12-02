@@ -1,0 +1,54 @@
+services:
+  backend:
+    build:
+      context: ../..
+      dockerfile: deploy/self-host/Dockerfile.backend
+    container_name: vitanusa-backend
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      VITANUSA_ISLAMIC_CORPUS_DIR: /app/backend/data/islamic
+      VITANUSA_REQUIRE_ISLAMIC_CORPUS: "true"
+      VITANUSA_AUDIT_LOG_PATH: /var/lib/vitanusa/audit.log
+      VITANUSA_FEEDBACK_STORE_PATH: /var/lib/vitanusa/feedback_queue.jsonl
+      VITANUSA_FEEDBACK_RATE_LIMIT_STORE_PATH: /var/lib/vitanusa/feedback_rate_limit.json
+      VITANUSA_ALLOWED_ORIGINS: ${VITANUSA_ALLOWED_ORIGINS:-http://localhost,https://localhost}
+      VITANUSA_TRUSTED_PROXY_IPS: ${VITANUSA_TRUSTED_PROXY_IPS:-}
+    volumes:
+      - vitanusa_state:/var/lib/vitanusa
+    expose:
+      - "8000"
+    mem_limit: 512m
+    cpus: "1.0"
+
+  caddy:
+    image: caddy:2.8-alpine
+    container_name: vitanusa-caddy
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      VITANUSA_DOMAIN: ${VITANUSA_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../../dist:/srv/vitanusa:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    mem_limit: 256m
+
+volumes:
+  vitanusa_state:
+  caddy_data:
+  caddy_config:

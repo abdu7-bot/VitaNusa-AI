@@ -1,0 +1,45 @@
+# Hardened non-root backend image with pinned verified Islamic corpus (OP001).
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    VITANUSA_ISLAMIC_CORPUS_DIR=/app/backend/data/islamic \
+    VITANUSA_REQUIRE_ISLAMIC_CORPUS=true \
+    VITANUSA_AUDIT_LOG_PATH=/var/lib/vitanusa/audit.log \
+    VITANUSA_FEEDBACK_STORE_PATH=/var/lib/vitanusa/feedback_queue.jsonl \
+    VITANUSA_FEEDBACK_RATE_LIMIT_STORE_PATH=/var/lib/vitanusa/feedback_rate_limit.json
+
+WORKDIR /app
+
+COPY backend/requirements.txt backend/requirements.txt
+RUN pip install --no-cache-dir -r backend/requirements.txt
+
+COPY backend backend
+COPY scripts/build_islamic_corpus.py scripts/build_islamic_corpus.py
+COPY docs/architecture/islamic-source-pins.json docs/architecture/islamic-source-pins.json
+COPY docs/architecture/hadith-curation-manifest.json docs/architecture/hadith-curation-manifest.json
+
+RUN python scripts/build_islamic_corpus.py \
+      --fetch-tanzil \
+      --fetch-morphology \
+      --fetch-hadith \
+      --source-pins docs/architecture/islamic-source-pins.json \
+      --hadith-curation-manifest docs/architecture/hadith-curation-manifest.json \
+      --output-dir /app/backend/data/islamic \
+      --built-by "docker-selfhost-build"
+
+RUN groupadd --system vitanusa && \
+    useradd --system --gid vitanusa --home /nonexistent --shell /sbin/nologin vitanusa && \
+    install -d -m 0750 -o vitanusa -g vitanusa /var/lib/vitanusa && \
+    chown -R root:root /app/backend /app/scripts /app/docs && \
+    chmod -R a+rX /app/backend /app/scripts /app/docs && \
+    chmod -R a-w /app/backend/data/islamic
+
+USER vitanusa
+WORKDIR /app/backend
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD python -c "import json, urllib.request; d=json.loads(urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read()); assert d.get('status')=='healthy' and d.get('islamicCorpus')=='ready'"
+
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-proxy-headers"]

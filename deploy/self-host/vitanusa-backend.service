@@ -1,0 +1,36 @@
+[Unit]
+Description=VitaNusa AI FastAPI Backend (Verified Islamic Core)
+After=network.target
+
+[Service]
+Type=simple
+User=vitanusa
+Group=vitanusa
+WorkingDirectory=/opt/vitanusa/backend
+Environment="VITANUSA_ISLAMIC_CORPUS_DIR=/opt/vitanusa/backend/data/islamic"
+Environment="VITANUSA_REQUIRE_ISLAMIC_CORPUS=true"
+Environment="VITANUSA_AUDIT_LOG_PATH=/var/lib/vitanusa/audit.log"
+Environment="VITANUSA_FEEDBACK_STORE_PATH=/var/lib/vitanusa/feedback_queue.jsonl"
+Environment="VITANUSA_FEEDBACK_RATE_LIMIT_STORE_PATH=/var/lib/vitanusa/feedback_rate_limit.json"
+Environment="VITANUSA_TRUSTED_PROXY_IPS=127.0.0.1,::1"
+Environment="VITANUSA_ALLOWED_ORIGINS=https://example.org"
+StateDirectory=vitanusa
+StateDirectoryMode=0750
+ExecStart=/opt/vitanusa/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers
+Restart=on-failure
+RestartSec=5s
+
+# Systemd sandboxing & privilege restrictions
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/opt/vitanusa
+ReadWritePaths=/var/lib/vitanusa
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target
