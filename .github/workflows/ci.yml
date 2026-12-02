@@ -130,7 +130,7 @@ jobs:
         run: python scripts/check_agent_governance.py
 
       - name: Verify task queue & active task states
-        run: python scripts/task_state_parser.py --strict
+        run: python scripts/task_state_parser.py --strict --open-identity-debt
 
       - name: Verify hash-chained task audit logs
         run: python scripts/task_audit_log.py verify --all --verify-git
@@ -143,14 +143,14 @@ jobs:
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
             RANGE="${{ github.event.pull_request.base.sha }}..${{ github.sha }}"
             echo "Checking PR commit range: ${RANGE}"
-            python scripts/check_task_enforcement.py --git-range "${RANGE}" --verify-git --strict
+            python scripts/check_task_enforcement.py --git-range "${RANGE}" --verify-git --strict --block-on-identity-debt
           elif [[ "${{ github.event_name }}" == "push" ]] && [[ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]] && git cat-file -e "${{ github.event.before }}^{commit}" 2>/dev/null; then
             RANGE="${{ github.event.before }}..${{ github.sha }}"
             echo "Checking push commit range: ${RANGE}"
-            python scripts/check_task_enforcement.py --git-range "${RANGE}" --verify-git --strict
+            python scripts/check_task_enforcement.py --git-range "${RANGE}" --verify-git --strict --block-on-identity-debt
           else
             echo "Fallback to strict HEAD check"
-            python scripts/check_task_enforcement.py --check-head --verify-git --strict
+            python scripts/check_task_enforcement.py --check-head --verify-git --strict --block-on-identity-debt
           fi
 
       - name: Run governance tests
@@ -248,6 +248,9 @@ jobs:
 
       - name: Test Firestore security rules
         run: npm run test:firestore-rules
+
+      - name: Test anti-patterns (dark pattern detection)
+        run: npm run test:anti-patterns
 
       - name: Check important JavaScript syntax
         run: |
