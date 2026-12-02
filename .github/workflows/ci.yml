@@ -129,11 +129,29 @@ jobs:
       - name: Check agent governance contracts
         run: python scripts/check_agent_governance.py
 
+      - name: Verify task queue & active task states
+        run: python scripts/task_state_parser.py --strict
+
       - name: Verify hash-chained task audit logs
         run: python scripts/task_audit_log.py verify --all --verify-git
 
-      - name: Enforce task traceability on HEAD
-        run: python scripts/check_task_enforcement.py --check-head
+      - name: Enforce task traceability, approvals, and scope across commit range
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            RANGE="${{ github.event.pull_request.base.sha }}..${{ github.sha }}"
+            echo "Checking PR commit range: ${RANGE}"
+            python scripts/check_task_enforcement.py --git-range "${RANGE}" --verify-git --strict
+          elif [[ "${{ github.event_name }}" == "push" ]] && [[ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]] && git cat-file -e "${{ github.event.before }}^{commit}" 2>/dev/null; then
+            RANGE="${{ github.event.before }}..${{ github.sha }}"
+            echo "Checking push commit range: ${RANGE}"
+            python scripts/check_task_enforcement.py --git-range "${RANGE}" --verify-git --strict
+          else
+            echo "Fallback to strict HEAD check"
+            python scripts/check_task_enforcement.py --check-head --verify-git --strict
+          fi
 
       - name: Run governance tests
         run: python -m unittest discover -s tests/governance -p 'test_*.py' -v
