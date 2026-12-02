@@ -91,20 +91,11 @@ Aturan penyimpanan yang berlaku begitu persistence dibuat:
 | Keputusan storage dan alasannya | Audit viewer di UI (`tasks/BACKLOG.md` Phase H) |
 | Aturan append-only dan verifikasi terhadap Git | Integrasi audit ke CI |
 
-## 7. Verifikasi yang bisa dilakukan sekarang
+## 7. Verifikasi dan Penegakan CI (`T005` — Aktif)
 
-Tanpa persistence, jejak audit sudah dapat diverifikasi dari Git dan berkas task:
+Selain verifikasi manual terhadap berkas task, persistence audit trail append-only dan gerbang CI kini ditegakkan secara otomatis:
 
-| Pertanyaan | Sumber verifikasi |
-|---|---|
-| Apakah ada actor yang bekerja? | `**Owner:**` pada file task |
-| Apakah reviewer terpisah? | Bagian Review pada file task |
-| Apakah validasi dijalankan? | Ringkasan hasil validasi pada file task |
-| Apakah approval ada dan mendahului perubahan? | Field `**Approval:**` |
-| Apakah commit dapat ditelusuri? | Pesan commit dan `**Commit:**` |
-| Apakah perubahan sesuai scope? | `git diff --name-only` terhadap `**Claimed files:**` |
+- `scripts/task_audit_log.py`: menulis & memverifikasi log JSONL berantai hash (`prev_entry_sha256` -> `entry_sha256`, skema `vitanusa.audit.v1`) di `tasks/audit/<TASK-ID>.jsonl`, termasuk penolakan secret sebelum tulis dan verifikasi `--verify-git` atas `commit_sha`.
+- `scripts/check_task_enforcement.py`: dijalankan oleh CI pada setiap push/PR (`governance-enforcement` di `.github/workflows/ci.yml`) untuk memverifikasi rantai audit, mensyaratkan bukti `validate=pass` + `review=pass` (dan reviewer terpisah untuk `TOOL`/`CODE`/`CI`/`DEPLOY`/`CONFIG`) bagi task `DONE`, serta memastikan commit pada path terawasi membawa Task ID yang sah.
 
-Keterbatasan yang harus jujur: verifikasi ini bergantung pada isi berkas task.
-Agent yang berbohong tentang field tersebut tidak dapat dideteksi oleh Git.
-Otomasi yang memeriksa konsistensi tersebut adalah pekerjaan lanjutan dan
-tidak diklaim sebagai kemampuan yang sudah ada.
+Batasan jujur tetap dicatat: pada mesin lokal yang memiliki akses root, operator dapat melewati skrip lokal secara manual, tetapi **gerbang penegakan sesungguhnya berjalan di CI (`.github/workflows/ci.yml`)** setiap kali perubahan diuji atau digabung.
