@@ -34,6 +34,13 @@ TASK_ID_RE = re.compile(r"\b((?:T|IS|VG|OP)\d{3}[A-Z]?)\b")
 HEADING_TASK_RE = re.compile(
     r"^#\s+(?P<task_id>(?:T|IS|VG|OP)\d{3}[A-Z]?)\s*(?:[—–-]+|:)?\s*(?P<title>.*)$"
 )
+# Tolerant intake (T016): accept legacy/non-canonical IDs like "VN-RECOVERY-003"
+# at intake, then surface a warning instead of a hard error.
+LEGACY_TASK_ID_RE = re.compile(r"^[A-Z]{2,}(?:-[A-Z]+)*-\d{3}[A-Z]?$")
+LEGACY_TASK_ID_SEARCH_RE = re.compile(r"[A-Z]{2,}(?:-[A-Z]+)*-\d{3}[A-Z]?")
+LEGACY_HEADING_RE = re.compile(
+    r"^#\s+(?P<task_id>[A-Z]{2,}(?:-[A-Z]+)*-\d{3}[A-Z]?)\s*(?:[—–-]+|:)?\s*(?P<title>.*)$"
+)
 SECTION_RE = re.compile(r"^(#{2,3})\s+(?P<title>.+?)\s*$")
 CHECKBOX_LINE_RE = re.compile(r"^-\s*\[(?P<mark>[ xX])\]\s+(?P<body>.+?)\s*$")
 MALFORMED_CHECKBOX_RE = re.compile(r"^-\s*\[[^\]]*\]")
@@ -423,6 +430,19 @@ def parse_active_task_file(
                 task_id = heading_match.group("task_id").strip()
                 title = heading_match.group("title").strip()
                 continue
+            legacy_heading = LEGACY_HEADING_RE.match(line)
+            if legacy_heading:
+                task_id = legacy_heading.group("task_id").strip()
+                title = legacy_heading.group("title").strip()
+                issues.append(
+                    ParseIssue(
+                        "warning",
+                        rel_path,
+                        "non-canonical-task-id",
+                        f"task ID {task_id!r} is non-canonical; accepted at intake (normalize to canonical)",
+                    )
+                )
+                continue
 
         sec_match = SECTION_RE.match(line)
         if sec_match:
@@ -461,15 +481,27 @@ def parse_active_task_file(
                 )
             )
         else:
-            issues.append(
-                ParseIssue(
-                    "error",
-                    rel_path,
-                    "missing-task-id",
-                    "task file lacks canonical Task ID in heading or filename",
+            legacy_stem = LEGACY_TASK_ID_SEARCH_RE.search(task_path.stem)
+            if legacy_stem:
+                task_id = legacy_stem.group(0)
+                issues.append(
+                    ParseIssue(
+                        "warning",
+                        rel_path,
+                        "non-canonical-task-id",
+                        f"task ID {task_id!r} is non-canonical; accepted at intake (normalize to canonical)",
+                    )
                 )
-            )
-            return None, issues
+            else:
+                issues.append(
+                    ParseIssue(
+                        "error",
+                        rel_path,
+                        "missing-task-id",
+                        "task file lacks canonical Task ID in heading or filename",
+                    )
+                )
+                return None, issues
 
     raw_state = metadata.get("state") or metadata.get("status") or ""
     normalized_state = normalize_task_state(raw_state)

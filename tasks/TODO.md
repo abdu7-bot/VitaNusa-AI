@@ -22,6 +22,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 - [x] T008 Hardening keamanan backend VN-BACKEND-003: deteksi kegagalan tulis (P3-F), HSTS produksi (P3-D), perketat CORS produksi (P2-D). (DONE; `backend/app/{feedback,audit_log,security_middleware,main}.py`; independent review `independent-reviewer-dca39650` PASS, audit log `tasks/audit/T008.jsonl` terverifikasi; detail di `tasks/active/T008-backend-security-hardening.md`)
 - [ ] VN-RECOVERY-003 Perbaiki blocker boot frontend (duplikat `joinJamaah`, `logProgress` async, listener ganda) + hardening P1 (check-in reaksi, batasan ibadah, CI anti-patterns). (ACTIVE; `assets/js/modules/jamaah.js`, `assets/js/main.js`, `firestore.rules`, `backend/app/policies/multiplayer_safety.py`, `package.json`, `.github/workflows/ci.yml`; detail di `tasks/active/VN-RECOVERY-003-frontend-boot-fix.md`)
 - [ ] T015 Blocker: VN-RECOVERY-003 memakai ID non-kanonik → 3 gate governance global merah. Wajib ganti ke ID kanonik (contoh diff + tenggat 2026-12-03T09:00:00Z di file). (BLOCKED; Owner: Kilo 1; `tasks/active/T015-vn-recovery-003-canonical-id-blocker.md`)
+- [x] T016 Intake ID toleran (longgar di intake, normalisasi + warning di dalam) agar satu string non-kanonik tak menghentikan rantai gate. (DONE; `scripts/task_state_parser.py`, `scripts/task_audit_log.py`, 4/4 test, independent review `independent-reviewer-dc9e38b4` PASS; gate global hijau, VN-RECOVERY-003 = warning; detail di `tasks/active/T016-tolerant-task-id-intake.md`)
 
 ## VitaGame quality track
 

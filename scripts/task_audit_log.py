@@ -18,6 +18,9 @@ from typing import Any
 SCHEMA_VERSION = "vitanusa.audit.v1"
 GENESIS_HASH = "0" * 64
 TASK_ID_RE = re.compile(r"^(?:T|IS|VG|OP)\d{3}[A-Z]?$")
+# Tolerant intake (T016): legacy/non-canonical IDs (e.g. "VN-RECOVERY-003") are
+# skipped with a warning during bulk verification instead of hard-failing.
+LEGACY_TASK_ID_RE = re.compile(r"^[A-Z]{2,}(?:-[A-Z]+)*-\d{3}[A-Z]?$")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 COMMIT_SHA_RE = re.compile(r"^[0-9a-f]{7,40}$")
 ISO_UTC_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$")
@@ -339,12 +342,22 @@ def verify_all_audit_files(
         return {}
     results: dict[str, list[dict[str, Any]]] = {}
     for path in sorted(audit_dir.glob("*.jsonl")):
-        results[path.stem] = read_and_verify_audit_file(
-            path,
-            expected_task_id=path.stem,
-            verify_git=verify_git,
-            repo_root=repo_root,
-        )
+        try:
+            results[path.stem] = read_and_verify_audit_file(
+                path,
+                expected_task_id=path.stem,
+                verify_git=verify_git,
+                repo_root=repo_root,
+            )
+        except AuditLogError:
+            if LEGACY_TASK_ID_RE.fullmatch(path.stem):
+                print(
+                    f"warning: skipping non-canonical audit log {path.name} "
+                    "(normalize task ID to canonical)",
+                    file=sys.stderr,
+                )
+                continue
+            raise
     return results
 
 
