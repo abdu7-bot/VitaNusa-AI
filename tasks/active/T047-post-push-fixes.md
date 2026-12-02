@@ -1,4 +1,4 @@
-# T040 — Post-Push Review Fixes (multiplayer context, member join, payloads)
+# T047 — Post-Push Review Fixes (multiplayer context, member join, payloads)
 
 **Priority:** P0
 **Class:** `CODE + TEST`
@@ -6,7 +6,7 @@
 **Dependency:** T039
 **Owner:** Kilo
 **Claimed at:** 2026-12-02T16:00:00Z
-**Claimed files:** `tasks/active/T040-post-push-fixes.md`, `backend/app/policies/multiplayer_safety.py`, `tests/governance/test_multiplayer_safety.py`, `firestore.rules`, `assets/js/modules/pact.js`, `assets/js/modules/jamaah.js`, `tasks/TODO.md`, `tasks/audit/T040.jsonl`
+**Claimed files:** `tasks/active/T047-post-push-fixes.md`, `backend/app/policies/multiplayer_safety.py`, `tests/governance/test_multiplayer_safety.py`, `firestore.rules`, `assets/js/modules/pact.js`, `assets/js/modules/jamaah.js`, `tasks/TODO.md`, `tasks/audit/T047.jsonl`
 **Branch:** `main`
 **Workspace:** canonical
 
@@ -52,4 +52,4 @@ Memperbaiki temuan review pasca-push:
 ## Review checklist
 
 - [x] Independent review PASS.
-- [x] Audit `tasks/audit/T040.jsonl` terverifikasi.
+- [x] Audit `tasks/audit/T047.jsonl` terverifikasi.
