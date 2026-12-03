@@ -10,6 +10,7 @@ import { initCompetenceTree } from './modules/competence-tree.js?v=20260704-vita
 import { initQuranicReflection } from './modules/quranic-reflection.js?v=20260704-vitanusa-master-map-v1';
 import { initAwarenessPrompts } from './modules/awareness-engine.js?v=20260704-vitanusa-master-map-v1';
 import { initTadabburMalam } from './modules/tadabbur-malam.js?v=20261202-tadabbur-malam-v1';
+import { initTransparencyLog } from './modules/transparency-log.js?v=20261203-transparency-log-v1';
 import { multiplayerSync } from './modules/multiplayer-sync.js?v=20260704-vitanusa-master-map-v1';
 
 const modules = [
@@ -24,6 +25,7 @@ const modules = [
   ['Quranic Reflection', initQuranicReflection],
   ['Awareness Prompts', initAwarenessPrompts],
   ['Tadabbur Malam', initTadabburMalam],
+  ['Transparency Log', initTransparencyLog],
 ];
 
 export function registerVitaNusaServiceWorker() {
