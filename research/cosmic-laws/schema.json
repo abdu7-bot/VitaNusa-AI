@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "CosmicLawEntry",
+  "type": "object",
+  "required": ["id", "surah", "ayah", "translation", "sunnatullahClaim", "scienceStatus", "evidence", "derivedTech", "factVsSpeculation"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "surah": { "type": "string", "minLength": 1 },
+    "ayah": { "type": "string", "minLength": 1 },
+    "text": { "type": "string" },
+    "translation": { "type": "string", "minLength": 1 },
+    "sunnatullahClaim": { "type": "string", "minLength": 1 },
+    "scienceStatus": { "type": "string", "enum": ["selaras_kuat", "selaras_sebagian", "interpretasi", "tidak_terbukti"] },
+    "evidence": {
+      "type": "object",
+      "required": ["textual", "scientific"],
+      "properties": {
+        "textual": { "type": "array", "items": { "type": "string" } },
+        "scientific": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "derivedTech": { "type": "array", "items": { "type": "string" } },
+    "factVsSpeculation": { "type": "string", "enum": ["fact", "hypothesis", "unverified_narrative"] },
+    "openQuestions": { "type": "array", "items": { "type": "string" } },
+    "notes": { "type": "string" }
+  }
+}

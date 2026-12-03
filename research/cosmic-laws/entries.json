@@ -1,0 +1,166 @@
+{
+  "entries": [
+    {
+      "id": "ratq_fataq",
+      "surah": "Al-Anbiya",
+      "ayah": "21:30",
+      "text": "Awal khalq: ratq (tertutup) lalu fataq (dibuka) langit dan bumi.",
+      "translation": "Dan apakah orang-orang kafir tidak mengetahui bahwa langit dan bumi dahulunya menyatu, kemudian Kami pisahkan keduanya... (QS. Al-Anbiya: 30)",
+      "sunnatullahClaim": "Pemisahan dari satu kesatuan sebagai ketetapan jagat.",
+      "scienceStatus": "interpretasi",
+      "evidence": {
+        "textual": ["QS. Al-Anbiya 21:30 (ratq/fataq)"],
+        "scientific": ["Model Big Bang (singularitas awal), kosmologi standar ΛCDM"]
+      },
+      "derivedTech": [
+        "Kosmologi komputasional (N-body, simulasi CMB)",
+        "Analisis radiasi latar belakang mikrogelombang (CMB)",
+        "Survei redshift galaksi"
+      ],
+      "factVsSpeculation": "hypothesis",
+      "openQuestions": [
+        "Apakah 'ratq/fataq' dimaksudkan sebagai analogi atau deskripsi literal",
+        "Keterbatasan analogi: teks tidak menyebut singularitas atau waktu"
+      ],
+      "notes": "Ayat ada (fakta tekstual). Kesesuaian dengan Big Bang adalah interpretasi, bukan bukti ilmiah langsung."
+    },
+    {
+      "id": "expansion",
+      "surah": "Adz-Dzariyat",
+      "ayah": "51:47",
+      "text": "inna lamusi'un (Kami mengembangkan).",
+      "translation": "Dan langit itu Kami bangun dengan kekuasaan (Kami) dan sesungguhnya Kami benar-benar berkelanjutan (mengembangkan). (QS. Adz-Dzariyat: 47)",
+      "sunnatullahClaim": "Perluasan terus-menerus sebagai hukum tetap.",
+      "scienceStatus": "selaras_sebagian",
+      "evidence": {
+        "textual": ["QS. Adz-Dzariyat 51:47"],
+        "scientific": ["Hukum Hubble (perluasan alam semesta), pengamatan supernova tipe Ia"]
+      },
+      "derivedTech": [
+        "Kosmetologi presisi (pengukuran laju perluasan)",
+        "Riset energi gelap",
+        "Kalibrasi jarak astronomis (kandil standar)"
+      ],
+      "factVsSpeculation": "hypothesis",
+      "openQuestions": [
+        "Bentuk kata 'lamusi'un' ditafsirkan sebagai proses berkelanjutan — sejauh mana itu setara laju ekspansi"
+      ],
+      "notes": "Perluasan alam semesta = fakta ilmiah. Kaitan langsung dengan ayat = interpretasi."
+    },
+    {
+      "id": "living_from_water",
+      "surah": "Al-Anbiya",
+      "ayah": "21:30",
+      "text": "min kulli syai'in khalaqna min al-ma' (dari air).",
+      "translation": "...dan Kami jadikan dari air segala sesuatu yang hidup... (QS. Al-Anbiya: 30)",
+      "sunnatullahClaim": "Air sebagai dasar kehidupan.",
+      "scienceStatus": "selaras_kuat",
+      "evidence": {
+        "textual": ["QS. Al-Anbiya 21:30"],
+        "scientific": ["Biologi: air sebagai pelarut universal & medium reaksi hidup"]
+      },
+      "derivedTech": [
+        "Desalinasi & pemurnian air",
+        "Hidrologi & manajemen sumber daya air",
+        "Sistem pendukung kehidupan (space life support)"
+      ],
+      "factVsSpeculation": "fact",
+      "openQuestions": [
+        "Apakah 'segala sesuatu yang hidup' mencakup semua bentuk kehidupan (termasuk non-air)"
+      ],
+      "notes": "Air esensial bagi kehidupan yang dikenal = fakta. Ayat = fakta tekstual."
+    },
+    {
+      "id": "orbits",
+      "surah": "Yasin",
+      "ayah": "36:38",
+      "text": "kullun fi falakin yashbahun (tiap satu di orbit).",
+      "translation": "Dan matahari berjalan di tempat orbitnya... (QS. Yasin: 38)",
+      "sunnatullahClaim": "Benda langit beredar di orbit masing-masing.",
+      "scienceStatus": "selaras_kuat",
+      "evidence": {
+        "textual": ["QS. Yasin 36:38"],
+        "scientific": ["Mekanika orbit (Newton/Kepler), gerak planet & satelit"]
+      },
+      "derivedTech": [
+        "Mekanika orbit & desain misi antariksa",
+        "GPS & konstelasi satelit",
+        "Navigasi & prediksi gerak langit"
+      ],
+      "factVsSpeculation": "fact",
+      "openQuestions": [
+        "Sejauh mana 'falak' dipahami sebagai orbit modern"
+      ],
+      "notes": "Gerak orbit = fakta. Ayat = fakta tekstual."
+    },
+    {
+      "id": "smoky_staged",
+      "surah": "Fussilat",
+      "ayah": "41:11",
+      "text": "langit dari asap (dukhan) lalu tujuh lapis.",
+      "translation": "Kemudian Dia bimbing langit (saat) masih berupa asap... (QS. Fussilat: 41:11)",
+      "sunnatullahClaim": "Penciptaan bertahap dari asap.",
+      "scienceStatus": "interpretasi",
+      "evidence": {
+        "textual": ["QS. Fussilat 41:11"],
+        "scientific": ["Hipotesis nebula surya, model akresi planet"]
+      },
+      "derivedTech": [
+        "Model pembentukan tata surya",
+        "Simulasi cakram akresi",
+        "Astrofisika komputasional"
+      ],
+      "factVsSpeculation": "hypothesis",
+      "openQuestions": [
+        "Apakah 'dukhan' setara debu/gas nebula"
+      ],
+      "notes": "Hipotesis nebula = model ilmiah. Kaitan ayat = interpretasi."
+    },
+    {
+      "id": "water_measure",
+      "surah": "Al-Mu'minun",
+      "ayah": "23:18",
+      "text": "air diturunkan dengan ukuran (qadar).",
+      "translation": "Dan Kami turunkan air dari langit dengan suatu ukuran... (QS. Al-Mu'minun: 23:18)",
+      "sunnatullahClaim": "Air turun dengan takaran tetap.",
+      "scienceStatus": "selaras_sebagian",
+      "evidence": {
+        "textual": ["QS. Al-Mu'minun 23:18"],
+        "scientific": ["Siklus air, model iklim, pengukuran presipitasi"]
+      },
+      "derivedTech": [
+        "Model hidrologi & iklim",
+        "Pengukuran presipitasi (satelit, radar)",
+        "Manajemen air & pertanian presisi"
+      ],
+      "factVsSpeculation": "hypothesis",
+      "openQuestions": [
+        "Apakah 'ukuran' berarti neraca air global yang konstan"
+      ],
+      "notes": "Siklus air = fakta. Kaitan ayat = interpretasi."
+    },
+    {
+      "id": "roll_up",
+      "surah": "Al-Anbiya",
+      "ayah": "21:104",
+      "text": "jagat dilipat seperti gulungan (as-sijill).",
+      "translation": "Yaitu hari ketika Kami lipat langit seperti gulungan kitab... (QS. Al-Anbiya: 21:104)",
+      "sunnatullahClaim": "Pola reset / penggulungan lalu cipta ulang.",
+      "scienceStatus": "interpretasi",
+      "evidence": {
+        "textual": ["QS. Al-Anbiya 21:104"],
+        "scientific": ["Termodinamika (entropi), osilasi/reset kosmologis (hipotesis)"]
+      },
+      "derivedTech": [
+        "Termodinamika & rekayasa entropi",
+        "Ekonomi sirkular / daur ulang",
+        "Model reset sistem (rekayasa sistem)"
+      ],
+      "factVsSpeculation": "hypothesis",
+      "openQuestions": [
+        "Apakah 'gulungan' merujuk entropi atau model osilasi"
+      ],
+      "notes": "Entropi = fakta. 'Reset kosmik' = interpretasi/hipotesis."
+    }
+  ]
+}
