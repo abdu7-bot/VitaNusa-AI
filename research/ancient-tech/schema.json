@@ -1,0 +1,26 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "AncientTechEntry",
+  "type": "object",
+  "required": ["id", "name", "civilization", "function", "claim", "evidence", "evidenceTier", "confidence", "factVsSpeculation"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "civilization": { "type": "string", "minLength": 1 },
+    "function": { "type": "string", "enum": ["automation", "astronomy", "medical", "military", "other"] },
+    "claim": { "type": "string", "minLength": 1 },
+    "evidence": {
+      "type": "object",
+      "required": ["physical", "textual", "secondary"],
+      "properties": {
+        "physical": { "type": "array", "items": { "type": "string" } },
+        "textual": { "type": "array", "items": { "type": "string" } },
+        "secondary": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "evidenceTier": { "type": "string", "enum": ["physical", "textual", "secondary", "claim_only"] },
+    "confidence": { "type": "string", "enum": ["high", "medium", "low"] },
+    "factVsSpeculation": { "type": "string", "enum": ["fact", "hypothesis", "unverified_narrative"] },
+    "notes": { "type": "string" }
+  }
+}

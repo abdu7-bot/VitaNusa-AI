@@ -1,0 +1,68 @@
+{
+  "entries": [
+    {
+      "id": "antikythera",
+      "name": "Antikythera mechanism",
+      "civilization": "greek",
+      "function": "astronomy",
+      "claim": "Analog computer with precise gears predicting eclipses and planetary positions.",
+      "evidence": {
+        "physical": ["National Archaeological Museum, Athens (artefact recovered 1901)"],
+        "textual": [],
+        "secondary": []
+      },
+      "evidenceTier": "physical",
+      "confidence": "high",
+      "factVsSpeculation": "fact",
+      "notes": "Physical artefact exists and is studied; no suppression needed to explain survival."
+    },
+    {
+      "id": "abbasid_automata",
+      "name": "Abbasid mechanical devices",
+      "civilization": "abbasid",
+      "function": "automation",
+      "claim": "Flying mechanical birds, automatic water clocks, and serving automata described in manuscripts.",
+      "evidence": {
+        "physical": [],
+        "textual": ["Manuscript descriptions (e.g. Banu Musa, al-Jazari) in accessible collections"],
+        "secondary": []
+      },
+      "evidenceTier": "textual",
+      "confidence": "medium",
+      "factVsSpeculation": "hypothesis",
+      "notes": "Textual descriptions exist; extent of physical devices surviving is limited."
+    },
+    {
+      "id": "fihrist_catalog",
+      "name": "Ibn al-Nadim Fihrist",
+      "civilization": "abbasid",
+      "function": "other",
+      "claim": "Catalog listing thousands of scientific titles, many now lost.",
+      "evidence": {
+        "physical": [],
+        "textual": ["Fihrist survives in manuscript copies"],
+        "secondary": []
+      },
+      "evidenceTier": "textual",
+      "confidence": "high",
+      "factVsSpeculation": "fact",
+      "notes": "The catalog exists; that many listed works are lost is documented, not a claim of intent."
+    },
+    {
+      "id": "baghdad_1258_suppression",
+      "name": "Suppression narrative (Baghdad 1258 / Vatican archives)",
+      "civilization": "abbasid",
+      "function": "other",
+      "claim": "Knowledge was deliberately hidden/suppressed by rulers and locked in archives.",
+      "evidence": {
+        "physical": [],
+        "textual": [],
+        "secondary": []
+      },
+      "evidenceTier": "claim_only",
+      "confidence": "low",
+      "factVsSpeculation": "unverified_narrative",
+      "notes": "Intent/suppression is not verifiable; label as narrative, not fact. Historical destruction events are documented separately from intent claims."
+    }
+  ]
+}
