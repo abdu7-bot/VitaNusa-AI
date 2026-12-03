@@ -5,16 +5,32 @@
       "name": "Antikythera mechanism",
       "civilization": "greek",
       "function": "astronomy",
-      "claim": "Analog computer with precise gears predicting eclipses and planetary positions.",
+      "claim": "Analog astronomical calculator with precise bronze gears predicting eclipses and planetary positions.",
       "evidence": {
-        "physical": ["National Archaeological Museum, Athens (artefact recovered 1901)"],
-        "textual": [],
-        "secondary": []
+        "physical": [
+          "National Archaeological Museum, Athens (artefact recovered 1901 from the Antikythera shipwreck)"
+        ],
+        "textual": [
+          "Surviving inscriptions (front/back plates) deciphered via CT/X-ray (2005 Antikythera Mechanism Research Project)",
+          "Freeth et al., Nature 2006 (Decoding the ancient Greek astronomical calculator)",
+          "Freeth et al., Nature 2008 (Calendars with Olympiad display and eclipse prediction)",
+          "Freeth et al., Scientific Reports 2021 (A Model of the Cosmos in the Antikythera Mechanism, UCL)"
+        ],
+        "secondary": [
+          "Functional replicas reproducing Metonic (19y), Saros (18y 11d), Callippic (76y), Olympiad (4y) cycles"
+        ]
       },
       "evidenceTier": "physical",
       "confidence": "high",
       "factVsSpeculation": "fact",
-      "notes": "Physical artefact exists and is studied; no suppression needed to explain survival."
+      "notes": "Physical artefact + inscriptions + peer-reviewed reconstruction + replication: three independent evidentiary paths converge. Dating from shipwreck context (~70-60 BCE) and letter paleography (~150-100 BCE).",
+      "openQuestions": [
+        "Exact original gear count and whether additional (now lost) gears existed",
+        "Full reconstruction of the front planetary display is still debated",
+        "Whether it was a one-off or part of a wider (largely lost) tradition of geared devices",
+        "Original manufacturing location (Syracuse / Rhodes / elsewhere) remains uncertain",
+        "How the knowledge was transmitted and why no comparable device survived"
+      ]
     },
     {
       "id": "abbasid_automata",

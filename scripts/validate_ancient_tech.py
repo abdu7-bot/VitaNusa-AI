@@ -66,6 +66,8 @@ def validate_entry(entry: dict, index: int) -> list[str]:
             errors.append(f"{where}: claim_only must have confidence 'low'")
         if entry["factVsSpeculation"] == "fact":
             errors.append(f"{where}: claim_only cannot be 'fact'")
+    if "openQuestions" in entry and not isinstance(entry["openQuestions"], list):
+        errors.append(f"{where}: 'openQuestions' must be a list")
     return errors
 
 
