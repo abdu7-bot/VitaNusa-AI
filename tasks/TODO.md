@@ -39,6 +39,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 - [x] T067 Tadabbur Malam reminder: kartu refleksi ayat otomatis 18:00–06:00, hilang pagi, konten berganti tiap malam, dismiss per malam; wiring main.js. (DONE; node/anti OK; detail di `tasks/active/T067-tadabbur-malam.md`)
 - [x] T068 Tadabbur Malam permanen versi sehat: anti dobel-render, hormati prefers-reduced-motion, napas 4-7-8 terpandu opsional (etis, tanpa dark pattern). (DONE; node/anti OK; detail di `tasks/active/T068-tadabbur-permanen.md`)
 - [x] T069 Transparency log ber-signature: entri hash-chain + HMAC (kapan, ke mana), panel verifikasi tamper-evident, wiring main.js. (DONE; node/anti OK; detail di `tasks/active/T069-transparency-log.md`)
+- [x] T076 Dokumen hardening hardware & OS privasi: checklist jujur (fakta vs spekulasi) — kill switch fisik, Coreboot, Tails/Qubes, blacklist, null sink, deteksi metadata. (DONE; detail di `docs/vitanusa-hardware-privacy-hardening.md`)
 - [x] VN-SEC-004 Security & structural debt register (D-01..D-10: rate-limit, atribusi sesi, sole-writer, drift-detector, jalur keluar data, dual-control, chicken-egg, XSS, timestamp/payload, mentorship/action_type). (DONE; DOC register; implementasi tiap D-xx butuh task CODE/TEST/ADR + approval + multi-party; detail di `tasks/active/VN-SEC-004-security-debt.md`)
 
 ## VitaGame quality track
