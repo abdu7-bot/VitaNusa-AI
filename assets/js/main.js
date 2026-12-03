@@ -11,6 +11,7 @@ import { initQuranicReflection } from './modules/quranic-reflection.js?v=2026070
 import { initAwarenessPrompts } from './modules/awareness-engine.js?v=20260704-vitanusa-master-map-v1';
 import { initTadabburMalam } from './modules/tadabbur-malam.js?v=20261202-tadabbur-malam-v1';
 import { initTransparencyLog } from './modules/transparency-log.js?v=20261203-transparency-log-v1';
+import { initCosmicLaws } from './modules/cosmic-laws.js?v=20261203-cosmic-laws-v1';
 import { multiplayerSync } from './modules/multiplayer-sync.js?v=20260704-vitanusa-master-map-v1';
 
 const modules = [
@@ -26,6 +27,7 @@ const modules = [
   ['Awareness Prompts', initAwarenessPrompts],
   ['Tadabbur Malam', initTadabburMalam],
   ['Transparency Log', initTransparencyLog],
+  ['Cosmic Laws', initCosmicLaws],
 ];
 
 export function registerVitaNusaServiceWorker() {

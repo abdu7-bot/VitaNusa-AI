@@ -43,6 +43,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 - [x] T077 Alat klasifikasi bukti teknologi kuno: framework tier bukti + JSON schema + validator stdlib + contoh (fakta vs narasi). (DONE; validator PASS/FAIL OK; detail di `research/ancient-tech/`)
 - [x] T078 Perkaya entri Antikythera: bukti tekstual/sekunder (Nature 2006/2008, UCL 2021, replika) + openQuestions jujur; schema/validator dukung openQuestions. (DONE; validator PASS 4; detail di `research/ancient-tech/sample-entries.json`)
 - [x] T079 Kategori hukum kosmik (sunnatullah): 7 ayat + scienceStatus + derivedTech + validator; ayat=fakta, keselarasan=interpretasi, narasi penindasan=unverified. (DONE; validator PASS 7; detail di `research/cosmic-laws/`)
+- [x] T080 Integrasi hukum alam/pola ke aplikasi: modul cosmic-laws (panel "🌌 Hukum Alam", 7 pola) + wiring main.js; fiqih/fatwa tidak diintegrasikan. (DONE; node/anti OK; detail di `assets/js/modules/cosmic-laws.js`)
 - [x] VN-SEC-004 Security & structural debt register (D-01..D-10: rate-limit, atribusi sesi, sole-writer, drift-detector, jalur keluar data, dual-control, chicken-egg, XSS, timestamp/payload, mentorship/action_type). (DONE; DOC register; implementasi tiap D-xx butuh task CODE/TEST/ADR + approval + multi-party; detail di `tasks/active/VN-SEC-004-security-debt.md`)
 
 ## VitaGame quality track
