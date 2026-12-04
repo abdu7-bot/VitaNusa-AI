@@ -65,7 +65,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 
 - [x] T020 Buat provider registry. (DONE; `scripts/provider_router/registry.py` + `tests/governance/test_provider_registry.py`, detail di `tasks/active/T020-provider-registry.md`)
 - [x] T021 Buat health check provider. (DONE; `scripts/provider_router/health.py` + `tests/governance/test_provider_health.py`, detail di `tasks/active/T021-provider-health-check.md`)
-- [ ] T022 Buat quota tracking.
+- [x] T022 Buat quota tracking. (DONE; `scripts/provider_router/quota.py` + `tests/governance/test_provider_quota.py`, detail di `tasks/active/T022-provider-quota-tracking.md`)
 - [ ] T023 Buat fallback/retry dengan backoff.
 - [ ] T024 Buat circuit breaker.
 - [ ] T025 Integrasikan Kilo sebagai provider utama/fallback.
