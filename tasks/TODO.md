@@ -105,7 +105,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 ## P6 — Answer Verification
 
 - [x] T060 Intent classification. (DONE; `backend/app/verification/intent_classifier.py` + `backend/tests/test_verification_intent.py`, detail di `tasks/active/T060-verification-intent-classification.md`)
-- [ ] T061 Evidence retrieval.
+- [x] T061 Evidence retrieval. (DONE; `backend/app/verification/evidence_retriever.py` + `backend/tests/test_verification_retrieval.py`, detail di `tasks/active/T061-verification-evidence-retrieval.md`)
 - [ ] T062 Claim-to-source mapping.
 - [ ] T063 Citation-first answer generation.
 - [ ] T064 Distinguish dalil, scholarly opinion, analysis, and inference.
