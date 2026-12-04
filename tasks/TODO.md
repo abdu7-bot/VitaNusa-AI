@@ -110,7 +110,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 - [x] T063 Citation-first answer generation. (DONE; `backend/app/verification/citation_generator.py` + `backend/tests/test_verification_citation_generator.py`, detail di `tasks/active/T063-verification-citation-generator.md`)
 - [x] T064 Distinguish dalil, scholarly opinion, analysis, and inference. (DONE; `backend/app/verification/epistemic_labels.py` + `backend/tests/test_verification_epistemic_labels.py`, detail di `tasks/active/T064-verification-epistemic-labels.md`)
 - [x] T065 Uncertainty handling. (DONE; `backend/app/verification/uncertainty.py` + `backend/tests/test_verification_uncertainty.py`, detail di `tasks/active/T065-verification-uncertainty.md`)
-- [ ] T066 Safety review before answer.
+- [x] T066 Safety review before answer. (DONE; `backend/app/verification/safety_gate.py` + `backend/tests/test_verification_safety_gate.py`, detail di `tasks/active/T066-verification-safety-gate.md`)
 
 ## P7 — Production
 

@@ -25,6 +25,11 @@ from .intent_classifier import (
     VerifiedIntentClassification,
     classify_verified_intent,
 )
+from .safety_gate import (
+    VALID_RELEASE_ACTIONS,
+    PreReleaseSafetyReview,
+    review_answer_before_release,
+)
 from .uncertainty import (
     VALID_UNCERTAINTY_LEVELS,
     UncertaintyAssessment,
@@ -38,9 +43,11 @@ __all__ = [
     "EvidenceBundle",
     "LabeledAnswerSection",
     "MappedClaim",
+    "PreReleaseSafetyReview",
     "UncertaintyAssessment",
     "VALID_ANSWER_LAYERS",
     "VALID_EVIDENCE_TYPES",
+    "VALID_RELEASE_ACTIONS",
     "VALID_UNCERTAINTY_LEVELS",
     "VerifiedEvidenceItem",
     "VerifiedIntentClassification",
@@ -49,5 +56,6 @@ __all__ = [
     "generate_citation_first_answer",
     "map_claims_to_evidence",
     "retrieve_verified_evidence",
+    "review_answer_before_release",
     "validate_and_format_epistemic_sections",
 ]
