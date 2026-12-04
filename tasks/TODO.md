@@ -85,7 +85,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 - [x] T040 Audit sumber Al-Qur'an yang digunakan. (DONE; `docs/architecture/quran-sources-audit.md`, detail di `tasks/active/T040-audit-quran-sources.md`)
 - [x] T041 Implementasikan validasi teks Arab Al-Qur'an. (DONE; `backend/app/islamic/quran_validator.py` + `backend/tests/test_quran_validator.py`, detail di `tasks/active/T041-quran-arabic-validation.md`)
 - [x] T042 Pisahkan teks Arab dan terjemahan. (DONE; `backend/app/islamic/text_separation.py` + `backend/tests/test_islamic_text_separation.py`, detail di `tasks/active/T042-separate-arabic-and-translation.md`)
-- [ ] T043 Audit metadata hadits: kitab, nomor, matan, sanad bila tersedia, dan status kualitas.
+- [x] T043 Audit metadata hadits: kitab, nomor, matan, sanad bila tersedia, dan status kualitas. (DONE; `docs/architecture/hadith-metadata-audit.md` + `backend/tests/test_hadith_metadata_audit.py`, detail di `tasks/active/T043-audit-hadith-metadata.md`)
 - [ ] T044 Implementasikan metadata tafsir dan sumber ulama.
 - [ ] T045 Implementasikan pemisahan ijma', ikhtilaf, dan pendapat ulama.
 - [ ] T046 Implementasikan conflict detection antar sumber.
