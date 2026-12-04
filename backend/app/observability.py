@@ -7,7 +7,10 @@ from threading import Lock
 import time
 from typing import Any
 
+from .knowledge.embeddings import LocalEmbeddingConfig
 from .knowledge.retrieval import get_default_vitanusa_index
+from .llm.config import LocalLlmConfig
+from .search.config import WebSearchConfig
 
 
 @dataclass(slots=True)
@@ -26,7 +29,7 @@ class RuntimeMetrics:
         """Record one completed HTTP request in a thread-safe manner."""
         with self._lock:
             self.total_requests += 1
-            if path == "/ask":
+            if path in {"/ask", "/ask/stream"}:
                 self.ask_requests += 1
             if status_code >= 400:
                 self.error_responses += 1
@@ -72,6 +75,9 @@ def build_health_dashboard(
 
     corpus_status = getattr(app_state, "islamic_corpus_status", "unknown")
     corpus_audit = getattr(app_state, "islamic_corpus_audit", None)
+    llm_cfg = LocalLlmConfig.from_env()
+    emb_cfg = LocalEmbeddingConfig.from_env()
+    search_cfg = WebSearchConfig.from_env()
 
     return {
         "status": "healthy",
@@ -84,6 +90,15 @@ def build_health_dashboard(
             "islamicLayer": corpus_status == "ready",
             "arabicVerification": True,
             "answerVerification": True,
+            "sseStreaming": True,
+            "curatedWebSearch": True,
+            "localEmbeddingsConfigured": emb_cfg.enabled,
+        },
+        "runtime": {
+            "localLlmMode": llm_cfg.mode,
+            "localLlmModel": llm_cfg.model,
+            "embeddingModel": emb_cfg.model,
+            "webSearchMode": search_cfg.mode,
         },
         "metrics": metrics.snapshot(),
     }

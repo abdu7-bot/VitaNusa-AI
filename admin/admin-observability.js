@@ -8,12 +8,15 @@ const CAPABILITY_LABELS = Object.freeze({
   islamicLayer: 'Korpus Al-Qur’an & Hadits',
   arabicVerification: 'Verifikasi Arab (P5)',
   answerVerification: 'Safety Gate Jawaban (P6)',
+  sseStreaming: 'Streaming SSE (/ask/stream)',
+  curatedWebSearch: 'Pencarian Web Terkurasi',
 });
 
 export function formatObservabilityMetrics(data) {
   const safe = data && typeof data === 'object' ? data : {};
   const metrics = safe.metrics && typeof safe.metrics === 'object' ? safe.metrics : {};
   const caps = safe.capabilities && typeof safe.capabilities === 'object' ? safe.capabilities : {};
+  const runtime = safe.runtime && typeof safe.runtime === 'object' ? safe.runtime : {};
 
   return {
     status: String(safe.status || 'unavailable'),
@@ -25,6 +28,8 @@ export function formatObservabilityMetrics(data) {
     emergencyTriggers: Number(metrics.emergencyTriggers || 0),
     errorResponses: Number(metrics.errorResponses || 0),
     avgLatencyMs: Number(metrics.avgLatencyMs || 0),
+    localLlmMode: String(runtime.localLlmMode || 'unknown'),
+    localLlmModel: String(runtime.localLlmModel || '-'),
     capabilities: Object.entries(CAPABILITY_LABELS).map(([key, label]) => ({
       key,
       label,
@@ -85,7 +90,7 @@ export function renderObservabilityPanel(container, dashboardData, { onRefresh =
     doc,
     'Status Backend',
     summary.status === 'healthy' ? 'SEHAT' : summary.status.toUpperCase(),
-    `Korpus Islami: ${summary.islamicCorpus} · Uptime ${summary.uptimeSeconds.toFixed(1)} dtk`,
+    `Korpus Islami: ${summary.islamicCorpus} · LLM ${summary.localLlmModel} (${summary.localLlmMode}) · Uptime ${summary.uptimeSeconds.toFixed(1)} dtk`,
   );
   appendMetricCard(
     grid,

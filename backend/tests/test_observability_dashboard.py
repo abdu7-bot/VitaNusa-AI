@@ -31,6 +31,10 @@ class ObservabilityDashboardTests(unittest.TestCase):
             self.assertTrue(before_json["capabilities"]["knowledgeEngine"])
             self.assertTrue(before_json["capabilities"]["arabicVerification"])
             self.assertTrue(before_json["capabilities"]["answerVerification"])
+            self.assertTrue(before_json["capabilities"]["sseStreaming"])
+            self.assertTrue(before_json["capabilities"]["curatedWebSearch"])
+            self.assertIn("runtime", before_json)
+            self.assertIn("localLlmModel", before_json["runtime"])
 
             total_before = before_json["metrics"]["totalRequests"]
             ask_before = before_json["metrics"]["askRequests"]
@@ -42,11 +46,17 @@ class ObservabilityDashboardTests(unittest.TestCase):
             )
             self.assertEqual(ask_res.status_code, 200)
 
+            stream_res = client.post(
+                "/ask/stream",
+                json={"question": "apa manfaat tidur teratur"},
+            )
+            self.assertEqual(stream_res.status_code, 200)
+
             dash_after = client.get("/health/dashboard")
             self.assertEqual(dash_after.status_code, 200)
             after_json = dash_after.json()
-            self.assertGreaterEqual(after_json["metrics"]["totalRequests"], total_before + 2)
-            self.assertGreaterEqual(after_json["metrics"]["askRequests"], ask_before + 1)
+            self.assertGreaterEqual(after_json["metrics"]["totalRequests"], total_before + 3)
+            self.assertGreaterEqual(after_json["metrics"]["askRequests"], ask_before + 2)
             self.assertGreaterEqual(after_json["metrics"]["emergencyTriggers"], emg_before + 1)
             self.assertGreaterEqual(after_json["metrics"]["avgLatencyMs"], 0.0)
 

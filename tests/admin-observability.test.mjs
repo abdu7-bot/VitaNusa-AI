@@ -42,6 +42,12 @@ test('formatObservabilityMetrics memetakan payload /health/dashboard dengan aman
       islamicLayer: true,
       arabicVerification: true,
       answerVerification: true,
+      sseStreaming: true,
+      curatedWebSearch: true,
+    },
+    runtime: {
+      localLlmMode: 'live',
+      localLlmModel: 'gemma3:1b',
     },
     metrics: {
       uptimeSeconds: 120.5,
@@ -55,7 +61,8 @@ test('formatObservabilityMetrics memetakan payload /health/dashboard dengan aman
   assert.equal(mapped.status, 'healthy');
   assert.equal(mapped.knowledgeIndexChunks, 28);
   assert.equal(mapped.askRequests, 11);
-  assert.equal(mapped.capabilities.filter((item) => item.active).length, 4);
+  assert.equal(mapped.localLlmModel, 'gemma3:1b');
+  assert.equal(mapped.capabilities.filter((item) => item.active).length, 6);
 });
 
 test('renderObservabilityPanel dan loadAdminObservability bekerja aman tanpa innerHTML', async () => {
@@ -77,7 +84,15 @@ test('renderObservabilityPanel dan loadAdminObservability bekerja aman tanpa inn
         status: 'healthy',
         islamicCorpus: 'ready',
         knowledgeIndexChunks: 24,
-        capabilities: { knowledgeEngine: true, islamicLayer: true, arabicVerification: true, answerVerification: true },
+        capabilities: {
+          knowledgeEngine: true,
+          islamicLayer: true,
+          arabicVerification: true,
+          answerVerification: true,
+          sseStreaming: true,
+          curatedWebSearch: true,
+        },
+        runtime: { localLlmMode: 'live', localLlmModel: 'gemma3:1b' },
         metrics: { uptimeSeconds: 55, totalRequests: 9, askRequests: 4, emergencyTriggers: 1, errorResponses: 0, avgLatencyMs: 12.2 },
       }),
     }),
@@ -87,6 +102,8 @@ test('renderObservabilityPanel dan loadAdminObservability bekerja aman tanpa inn
   assert.match(combinedText, /SEHAT/);
   assert.match(combinedText, /24/);
   assert.match(combinedText, /4 \/ 9/);
+  assert.match(combinedText, /gemma3:1b/);
+  assert.match(combinedText, /Streaming SSE/);
   assert.doesNotMatch(obsSource, /\.innerHTML\s*=/);
   assert.match(adminHtml, /data-observability-panel/);
   assert.match(adminHtml, /admin-observability\.js/);
