@@ -23,14 +23,25 @@ from .normalizer import (
     ArabicNormalizationResult,
     normalize_arabic_script,
 )
+from .syntax import (
+    CASE_ROLE_LABELS_ID,
+    NahwuClaimCheck,
+    NahwuWordRole,
+    normalize_nahwu_case,
+    verify_case_claim,
+    verify_verse_nahwu,
+)
 from .tokenizer import ArabicToken, tokenize_arabic
 
 __all__ = [
     "ARABIC_DIACRITICS_RE",
     "ArabicNormalizationResult",
     "ArabicToken",
+    "CASE_ROLE_LABELS_ID",
     "ExactArabicVerificationResult",
     "LemmaRootAnalysis",
+    "NahwuClaimCheck",
+    "NahwuWordRole",
     "SharfClaimCheck",
     "SharfVerificationResult",
     "TATWEEL",
@@ -38,9 +49,12 @@ __all__ = [
     "analyze_verse_lemmas_and_roots",
     "lookup_word_lemma_root",
     "normalize_arabic_script",
+    "normalize_nahwu_case",
     "tokenize_arabic",
     "verify_against_quran_corpus",
+    "verify_case_claim",
     "verify_exact_arabic_text",
+    "verify_verse_nahwu",
     "verify_verse_sharf",
     "verify_word_sharf_claim",
 ]
