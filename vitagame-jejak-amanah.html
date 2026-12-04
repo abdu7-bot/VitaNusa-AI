@@ -905,6 +905,43 @@
               ]
             }
           ]
+        },
+        {
+          id: 'bab4',
+          title: 'Bab 4 — Literasi Media & Informasi Kesehatan',
+          lockReason: 'Selesaikan Bab 3.',
+          scenes: [
+            {
+              id: 's8', category: 'Literasi Media',
+              situation: 'Anda lihat unggahan sosial media yang klaim “minum air hangat dengan lemon setiap pagi sembuhkan semua penyakit, termasuk diabetes dan hipertensi”.',
+              text: 'Apa keputusan amanah bagi Anda?',
+              choices: [
+                { value: 'amanah', label: 'Jangan percaya klaim serangan lebar; itu mitos. Konsultasikan kepada dokter untuk pengelolaan penyakit kronis.', points: 12, consequence: 'Tepat. Klaim “sembuhkan semua penyakit” adalah klaim berlebihan dan berbahaya.' },
+                { value: 'hati-hati', label: 'Coba minum air hangat dengan lemon sambil mencari informasi lebih lanjut.', points: 4, consequence: 'Hati-hati. Air hangat dengan lemon baik untuk hidrasi, tapi bukan obat penyakit kronis.' },
+                { value: 'beresiko', label: 'Berhenti minum obat dokter dan ganti dengan air hangat lemon setiap pagi.', points: 0, consequence: 'Beresiko. Menghentikan obat penyakit kronis tanpa nasihat dokter dapat membahayakan kesehatan.' },
+              ]
+            },
+            {
+              id: 's9', category: 'Literasi Media',
+              situation: 'Video TikTok dari akun yang tampaknya “dokter” merekomendasikan obat herbal untuk menurunkan kolesterol tanpa menunjukkan lisensi atau bukti klinis.',
+              text: 'Apa keputusan amanah bagi Anda?',
+              choices: [
+                { value: 'amanah', label: 'Abaikan rekomendasi dan cek kredensial serta lisensi dokter; konsultasikan dokter Anda sendiri.', points: 12, consequence: 'Tepat. Periksa lisensi dan bukti klinis; jangan percaya rekomendasi medis dari sosial media tanpa verifikasi.' },
+                { value: 'hati-hati', label: 'Cari ulasan pengguna lain di komentar sebelum memutuskan.', points: 5, consequence: 'Hati-hati. Ulasan komentar bukan bukti klinis dan bisa dipalsukan.' },
+                { value: 'beresiko', label: 'Beli obat herbal yang direkomendasikan video dan minum sebagai pengganti obat dokter.', points: 0, consequence: 'Beresiko. Rekomendasi medis dari sosial media tanpa kredensial terverifikasi berisiko tinggi.' },
+              ]
+            },
+            {
+              id: 's10', category: 'Literasi Media',
+              situation: 'Pesan WhatsApp diterima dari keluarga yang mengaku dari “tim medis” dan mengandang ramuan tradisional untuk mengatasi COVID-19.',
+              text: 'Apa keputusan amanah bagi Anda?',
+              choices: [
+                { value: 'amanah', label: 'Jangan forwarding dan jangan coba ramuan. Cek informasi dari situs resmi kementerian kesehatan atau WHO.', points: 12, consequence: 'Tepat. Verifikasi ke situs resmi dan jangan menyebarkan klaim kesehatan yang tidak diverifikasi.' },
+                { value: 'hati-hati', label: 'Tanya keluarga lain apakah mereka pernah coba sebelum memutuskan.', points: 4, consequence: 'Hati-hati. Pengalaman orang lain bukan bukti medis; tetap verifikasi ke sumber resmi.' },
+                { value: 'beresiko', label: 'Coba ramuan sesuai pesan dan forward ke semua kontak untuk “membantu”.', points: 0, consequence: 'Beresiko. Mencoba ramuan tidak teruji dan menyebarkan klaim tidak terverifikasi dapat membahayakan banyak orang.' },
+              ]
+            }
+          ]
         }
       ];
 

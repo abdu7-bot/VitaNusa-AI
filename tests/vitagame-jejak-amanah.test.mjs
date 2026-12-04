@@ -48,24 +48,24 @@ test('tiga opsi keputusan per skenario: amanah, hati-hati, beresiko', async () =
   assert.ok(html.includes('data-choice="beresiko"'));
 });
 
-test('mengandung 3 bab dan 7 skenario naratif', async () => {
+test('mengandung 4 bab dan 10 skenario naratif', async () => {
   const html = await readGame();
-  const chapterIds = ['bab1', 'bab2', 'bab3'];
+  const chapterIds = ['bab1', 'bab2', 'bab3', 'bab4'];
   for (const id of chapterIds) {
     assert.ok(html.includes(id), `bab ${id} harus tersedia`);
   }
-  const sceneIds = ['s1', 's2', 's3', 's4', 's5', 's6', 's7'];
+  const sceneIds = ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9', 's10'];
   for (const id of sceneIds) {
     assert.ok(html.includes(id), `skenario ${id} harus tersedia`);
   }
 });
 
-test('tepat satu pilihan amanah per skenario (7 total), dan tiga opsi per skenario', async () => {
+test('tepat satu pilihan amanah per skenario (10 total), dan tiga opsi per skenario', async () => {
   const html = await readGame();
-  assert.equal(countOccurrences(html, "value: 'amanah'"), 7);
-  assert.equal(countOccurrences(html, "value: 'hati-hati'"), 7);
-  assert.equal(countOccurrences(html, "value: 'beresiko'"), 7);
-  assert.equal(countOccurrences(html, 'value:'), 21);
+  assert.equal(countOccurrences(html, "value: 'amanah'"), 10);
+  assert.equal(countOccurrences(html, "value: 'hati-hati'"), 10);
+  assert.equal(countOccurrences(html, "value: 'beresiko'"), 10);
+  assert.equal(countOccurrences(html, 'value:'), 30);
 });
 
 test('tidak ada sink HTML yang tidak aman untuk konten dinamis', async () => {
