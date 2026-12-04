@@ -82,7 +82,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 
 ## P4 — Islamic Knowledge Layer
 
-- [ ] T040 Audit sumber Al-Qur'an yang digunakan.
+- [x] T040 Audit sumber Al-Qur'an yang digunakan. (DONE; `docs/architecture/quran-sources-audit.md`, detail di `tasks/active/T040-audit-quran-sources.md`)
 - [ ] T041 Implementasikan validasi teks Arab Al-Qur'an.
 - [ ] T042 Pisahkan teks Arab dan terjemahan.
 - [ ] T043 Audit metadata hadits: kitab, nomor, matan, sanad bila tersedia, dan status kualitas.
