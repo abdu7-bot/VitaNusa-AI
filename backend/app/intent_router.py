@@ -8,6 +8,9 @@ INTENT_KEYWORDS = {
     "identity": (
         "aplikasi apa ini", "ini aplikasi apa", "vitanusa ai itu apa", "nusa ai itu apa",
         "nusa ai untuk apa", "fungsi vitanusa", "website ini untuk apa",
+        "apa itu vitanusa", "apa itu nusa ai", "siapa vitanusa", "siapa nusa ai",
+        "siapa kamu", "kamu siapa", "tentang vitanusa", "fitur vitanusa",
+        "fitur nusa ai", "apa saja fitur", "bisa bantu apa", "vitanusa bisa apa",
     ),
     "vitacheck": ("vitacheck", "vita check", "cek kesehatan", "cek kebiasaan", "skor sehat"),
     "article_search": ("artikel", "edukasi", "baca", "info kesehatan"),
@@ -15,6 +18,9 @@ INTENT_KEYWORDS = {
     "health_general": (
         "sakit perut", "pusing", "sakit kepala", "mual", "batuk", "pilek", "tidur",
         "lelah", "capek", "makan", "pencernaan",
+        "insomnia", "susah tidur", "begadang", "olahraga", "stres", "stress",
+        "gizi", "nutrisi", "hidrasi", "minum air", "pola makan", "imun",
+        "daya tahan", "flu", "sariawan", "pegal", "nyeri otot",
     ),
     "medication_request": (
         "dosis", "dosis obat", "resep obat", "obat resep", "berikan obat", "obat apa", "minum obat apa",
@@ -110,14 +116,14 @@ def detect_intent(question: str, *, safety_decision: SafetyDecision | None = Non
                 intent = candidate
                 break
 
-        if intent == "health_navigator":
+        if intent in ("health_navigator", "health_general"):
             if contains_any(text, INTENT_KEYWORDS["medication_request"]):
                 intent = "medication_request"
             elif contains_any(text, INTENT_KEYWORDS["product_claim"]):
                 intent = "product_claim"
             elif contains_any(text, INTENT_KEYWORDS["quranic_reflection"]):
                 intent = "quranic_reflection"
-            else:
+            elif intent == "health_navigator":
                 navigator_topic = detect_navigator_topic(text)
 
         if has_correction:

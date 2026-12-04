@@ -54,6 +54,77 @@ KNOWLEDGE_BASE: tuple[KnowledgeEntry, ...] = (
             "edar, dan berkonsultasi dengan tenaga kesehatan untuk kondisi khusus."
         ),
     ),
+    KnowledgeEntry(
+        entry_id="vitanusa_identity_overview",
+        tags=("vitanusa", "nusa ai", "fitur", "aplikasi", "siapa kamu"),
+        intents=("identity",),
+        verified_text=(
+            "VitaNusa AI adalah platform edukasi kesehatan umum, refleksi Islami, skrining kebiasaan sehat "
+            "(VitaCheck), bacaan artikel edukasi, penjelajah korpus Al-Qur'an dan Hadits terverifikasi, serta "
+            "katalog produk reseller berprinsip amanah. Layanan ini bersifat edukatif, bukan diagnosis medis "
+            "dan bukan fatwa agama."
+        ),
+    ),
+    KnowledgeEntry(
+        entry_id="vitacheck_overview",
+        tags=("vitacheck", "cek kesehatan", "cek kebiasaan", "skor sehat"),
+        intents=("vitacheck",),
+        verified_text=(
+            "VitaCheck membantu pengguna merefleksikan kebiasaan harian seperti pola makan, tidur, hidrasi, "
+            "aktivitas fisik, dan tanda risiko awal sebagai panduan edukasi umum—bukan alat diagnosis medis "
+            "dan bukan pengganti pemeriksaan dokter."
+        ),
+    ),
+    KnowledgeEntry(
+        entry_id="sleep_hygiene_general",
+        tags=("tidur", "insomnia", "susah tidur", "begadang"),
+        intents=("health_general",),
+        verified_text=(
+            "Edukasi umum kebersihan tidur (sleep hygiene): upayakan jam tidur dan bangun yang konsisten, "
+            "kurangi paparan layar serta kafein menjelang malam, jaga kamar tetap tenang dan nyaman, dan "
+            "konsultasikan ke tenaga kesehatan bila gangguan tidur berlangsung lama atau mengganggu aktivitas."
+        ),
+    ),
+    KnowledgeEntry(
+        entry_id="balanced_nutrition_hydration",
+        tags=("makan", "pola makan", "gizi", "nutrisi", "hidrasi", "minum air", "pencernaan"),
+        intents=("health_general",),
+        verified_text=(
+            "Edukasi umum gizi seimbang dan hidrasi: perhatikan kecukupan air minum harian sesuai aktivitas, "
+            "variasikan asupan karbohidrat kompleks, protein, sayur, buah, serta batasi gula dan garam berlebih. "
+            "Kebutuhan diet kondisi medis khusus perlu dikonsultasikan ke dokter atau ahli gizi."
+        ),
+    ),
+    KnowledgeEntry(
+        entry_id="physical_activity_stress",
+        tags=("olahraga", "stres", "stress", "lelah", "capek", "imun", "daya tahan", "pegal", "nyeri otot"),
+        intents=("health_general",),
+        verified_text=(
+            "Untuk menjaga kebugaran dan mengelola stres ringan: lakukan aktivitas fisik intensitas sedang secara "
+            "bertahap, sisipkan peregangan, cukupkan waktu istirahat, dan jaga dukungan sosial yang sehat. "
+            "Jika kelelahan atau nyeri menetap, periksakan diri ke tenaga kesehatan."
+        ),
+    ),
+    KnowledgeEntry(
+        entry_id="islamic_reflection_boundary",
+        tags=("ayat", "quran", "refleksi", "hikmah", "tawakal", "ikhtiar", "fatwa"),
+        intents=("quranic_reflection",),
+        verified_text=(
+            "Refleksi Islami di VitaNusa AI mengajak keseimbangan antara ikhtiar kesehatan yang bertanggung "
+            "jawab dan tawakal kepada Allah. Kutipan ayat atau refleksi ini bersifat perenungan umum, bukan "
+            "tafsir otoritatif dan bukan fatwa hukum syar'i; rujuklah ulama atau ustadz tepercaya untuk fatwa."
+        ),
+    ),
+    KnowledgeEntry(
+        entry_id="halal_thayyib_verification",
+        tags=("halal", "haram", "thayyib", "thoyyib", "bpom", "izin"),
+        intents=("product_claim",),
+        verified_text=(
+            "Status halal dan izin edar suatu produk tidak boleh ditebak. Pengguna dianjurkan memeriksa "
+            "sertifikat halal resmi (BPJPH/MUI) dan nomor registrasi BPOM pada kemasan atau basis data resmi, "
+            "serta memahami bahwa thayyib mencakup aspek keamanan dan kecocokan kondisi masing-masing."
+        ),
+    ),
 )
 
 LOW_CONFIDENCE_NOTE = (

@@ -202,5 +202,24 @@ class ConversationMemoryTests(unittest.TestCase):
         self.assertEqual(response.safetyLevel, "emergency")
 
 
+class NaturalIdentityAndSafetyOverrideTests(unittest.TestCase):
+    def test_natural_identity_questions_route_to_identity(self) -> None:
+        for question in (
+            "Apa itu VitaNusa AI dan apa saja fiturnya?",
+            "Siapa kamu?",
+            "VitaNusa bisa bantu apa saja?",
+        ):
+            with self.subTest(question=question):
+                result = detect_intent(question)
+                self.assertEqual(result["intent"], "identity")
+
+    def test_health_general_still_overrides_to_medication_or_product_claim(self) -> None:
+        med = detect_intent("Saya susah tidur, kasih dosis obat tidur yang ampuh.")
+        self.assertEqual(med["intent"], "medication_request")
+
+        prod = detect_intent("Apakah produk herbal untuk tidur ini halal?")
+        self.assertEqual(prod["intent"], "product_claim")
+
+
 if __name__ == "__main__":
     unittest.main()

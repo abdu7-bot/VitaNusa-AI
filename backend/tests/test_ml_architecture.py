@@ -36,6 +36,16 @@ class KnowledgeBaseTests(unittest.TestCase):
         context = build_knowledge_context("greeting", "halo")
         self.assertIn("belum cukup yakin", context.lower())
 
+    def test_identity_sleep_and_halal_entries_are_retrieved(self) -> None:
+        identity_entries = retrieve_knowledge("identity", "apa itu vitanusa ai")
+        self.assertEqual(identity_entries[0].entry_id, "vitanusa_identity_overview")
+
+        sleep_entries = retrieve_knowledge("health_general", "bagaimana cara mengatasi susah tidur")
+        self.assertEqual([e.entry_id for e in sleep_entries], ["sleep_hygiene_general"])
+
+        halal_entries = retrieve_knowledge("product_claim", "apakah produk ini halal dan bpom")
+        self.assertIn("halal_thayyib_verification", [e.entry_id for e in halal_entries])
+
 
 class FeedbackQueueTests(unittest.TestCase):
     def setUp(self) -> None:
