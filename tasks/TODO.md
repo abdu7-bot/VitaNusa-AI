@@ -92,7 +92,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 
 ## P5 — Arabic Verification
 
-- [ ] T050 Unicode/script normalization.
+- [x] T050 Unicode/script normalization. (DONE; `backend/app/arabic/normalizer.py` + `backend/tests/test_arabic_normalizer.py`, detail di `tasks/active/T050-arabic-unicode-normalization.md`)
 - [ ] T051 Exact Arabic text verification.
 - [ ] T052 Tokenization.
 - [ ] T053 Lemma/root analysis.
