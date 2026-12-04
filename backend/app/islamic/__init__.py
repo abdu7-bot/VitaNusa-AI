@@ -71,6 +71,7 @@ from .text_separation import (
     separate_hadith_layers,
     separate_verse_layers,
 )
+from .topik import TopicDefinition, fetch_topic_detail, find_topic, list_topics
 from .verifier import (
     ARABIC_SCRIPT_PATTERN,
     FORBIDDEN_CONTROL_CODEPOINTS,
@@ -159,6 +160,10 @@ __all__ = [
     "run_conflict_detection",
     "separate_hadith_layers",
     "separate_verse_layers",
+    "TopicDefinition",
+    "fetch_topic_detail",
+    "find_topic",
+    "list_topics",
     "validate_arabic_quran_text",
     "validate_human_reviewer_identity",
     "validate_tafsir_entry_metadata",

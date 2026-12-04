@@ -301,3 +301,42 @@ class ArabicVerifyResponse(BaseModel):
     lexiconHits: list[ArabicVerifyLexiconItem] = Field(default_factory=list)
     provenanceSources: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
+
+
+class IslamicTopicItem(BaseModel):
+    slug: str
+    title: str
+    emoji: str
+    summary: str
+    verseRefs: list[str] = Field(default_factory=list)
+    hadithQuery: str | None = None
+
+
+class IslamicTopicListResponse(BaseModel):
+    topics: list[IslamicTopicItem] = Field(default_factory=list)
+
+
+class IslamicTopicVerseItem(BaseModel):
+    surahNumber: int
+    ayahNumber: int
+    surahNameLatin: str
+    textUthmani: str
+    translationId: str | None = None
+
+
+class IslamicTopicHadithItem(BaseModel):
+    collection: str
+    hadithNumber: str
+    matanArabic: str
+    translationId: str
+    grade: str
+    graderSource: str
+
+
+class IslamicTopicDetailResponse(BaseModel):
+    slug: str
+    title: str
+    summary: str
+    verses: list[IslamicTopicVerseItem] = Field(default_factory=list)
+    hadiths: list[IslamicTopicHadithItem] = Field(default_factory=list)
+    boundaryNote: str = "Edukasi dan rujukan terverifikasi; bukan fatwa final."

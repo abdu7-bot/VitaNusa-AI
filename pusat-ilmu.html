@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="vitanusa-api-base" content="" />
+  <title>Pusat Ilmu Pengetahuan Islam — Qur'an &amp; Hadits Terverifikasi</title>
+  <meta name="description" content="Pusat ilmu pengetahuan Islam topikal: ayat Al-Qur'an dan hadits shahih terkait kesehatan, keluarga, lingkungan, etika, ibadah, muamalah, ilmu, dan kedamaian. Edukasi, bukan fatwa final." />
+  <meta name="theme-color" content="#14532d" />
+  <link rel="icon" href="images/icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="images/icon-192.png" />
+  <style>
+    :root {
+      --bg: #f6f8f5;
+      --surface: #ffffff;
+      --surface-alt: #eef3ec;
+      --text: #18231c;
+      --muted: #4b5d52;
+      --accent: #145a32;
+      --accent-soft: #e3f2e8;
+      --border: #d4dfd7;
+      --warn-bg: #fff8e6;
+      --warn-border: #e0b44c;
+      --chip-bg: #d9ece0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 1.25rem 1rem 3rem;
+    }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .topbar a:hover { text-decoration: underline; }
+    h1 { margin: 1rem 0 0.35rem; font-size: 1.65rem; color: var(--accent); }
+    .subtitle { margin: 0 0 1rem; color: var(--muted); }
+    .boundary-banner {
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      border-radius: 10px;
+      padding: 0.75rem 1rem;
+      margin-bottom: 1.25rem;
+      font-size: 0.94rem;
+    }
+    .topic-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .topic-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+    .topic-head {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .topic-emoji { font-size: 1.5rem; }
+    .topic-title { font-size: 1.1rem; font-weight: 700; color: var(--accent); margin: 0; }
+    .topic-summary { font-size: 0.9rem; color: var(--muted); margin: 0; }
+    .topic-open {
+      margin-top: auto;
+      align-self: start;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 0.45rem 0.85rem;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+    .topic-open:hover { opacity: 0.92; }
+    .topic-open:disabled { opacity: 0.55; cursor: not-allowed; }
+    .detail-panel {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.15rem;
+      background: var(--surface);
+      margin-bottom: 1.25rem;
+      display: none;
+    }
+    .detail-panel[open] { display: block; }
+    .detail-head {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+    .detail-title { font-size: 1.15rem; font-weight: 700; color: var(--accent); margin: 0; }
+    .detail-close {
+      margin-left: auto;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.3rem 0.65rem;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.85rem;
+      color: var(--text);
+    }
+    .detail-close:hover { background: var(--surface-alt); }
+    .item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.85rem;
+      margin-bottom: 0.75rem;
+      background: #fff;
+    }
+    .item-head { display: flex; gap: 0.5rem; align-items: baseline; margin-bottom: 0.4rem; }
+    .cite { font-weight: 700; color: var(--accent); font-size: 0.92rem; }
+    .grade-badge {
+      display: inline-block;
+      padding: 0.1rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      background: var(--chip-bg);
+      color: #1d6b3a;
+    }
+    .arabic-text {
+      font-family: "Amiri", "Scheherazade New", "Traditional Arabic", serif;
+      font-size: 1.5rem;
+      line-height: 2.1;
+      direction: rtl;
+      text-align: right;
+      margin: 0.5rem 0;
+      color: #0e1a12;
+    }
+    .translation { margin: 0.35rem 0; font-size: 0.98rem; }
+    .meta-line { font-size: 0.82rem; color: var(--muted); margin-top: 0.35rem; }
+    .status-box {
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      background: var(--surface-alt);
+      margin-bottom: 1rem;
+      font-size: 0.92rem;
+      display: none;
+    }
+    .status-box.error { background: #fdecec; border: 1px solid #d96b6b; color: #8a2b2b; }
+    .status-box[hidden] { display: none; }
+    .amanah-footer {
+      border-top: 1px solid var(--border);
+      padding-top: 1rem;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    .amanah-footer ul { padding-left: 1.2rem; margin: 0.5rem 0; }
+    .empty { text-align: center; color: var(--muted); padding: 2rem; }
+    .btn-link {
+      background: none;
+      border: none;
+      color: var(--accent);
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: underline;
+      padding: 0;
+    }
+    .btn-link:hover { text-decoration: none; }
+    @media (max-width: 600px) {
+      .topic-grid { grid-template-columns: 1fr; }
+      .container { padding: 1rem 0.75rem 2rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="topbar" aria-label="Navigasi utama">
+      <a href="index.html">&larr; Kembali ke VitaNusa AI</a>
+      <a href="quran.html">Qur'an &amp; Dalil Explorer &rarr;</a>
+    </nav>
+
+    <header>
+      <h1>Pusat Ilmu Pengetahuan Islam</h1>
+      <p class="subtitle">Ayat Al-Qur'an dan hadits shahih terverifikasi disusun berdasarkan topik, sebagai rujukan belajar dan tafakur.</p>
+      <div class="boundary-banner">
+        <strong>Catatan Amanah:</strong> Semua teks wahyu dan hadits diambil langsung dari korpus terverifikasi (bukan karangan AI). Halaman ini adalah sarana belajar dan rujukan awal, <strong>bukan mesin fatwa final</strong> dan bukan pengganti ulama maupun tenaga kesehatan.
+      </div>
+    </header>
+
+    <div id="load-status" class="status-box" role="status" aria-live="polite"></div>
+
+    <section aria-label="Topik Ilmu Pengetahuan Islam">
+      <div class="topic-grid" id="topic-grid">
+      </div>
+    </section>
+
+    <section id="detail-view" class="detail-panel" aria-label="Detail topik">
+      <div class="detail-head">
+        <h2 id="detail-title" class="detail-title"></h2>
+        <button class="detail-close" id="detail-close">Tutup</button>
+      </div>
+      <div id="detail-content"></div>
+    </section>
+
+    <footer class="amanah-footer">
+      <h2>Sumber Resmi &amp; Atribusi Lisensi</h2>
+      <ul>
+        <li>Teks Arab Al-Qur'an Utsmani verbatim: <a href="https://tanzil.net" target="_blank" rel="noopener noreferrer">Tanzil Project (tanzil.net)</a>.</li>
+        <li>Terjemahan Bahasa Indonesia: Kementerian Agama RI melalui Tanzil Project (disimpan terpisah dari teks Arab).</li>
+        <li>Korpus Hadits (Kutubus Sittah): Shahih al-Bukhari, Shahih Muslim, Sunan Abi Dawud, Jami' at-Tirmidzi, Sunan an-Nasa'i, dan Sunan Ibnu Majah. Hanya hadits berstatus <code>shahih</code>/<code>hasan</code> dan <code>approved</code> yang disajikan.</li>
+        <li>Catatan Tafsir &amp; Asbabun Nuzul: skema tersedia, konten tafsir terkurasi belum dipasok pada rilis ini.</li>
+      </ul>
+      <div id="sources-manifest-summary"></div>
+    </footer>
+  </div>
+
+  <script type="module" src="./assets/js/modules/pusat-ilmu.js"></script>
+</body>
+</html>
