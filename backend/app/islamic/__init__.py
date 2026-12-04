@@ -24,6 +24,15 @@ from .policy_gate import (
     validate_human_reviewer_identity,
     verify_corpus_content_and_licenses,
 )
+from .quran_validator import (
+    ARABIC_ALLOWED_CHAR_CHECK,
+    QuranValidationIssue,
+    QuranValidationReport,
+    audit_quran_verses,
+    is_allowed_arabic_codepoint,
+    validate_arabic_quran_text,
+    verify_exact_quran_quote,
+)
 from .verifier import (
     ARABIC_SCRIPT_PATTERN,
     FORBIDDEN_CONTROL_CODEPOINTS,
@@ -48,6 +57,7 @@ from .verifier import (
 
 __all__ = [
     "ALLOWED_SOURCE_LICENSES",
+    "ARABIC_ALLOWED_CHAR_CHECK",
     "ARABIC_SCRIPT_PATTERN",
     "ContentAuditReport",
     "CorpusError",
@@ -61,6 +71,8 @@ __all__ = [
     "MAX_SURAH_NUMBER",
     "MERGED_REFERENCE_PATTERN",
     "MIN_SURAH_NUMBER",
+    "QuranValidationIssue",
+    "QuranValidationReport",
     "REQUIRED_M1_TABLES",
     "SHA256_HEX_PATTERN",
     "VERSE_END_ORNAMENT",
@@ -73,15 +85,19 @@ __all__ = [
     "VerseTranslation",
     "WordMorphology",
     "assert_single_verse_reference",
+    "audit_quran_verses",
     "compute_file_sha256",
     "compute_verse_sha256",
+    "is_allowed_arabic_codepoint",
     "load_corpus_manifest",
     "normalize_arabic_nfc",
     "reject_duplicate_verse_keys",
+    "validate_arabic_quran_text",
     "validate_human_reviewer_identity",
     "validate_verse_key",
     "verify_atomic_verse_text",
     "verify_corpus_content_and_licenses",
     "verify_corpus_files",
+    "verify_exact_quran_quote",
     "verify_verse_integrity",
 ]
