@@ -63,7 +63,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 
 ## P2 — Provider Router
 
-- [ ] T020 Buat provider registry.
+- [x] T020 Buat provider registry. (DONE; `scripts/provider_router/registry.py` + `tests/governance/test_provider_registry.py`, detail di `tasks/active/T020-provider-registry.md`)
 - [ ] T021 Buat health check provider.
 - [ ] T022 Buat quota tracking.
 - [ ] T023 Buat fallback/retry dengan backoff.
