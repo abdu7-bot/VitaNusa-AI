@@ -259,6 +259,168 @@ function createVerificationSummaryElement(summary, doc) {
   return badge;
 }
 
+export function createSafeSourceUrl(rawUrl, baseUrl = APP_BASE_URL) {
+  const href = String(rawUrl || '').trim();
+  if (!href) return '';
+  if (/^[a-z][a-z0-9+.-]*:/i.test(href) && !/^https?:/i.test(href)) {
+    return '';
+  }
+  try {
+    const url = /^https?:/i.test(href)
+      ? new URL(href)
+      : new URL(href.replace(/^\/+/, ''), baseUrl);
+    return ['http:', 'https:'].includes(url.protocol) ? url.href : '';
+  } catch {
+    return '';
+  }
+}
+
+function createIslamicEvidenceElement(evidence, doc) {
+  if (!evidence || evidence.status !== 'verified_match' || !doc) return null;
+  const verses = Array.isArray(evidence.verses) ? evidence.verses : [];
+  const hadiths = Array.isArray(evidence.hadiths) ? evidence.hadiths : [];
+  if (!verses.length && !hadiths.length) return null;
+
+  const section = doc.createElement('section');
+  section.className = 'nusa-islamic-evidence';
+  section.setAttribute('aria-label', 'Dalil terverifikasi dari korpus VitaNusa');
+
+  const heading = doc.createElement('strong');
+  heading.className = 'nusa-islamic-heading';
+  heading.textContent = 'Dalil Terverifikasi';
+  section.append(heading);
+
+  for (const verse of verses) {
+    const card = doc.createElement('div');
+    card.className = 'nusa-dalil-item';
+
+    const ref = doc.createElement('div');
+    ref.className = 'nusa-dalil-ref';
+    ref.textContent = `QS ${verse.surahNameLatin || ''} (${verse.surahNumber}:${verse.ayahNumber})`;
+    card.append(ref);
+
+    if (verse.textUthmani) {
+      const arabic = doc.createElement('p');
+      arabic.className = 'nusa-arabic-text';
+      arabic.setAttribute('dir', 'rtl');
+      arabic.setAttribute('lang', 'ar');
+      arabic.textContent = String(verse.textUthmani);
+      card.append(arabic);
+    }
+
+    if (verse.translationId) {
+      const tr = doc.createElement('p');
+      tr.className = 'nusa-dalil-translation';
+      tr.textContent = String(verse.translationId);
+      card.append(tr);
+    }
+    section.append(card);
+  }
+
+  for (const hadith of hadiths) {
+    const card = doc.createElement('div');
+    card.className = 'nusa-dalil-item';
+
+    const ref = doc.createElement('div');
+    ref.className = 'nusa-dalil-ref';
+    const grade = hadith.grade ? ` · ${hadith.grade}` : '';
+    ref.textContent = `HR ${hadith.collection || ''} No. ${hadith.hadithNumber || ''}${grade}`;
+    card.append(ref);
+
+    if (hadith.matanArabic) {
+      const arabic = doc.createElement('p');
+      arabic.className = 'nusa-arabic-text';
+      arabic.setAttribute('dir', 'rtl');
+      arabic.setAttribute('lang', 'ar');
+      arabic.textContent = String(hadith.matanArabic);
+      card.append(arabic);
+    }
+
+    if (hadith.translationId) {
+      const tr = doc.createElement('p');
+      tr.className = 'nusa-dalil-translation';
+      tr.textContent = String(hadith.translationId);
+      card.append(tr);
+    }
+    section.append(card);
+  }
+
+  if (evidence.boundaryNote) {
+    const note = doc.createElement('small');
+    note.className = 'nusa-dalil-note';
+    note.textContent = String(evidence.boundaryNote);
+    section.append(note);
+  }
+
+  return section;
+}
+
+function createSourcesElement(sources, doc) {
+  if (!Array.isArray(sources) || !sources.length || !doc) return null;
+  const items = sources.filter((src) => src && String(src.name || '').trim());
+  if (!items.length) return null;
+
+  const details = doc.createElement('details');
+  details.className = 'nusa-sources-box';
+
+  const summary = doc.createElement('summary');
+  summary.textContent = `Rujukan Terverifikasi (${items.length})`;
+  details.append(summary);
+
+  const list = doc.createElement('ul');
+  list.className = 'nusa-sources-list';
+  for (const src of items) {
+    const li = doc.createElement('li');
+    const safeUrl = createSafeSourceUrl(src.url);
+    if (safeUrl) {
+      const link = doc.createElement('a');
+      link.href = safeUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = String(src.name);
+      li.append(link);
+    } else {
+      const title = doc.createElement('span');
+      title.className = 'nusa-source-name';
+      title.textContent = String(src.name);
+      li.append(title);
+    }
+    if (src.snippet) {
+      const excerpt = doc.createElement('p');
+      excerpt.className = 'nusa-source-snippet';
+      excerpt.textContent = String(src.snippet);
+      li.append(excerpt);
+    }
+    list.append(li);
+  }
+  details.append(list);
+  return details;
+}
+
+function createFollowUpPromptsElement(prompts, doc) {
+  if (!Array.isArray(prompts) || !prompts.length || !doc) return null;
+  const cleanPrompts = prompts
+    .map((p) => String(p || '').trim())
+    .filter(Boolean)
+    .slice(0, 3);
+  if (!cleanPrompts.length) return null;
+
+  const wrapper = doc.createElement('div');
+  wrapper.className = 'nusa-followup-list';
+  wrapper.setAttribute('role', 'group');
+  wrapper.setAttribute('aria-label', 'Pertanyaan lanjutan yang disarankan');
+
+  for (const promptText of cleanPrompts) {
+    const chip = doc.createElement('button');
+    chip.type = 'button';
+    chip.className = 'nusa-followup-chip';
+    chip.setAttribute('data-nusa-prompt', promptText);
+    chip.textContent = promptText;
+    wrapper.append(chip);
+  }
+  return wrapper;
+}
+
 function createSpeakButton(text, doc, voiceController) {
   if (!voiceController?.getCapabilities?.().ttsSupported || !doc || !text) return null;
   const btn = doc.createElement('button');
@@ -290,9 +452,19 @@ function populateAssistantBubble(bubble, reply, voiceController = null) {
   appendFormattedText(bubble, reply?.text || '');
   appendKnowledgeDetail(bubble, reply?.html || '');
 
+  const evidenceBox = createIslamicEvidenceElement(reply?.islamicEvidence, bubble.ownerDocument);
+  if (evidenceBox) {
+    bubble.append(evidenceBox);
+  }
+
   const badge = createVerificationSummaryElement(reply?.verificationSummary, bubble.ownerDocument);
   if (badge) {
     bubble.append(badge);
+  }
+
+  const sourcesBox = createSourcesElement(reply?.sources, bubble.ownerDocument);
+  if (sourcesBox) {
+    bubble.append(sourcesBox);
   }
 
   const actions = Array.isArray(reply?.actions) ? reply.actions : [];
@@ -301,6 +473,11 @@ function populateAssistantBubble(bubble, reply, voiceController = null) {
     actionRow.className = 'nusa-route-actions';
     actionRow.append(...actions.map(createRouteLink));
     bubble.append(actionRow);
+  }
+
+  const followUps = createFollowUpPromptsElement(reply?.followUpPrompts, bubble.ownerDocument);
+  if (followUps) {
+    bubble.append(followUps);
   }
 
   const speakBtn = createSpeakButton(reply?.text || '', bubble.ownerDocument, voiceController);
@@ -312,7 +489,7 @@ function populateAssistantBubble(bubble, reply, voiceController = null) {
   }
 }
 
-function appendMessage(log, role, text, actions = [], html = '', verificationSummary = null, voiceController = null) {
+function appendMessage(log, role, text, actions = [], html = '', verificationSummary = null, voiceController = null, extra = {}) {
   const message = document.createElement('article');
   message.className = `nusa-message ${role}`;
 
@@ -320,7 +497,19 @@ function appendMessage(log, role, text, actions = [], html = '', verificationSum
   bubble.className = 'nusa-bubble';
 
   if (role === 'assistant') {
-    populateAssistantBubble(bubble, { text, actions, html, verificationSummary }, voiceController);
+    populateAssistantBubble(
+      bubble,
+      {
+        text,
+        actions,
+        html,
+        verificationSummary,
+        sources: extra?.sources || [],
+        islamicEvidence: extra?.islamicEvidence || null,
+        followUpPrompts: extra?.followUpPrompts || [],
+      },
+      voiceController,
+    );
   } else {
     appendPlainText(bubble, text);
   }
@@ -377,6 +566,11 @@ function renderReply(log, reply, voiceController = null) {
     reply.html || '',
     reply.verificationSummary || null,
     voiceController,
+    {
+      sources: reply.sources || [],
+      islamicEvidence: reply.islamicEvidence || null,
+      followUpPrompts: reply.followUpPrompts || [],
+    },
   );
   scrollLogToBottom(log);
 }
@@ -537,6 +731,10 @@ function buildBackendReflectionHtml(data) {
 function mapBackendAnswer(data) {
   const backendIntent = String(data.intent || 'answer').trim();
   const normalizedIntent = BACKEND_INTENT_ALIASES[backendIntent] || backendIntent || 'answer';
+  const rawSources = [
+    ...(Array.isArray(data.sources) ? data.sources : []),
+    ...(Array.isArray(data.knowledgeCitations) ? data.knowledgeCitations : []),
+  ];
 
   return {
     id: `backend-${normalizedIntent}`,
@@ -544,6 +742,9 @@ function mapBackendAnswer(data) {
     html: buildBackendReflectionHtml(data),
     actions: Array.isArray(data.actions) ? data.actions : [],
     verificationSummary: data.verificationSummary || null,
+    sources: rawSources,
+    islamicEvidence: data.islamicEvidence || null,
+    followUpPrompts: Array.isArray(data.followUpPrompts) ? data.followUpPrompts : [],
   };
 }
 

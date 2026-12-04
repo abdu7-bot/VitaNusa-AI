@@ -198,6 +198,8 @@ class AskResponse(BaseModel):
     policyDecision: PolicyDecisionResponse | None = None
     islamicEvidence: IslamicEvidence | None = None
     verificationSummary: VerificationSummaryResponse | None = None
+    knowledgeCitations: list[dict[str, str]] = Field(default_factory=list)
+    followUpPrompts: list[str] = Field(default_factory=list)
     sessionId: str = Field(default="")
 
 

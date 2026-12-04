@@ -452,3 +452,112 @@ body.nusa-agent-open {
 .nusa-message.is-streaming .nusa-bubble {
   opacity: 0.92;
 }
+
+.nusa-islamic-evidence {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(20, 83, 45, 0.05);
+  border: 1px solid rgba(22, 163, 74, 0.22);
+}
+
+.nusa-islamic-heading {
+  display: block;
+  font-size: 0.78rem;
+  color: #14532d;
+  margin-bottom: 6px;
+}
+
+.nusa-dalil-item + .nusa-dalil-item {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(22, 163, 74, 0.22);
+}
+
+.nusa-dalil-ref {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #15803d;
+}
+
+.nusa-arabic-text {
+  margin: 6px 0;
+  font-size: 1.15rem;
+  line-height: 1.85;
+  text-align: right;
+  color: #0f172a;
+}
+
+.nusa-dalil-translation {
+  margin: 4px 0 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: #1e293b;
+}
+
+.nusa-dalil-note {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.72rem;
+  color: #475569;
+}
+
+.nusa-sources-box {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.04);
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  font-size: 0.78rem;
+}
+
+.nusa-sources-box summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #14532d;
+}
+
+.nusa-sources-list {
+  margin: 6px 0 0;
+  padding-left: 16px;
+}
+
+.nusa-sources-list li + li {
+  margin-top: 4px;
+}
+
+.nusa-source-snippet {
+  margin: 2px 0 0;
+  color: #475569;
+  font-size: 0.74rem;
+  line-height: 1.38;
+}
+
+.nusa-followup-list {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.nusa-followup-chip {
+  appearance: none;
+  border: 1px solid rgba(22, 163, 74, 0.28);
+  background: rgba(240, 253, 244, 0.9);
+  color: #14532d;
+  border-radius: 999px;
+  padding: 6px 11px;
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nusa-followup-chip:hover,
+.nusa-followup-chip:focus-visible {
+  background: rgba(220, 252, 231, 0.98);
+  border-color: rgba(22, 163, 74, 0.55);
+  outline: none;
+}

@@ -121,6 +121,15 @@ def _elapsed(started: float) -> int:
     return max(0, int((perf_counter() - started) * 1000))
 
 
+def _build_chat_messages(request: LlmRequest) -> list[dict[str, str]]:
+    messages = [{"role": "system", "content": request.system_prompt}]
+    for item in request.history_messages:
+        if item.role in {"user", "assistant"} and item.content.strip():
+            messages.append({"role": item.role, "content": item.content})
+    messages.append({"role": "user", "content": request.user_message})
+    return messages
+
+
 class LiveOllamaProvider(_LiveHttpProviderMixin, DummyLocalProvider):
     name = "ollama"
 
@@ -169,10 +178,7 @@ class LiveOllamaProvider(_LiveHttpProviderMixin, DummyLocalProvider):
                         "temperature": request.temperature,
                         "num_predict": request.max_tokens,
                     },
-                    "messages": [
-                        {"role": "system", "content": request.system_prompt},
-                        {"role": "user", "content": request.user_message},
-                    ],
+                    "messages": _build_chat_messages(request),
                 },
             )
             response.raise_for_status()
@@ -243,10 +249,7 @@ class _OpenAiCompatibleProvider(_LiveHttpProviderMixin, DummyLocalProvider):
                     "model": model,
                     "temperature": request.temperature,
                     "max_tokens": request.max_tokens,
-                    "messages": [
-                        {"role": "system", "content": request.system_prompt},
-                        {"role": "user", "content": request.user_message},
-                    ],
+                    "messages": _build_chat_messages(request),
                 },
             )
             response.raise_for_status()

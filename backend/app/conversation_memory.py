@@ -20,6 +20,7 @@ alter a safety decision.
 from __future__ import annotations
 
 import os
+import re
 import time
 from dataclasses import dataclass, field
 from threading import Lock
@@ -30,6 +31,53 @@ MAX_TURNS_PER_SESSION = int(os.getenv("VITANUSA_MEMORY_MAX_TURNS", "6"))
 SESSION_TTL_SECONDS = int(os.getenv("VITANUSA_MEMORY_TTL_SECONDS", str(30 * 60)))
 MAX_TRACKED_SESSIONS = int(os.getenv("VITANUSA_MEMORY_MAX_SESSIONS", "1000"))
 _MAX_TEXT_LENGTH = 400
+
+FOLLOWUP_DOMAIN_INTENTS = frozenset(
+    {
+        "health_navigator",
+        "health_general",
+        "quranic_reflection",
+        "vitacheck",
+        "product_claim",
+        "article_search",
+    }
+)
+
+FOLLOWUP_STARTER_PHRASES = (
+    "kalau",
+    "jika",
+    "bila",
+    "bagaimana kalau",
+    "gimana kalau",
+    "terus",
+    "lalu",
+    "selanjutnya",
+    "kenapa bisa",
+    "mengapa bisa",
+    "alasannya",
+)
+
+FOLLOWUP_CONTAINS_PHRASES = (
+    "jelaskan lebih",
+    "lebih detail",
+    "maksudnya",
+    "contohnya",
+    "caranya",
+    "apa tandanya",
+    "kapan harus ke dokter",
+    "boleh minum",
+    "boleh makan",
+    "apakah aman",
+    "untuk anak",
+    "buat anak",
+    "ibu hamil",
+    "menyusui",
+    "untuk lansia",
+)
+
+FOLLOWUP_REFERENTIAL_WORDS = frozenset(
+    {"itu", "tersebut", "nya", "gimana", "bagaimana", "berapa lama", "lalu"}
+)
 
 
 @dataclass
@@ -135,3 +183,92 @@ def build_history_context(turns: list[ConversationTurn]) -> str:
         lines.append(f"- Pengguna: {turn.question}")
         lines.append(f"  Nusa AI: {turn.answer}")
     return "\n".join(lines)
+
+
+def _normalize_followup_text(text: str) -> str:
+    lowered = text.lower().strip()
+    lowered = re.sub(r"[^a-z0-9\s?]", " ", lowered)
+    return re.sub(r"\s+", " ", lowered).strip()
+
+
+def _looks_like_followup(question: str) -> bool:
+    normalized = _normalize_followup_text(question).rstrip("?").strip()
+    if not normalized:
+        return False
+    if any(
+        normalized == phrase or normalized.startswith(f"{phrase} ")
+        for phrase in FOLLOWUP_STARTER_PHRASES
+    ):
+        return True
+    if any(phrase in normalized for phrase in FOLLOWUP_CONTAINS_PHRASES):
+        return True
+    tokens = normalized.split()
+    if len(tokens) <= 7 and (
+        question.strip().endswith("?")
+        or any(word in normalized for word in FOLLOWUP_REFERENTIAL_WORDS)
+    ):
+        return True
+    return False
+
+
+def resolve_contextual_followup(
+    question: str,
+    turns: list[ConversationTurn],
+    *,
+    current_intent: str,
+    current_safety_level: str,
+) -> dict[str, object]:
+    """Resolve short or referential follow-up turns against recent domain history.
+
+    Never weakens safety: callers must preserve the strictest safety decision
+    and skip resolution when the raw turn already has a specific intent or is
+    flagged as an emergency.
+    """
+    if current_safety_level == "emergency" or not turns or current_intent != "general_chat":
+        return {
+            "is_followup": False,
+            "inherited_intent": current_intent,
+            "retrieval_query": question,
+            "prior_question": None,
+        }
+
+    prior_domain_turn: ConversationTurn | None = None
+    for turn in reversed(turns):
+        if turn.intent in FOLLOWUP_DOMAIN_INTENTS:
+            prior_domain_turn = turn
+            break
+
+    if prior_domain_turn is None or not _looks_like_followup(question):
+        return {
+            "is_followup": False,
+            "inherited_intent": current_intent,
+            "retrieval_query": question,
+            "prior_question": None,
+        }
+
+    combined = f"{prior_domain_turn.question} {question}".strip()
+    return {
+        "is_followup": True,
+        "inherited_intent": prior_domain_turn.intent,
+        "retrieval_query": combined,
+        "prior_question": prior_domain_turn.question,
+    }
+
+
+def build_history_messages(
+    turns: list[ConversationTurn],
+    *,
+    max_turns: int = 4,
+) -> list[dict[str, str]]:
+    """Build structured alternating user/assistant messages for local LLM calls."""
+    if not turns or max_turns <= 0:
+        return []
+    messages: list[dict[str, str]] = []
+    for turn in turns[-max_turns:]:
+        q = turn.question.strip()
+        a = turn.answer.strip()
+        if q:
+            messages.append({"role": "user", "content": q})
+        if a:
+            messages.append({"role": "assistant", "content": a})
+    return messages

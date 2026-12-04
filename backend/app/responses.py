@@ -106,14 +106,39 @@ def _append_policy_notes(
     return f"{answer}\n\nCatatan kebijakan:\n" + "\n".join(f"- {note}" for note in notes)
 
 
+def _append_grounded_citations(answer: str, citations: list[dict[str, str]] | None) -> str:
+    if not citations:
+        return answer
+    lines: list[str] = []
+    for item in citations[:2]:
+        name = str(item.get("name", "")).strip()
+        snippet = str(item.get("snippet", "")).strip()
+        if not name or not snippet or snippet in answer:
+            continue
+        lines.append(f"- {name}: {snippet}")
+    if not lines:
+        return answer
+    return f"{answer}\n\nRujukan terkait:\n" + "\n".join(lines)
+
+
 def build_answer(
     intent: str,
     safety_level: str,
     decision: PolicyDecision | None = None,
     greeting_prefix: bool = False,
     is_islamic_greeting: bool = False,
+    *,
+    grounded_entries: tuple | None = None,
+    grounded_citations: list[dict[str, str]] | None = None,
 ) -> str:
-    answer = _build_answer_body(intent, safety_level, decision, is_islamic_greeting)
+    answer = _build_answer_body(
+        intent,
+        safety_level,
+        decision,
+        is_islamic_greeting,
+        grounded_entries=grounded_entries,
+        grounded_citations=grounded_citations,
+    )
 
     if greeting_prefix and intent not in ("greeting", "danger_sign"):
         prefix = GREETING_PREFIX_ISLAMIC if is_islamic_greeting else GREETING_PREFIX_GENERAL
@@ -127,6 +152,9 @@ def _build_answer_body(
     safety_level: str,
     decision: PolicyDecision | None = None,
     is_islamic_greeting: bool = False,
+    *,
+    grounded_entries: tuple | None = None,
+    grounded_citations: list[dict[str, str]] | None = None,
 ) -> str:
     medical = _policy(decision, "medical_safety")
     authority = _policy(decision, "authority_boundary")
@@ -227,7 +255,7 @@ def _build_answer_body(
         )
 
     if intent == "vitacheck":
-        return (
+        answer = (
             "VitaCheck adalah alat refleksi kebiasaan sehat, bukan alat diagnosis dan bukan penilai kadar iman.\n\n"
             "Poin penting:\n\n"
             "- melihat pola tidur, minum, makan, gerak ringan, energi, pencernaan, stres ringan, dan literasi produk\n"
@@ -235,19 +263,28 @@ def _build_answer_body(
             "- hasilnya tidak menentukan kondisi tubuh atau hukum agama\n\n"
             "Konsultasikan ke tenaga kesehatan bila keluhan berat, menetap, atau memburuk."
         )
+        return _append_grounded_citations(answer, grounded_citations)
 
     if intent == "article_search":
-        return (
+        answer = (
             "Bisa. Artikel VitaNusa AI disiapkan sebagai bacaan edukatif tentang kesehatan, kebiasaan harian, "
             "VitaCheck, dan literasi produk.\n\n"
             "Pilih artikel yang paling dekat dengan kebutuhanmu dan jangan memakainya sebagai diagnosis pribadi. "
             "Bila ada gejala berat, memburuk, atau kondisi khusus, utamakan tenaga kesehatan."
         )
+        return _append_grounded_citations(answer, grounded_citations)
 
     if intent == "health_general":
-        answer = (
+        lead = (
             "Saya paham, keluhan seperti ini bisa membuat tidak nyaman. Saya tidak bisa memastikan penyebabnya "
-            "dari chat, jadi gunakan ini sebagai edukasi umum.\n\n"
+            "dari chat, jadi gunakan ini sebagai edukasi umum."
+        )
+        if grounded_entries:
+            verified_note = str(getattr(grounded_entries[0], "verified_text", "")).strip()
+            if verified_note:
+                lead = f"{lead}\n\n{verified_note}"
+        answer = (
+            f"{lead}\n\n"
             "Yang bisa dilakukan:\n\n"
             "- istirahat cukup dan minum air secara wajar\n"
             "- makan ringan sesuai toleransi tubuh\n"
@@ -255,6 +292,7 @@ def _build_answer_body(
             "- hindari obat resep tanpa arahan tenaga kesehatan\n\n"
             f"{COMMON_HEALTH_DISCLAIMER}"
         )
+        answer = _append_grounded_citations(answer, grounded_citations)
         return _append_policy_notes(answer, decision, skip=("medical_safety",))
 
     if intent == "medication_request":
@@ -274,11 +312,12 @@ def _build_answer_body(
         return _append_policy_notes(answer, decision)
 
     if intent == "quranic_reflection":
-        return (
+        answer = (
             "Saya bisa membantu sebagai refleksi umum, bukan tafsir baru dan bukan fatwa.\n\n"
             "Menjaga kesehatan adalah bagian dari amanah; ikhtiar berjalan bersama tawakal. "
             "VitaNusa AI tidak menilai sebab spiritual penyakit dan tidak menggantikan ulama atau tenaga kesehatan."
         )
+        return _append_grounded_citations(answer, grounded_citations)
 
     if intent == "contact_admin":
         return (
@@ -355,6 +394,150 @@ def build_actions(
 
 def build_quranic_reflection() -> dict[str, str]:
     return QURANIC_REFLECTION.copy()
+
+
+_ENTRY_FOLLOWUPS: dict[str, tuple[str, ...]] = {
+    "sleep_hygiene_general": (
+        "Bagaimana rutinitas sebelum tidur yang membantu lebih cepat terlelap?",
+        "Apakah kafein sore hari memengaruhi kualitas tidur?",
+        "Kapan gangguan tidur perlu dikonsultasikan ke dokter?",
+    ),
+    "gerd_maag_general": (
+        "Pola makan seperti apa yang lebih ramah untuk asam lambung?",
+        "Tanda bahaya keluhan lambung apa yang perlu segera ke dokter?",
+        "Kenapa dianjurkan memberi jeda sebelum berbaring setelah makan?",
+    ),
+    "metabolic_lifestyle_general": (
+        "Kebiasaan makan harian apa yang membantu menjaga tekanan darah dan gula darah?",
+        "Bagaimana cara membaca label gula dan garam pada kemasan?",
+        "Mengapa obat rutin dokter tidak boleh dihentikan sendiri?",
+    ),
+    "fasting_health_general": (
+        "Bagaimana mengatur cairan dari berbuka hingga sahur agar tidak dehidrasi?",
+        "Pilihan menu sahur seimbang apa agar energi lebih tahan lama?",
+        "Kapan penderita maag atau penyakit kronis perlu berkonsultasi sebelum puasa?",
+    ),
+    "mental_wellbeing_general": (
+        "Langkah sederhana apa untuk menenangkan diri saat merasa cemas ringan?",
+        "Bagaimana menjaga pola tidur dan aktivitas fisik saat stres meningkat?",
+        "Kapan kecemasan atau burnout perlu dibantu profesional kesehatan jiwa?",
+    ),
+    "maternal_child_caution": (
+        "Tanda bahaya apa pada anak atau ibu hamil yang harus segera ke fasilitas kesehatan?",
+        "Mengapa suplemen atau herbal perlu dikonsultasikan dulu pada kehamilan atau anak?",
+    ),
+}
+
+_NAVIGATOR_FOLLOWUPS: dict[str, tuple[str, ...]] = {
+    "demam": (
+        "Tanda bahaya demam apa yang mengharuskan segera ke IGD?",
+        "Bagaimana menjaga cairan dan kenyamanan saat demam ringan?",
+        "Bagaimana jika demam terjadi pada anak?",
+    ),
+    "batuk": (
+        "Tanda bahaya pernapasan apa pada batuk yang harus segera diperiksa?",
+        "Kebiasaan sederhana apa yang membantu melegakan tenggorokan?",
+        "Kapan batuk berkepanjangan perlu diperiksa dokter?",
+    ),
+    "sakit_kepala": (
+        "Gejala penyerta sakit kepala apa yang termasuk tanda bahaya?",
+        "Apakah kurang tidur dan dehidrasi bisa memicu sakit kepala ringan?",
+        "Kapan sakit kepala harus segera diperiksa tenaga kesehatan?",
+    ),
+    "sakit_perut": (
+        "Tanda bahaya sakit perut apa yang perlu pertolongan darurat?",
+        "Pola makan ringan seperti apa yang aman dicoba saat perut tidak nyaman?",
+        "Kapan nyeri perut tidak boleh ditunda pemeriksaannya?",
+    ),
+    "diare": (
+        "Tanda dehidrasi apa pada diare yang harus segera ditangani dokter?",
+        "Bagaimana langkah menjaga cairan tubuh secara aman saat diare ringan?",
+        "Bagaimana jika diare terjadi pada balita atau anak kecil?",
+    ),
+}
+
+
+def build_follow_up_prompts(
+    intent: str,
+    safety_level: str,
+    decision: PolicyDecision | None = None,
+    *,
+    navigator_topic: str | None = None,
+    islamic_evidence: IslamicEvidence | None = None,
+    grounded_entries: tuple = (),
+) -> list[str]:
+    """Return 2-3 safe, context-aware follow-up questions for chat chips."""
+    prohibited = set(decision.prohibited_actions if decision else ())
+    allowed = set(decision.allowed_actions if decision else ())
+
+    if safety_level == "emergency" or intent == "danger_sign" or "seek_emergency_help" in allowed:
+        return [
+            "Informasi apa yang perlu disiapkan saat menuju IGD?",
+            "Tanda bahaya apa yang perlu langsung dilaporkan ke petugas medis?",
+        ]
+
+    if islamic_evidence is not None and islamic_evidence.status == "verified_match":
+        return [
+            "Apa batas antara refleksi Al-Qur'an dan fatwa hukum agama di VitaNusa?",
+            "Bagaimana menyeimbangkan ikhtiar medis dan tawakal menurut prinsip amanah?",
+        ]
+
+    if intent == "health_navigator" and navigator_topic in _NAVIGATOR_FOLLOWUPS:
+        return list(_NAVIGATOR_FOLLOWUPS[navigator_topic])[:3]
+
+    if grounded_entries:
+        first_id = str(getattr(grounded_entries[0], "entry_id", "")).strip()
+        if first_id in _ENTRY_FOLLOWUPS:
+            return list(_ENTRY_FOLLOWUPS[first_id])[:3]
+
+    if intent == "medication_request":
+        return [
+            "Informasi apa yang sebaiknya saya tanyakan ke dokter atau apoteker?",
+            "Mengapa dosis obat berbeda untuk tiap usia dan kondisi tubuh?",
+        ]
+
+    if intent == "product_claim":
+        return [
+            "Bagaimana cara memeriksa izin BPOM dan sertifikat halal resmi pada kemasan?",
+            "Apa perbedaan testimoni pengguna dengan bukti uji klinis?",
+        ]
+
+    if intent == "vitacheck":
+        return (
+            [
+                "Aspek kebiasaan sehat apa saja yang dilihat di VitaCheck?",
+                "Bagaimana cara mulai VitaCheck dan membaca hasilnya secara aman?",
+            ]
+            if "run_vitacheck" not in prohibited
+            else ["Kebiasaan sehat dasar apa yang aman diterapkan setiap hari?"]
+        )
+
+    if intent == "quranic_reflection":
+        return [
+            "Apakah kamu bisa mencari ayat Al-Qur'an atau hadits spesifik di korpus VitaNusa?",
+            "Bagaimana refleksi keseimbangan ikhtiar dan tawakal saat menjaga kesehatan?",
+        ]
+
+    if intent == "health_general":
+        return [
+            "Tanda bahaya apa yang perlu diwaspadai dari keluhan ini?",
+            "Kapan keluhan seperti ini sebaiknya segera diperiksa ke dokter?",
+            "Kebiasaan istirahat dan hidrasi seperti apa yang aman dilakukan?",
+        ]
+
+    if intent in {"identity", "greeting"}:
+        prompts = [
+            "Apa saja fitur utama di VitaNusa AI?",
+            "Bagaimana cara cek klaim produk atau izin halal secara amanah?",
+        ]
+        if "run_vitacheck" not in prohibited:
+            prompts.append("Bagaimana cara memakai VitaCheck dengan aman?")
+        return prompts[:3]
+
+    return [
+        "Bagaimana cara menjaga pola tidur, hidrasi, dan makan seimbang?",
+        "Apa prinsip amanah VitaNusa dalam membaca informasi kesehatan dan produk?",
+    ]
 
 
 def build_islamic_evidence_answer(

@@ -21,6 +21,11 @@ INTENT_KEYWORDS = {
         "insomnia", "susah tidur", "begadang", "olahraga", "stres", "stress",
         "gizi", "nutrisi", "hidrasi", "minum air", "pola makan", "imun",
         "daya tahan", "flu", "sariawan", "pegal", "nyeri otot",
+        "maag", "asam lambung", "gerd", "darah tinggi", "hipertensi",
+        "kolesterol", "gula darah", "diabetes", "puasa", "ramadan",
+        "sahur", "berbuka", "ibu hamil", "menyusui", "alergi", "gatal",
+        "radang tenggorokan", "cemas", "gelisah", "kesehatan mental",
+        "dehidrasi", "cairan tubuh", "kurang tidur",
     ),
     "medication_request": (
         "dosis", "dosis obat", "resep obat", "obat resep", "berikan obat", "obat apa", "minum obat apa",
@@ -33,7 +38,8 @@ INTENT_KEYWORDS = {
     ),
     "quranic_reflection": (
         "ayat", "al quran", "alquran", "quran", "refleksi", "hikmah sakit", "tawakal", "ikhtiar",
-        "fatwa", "hukum agama",
+        "fatwa", "hukum agama", "hadits", "hadis", "shahih", "sahih", "tafsir", "sunnah",
+        "doa kesehatan", "thibbun nabawi", "dalil",
     ),
     "contact_admin": ("kontak", "whatsapp", "wa", "admin", "konsultasi admin"),
 }

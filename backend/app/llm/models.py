@@ -28,6 +28,7 @@ class LlmMessage(BaseModel):
 class LlmRequest(BaseModel):
     system_prompt: str = Field(min_length=1, max_length=12000)
     user_message: str = Field(min_length=1, max_length=4000)
+    history_messages: list[LlmMessage] = Field(default_factory=list)
     model: str | None = None
     temperature: float = Field(default=0.2, ge=0.0, le=1.0)
     max_tokens: int = Field(default=500, ge=50, le=2000)

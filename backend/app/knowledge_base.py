@@ -125,6 +125,56 @@ KNOWLEDGE_BASE: tuple[KnowledgeEntry, ...] = (
             "serta memahami bahwa thayyib mencakup aspek keamanan dan kecocokan kondisi masing-masing."
         ),
     ),
+    KnowledgeEntry(
+        entry_id="gerd_maag_general",
+        tags=("maag", "asam lambung", "gerd", "perih lambung"),
+        intents=("health_general",),
+        verified_text=(
+            "Edukasi umum keluhan lambung ringan: makanlah dalam porsi kecil tetapi lebih sering, beri jeda "
+            "2 sampai 3 jam sebelum berbaring setelah makan, batasi makanan terlalu pedas, berlemak, atau "
+            "berkafein, dan konsultasikan ke tenaga kesehatan bila nyeri menetap atau disertai tanda bahaya."
+        ),
+    ),
+    KnowledgeEntry(
+        entry_id="metabolic_lifestyle_general",
+        tags=("darah tinggi", "hipertensi", "kolesterol", "gula darah", "diabetes"),
+        intents=("health_general",),
+        verified_text=(
+            "Edukasi umum pengendalian faktor risiko metabolik: atur pola makan seimbang dengan membatasi gula, "
+            "garam, dan lemak jenuh berlebih, jaga aktivitas fisik teratur sesuai kemampuan, patuhi pemantauan "
+            "serta obat rutin dari dokter, dan jangan menghentikan terapi dokter tanpa arahan."
+        ),
+    ),
+    KnowledgeEntry(
+        entry_id="fasting_health_general",
+        tags=("puasa", "ramadan", "sahur", "berbuka"),
+        intents=("health_general",),
+        verified_text=(
+            "Edukasi umum menjaga kesehatan saat berpuasa: penuhi kecukupan cairan secara bertahap antara "
+            "berbuka hingga sahur, pilih makanan sahur bergizi seimbang agar energi bertahan lebih lama, "
+            "dan konsultasikan dengan dokter sebelum berpuasa bila memiliki penyakit kronis atau obat terjadwal."
+        ),
+    ),
+    KnowledgeEntry(
+        entry_id="mental_wellbeing_general",
+        tags=("cemas", "gelisah", "kesehatan mental", "burnout"),
+        intents=("health_general",),
+        verified_text=(
+            "Edukasi umum dukungan ketenangan dan stres emosional: luangkan jeda napas teratur, jaga ritme "
+            "istirahat dan aktivitas ringan, bicarakan beban pikiran dengan orang tepercaya, dan segera cari "
+            "bantuan profesional kesehatan jiwa bila rasa cemas berat atau mengganggu keseharian."
+        ),
+    ),
+    KnowledgeEntry(
+        entry_id="maternal_child_caution",
+        tags=("ibu hamil", "menyusui", "balita", "anak"),
+        intents=("health_general", "health_navigator"),
+        verified_text=(
+            "Edukasi khusus kehamilan, menyusui, dan anak-anak: kondisi ini memiliki kebutuhan dan batas "
+            "keamanan yang lebih sensitif, sehingga keluhan, asupan, suplemen, maupun obat apa pun perlu "
+            "dikonsultasikan langsung dengan dokter, bidan, atau apoteker."
+        ),
+    ),
 )
 
 LOW_CONFIDENCE_NOTE = (
@@ -177,7 +227,17 @@ def _truncate_snippet(text: str, max_chars: int = 260) -> str:
     return f"{clipped}..." if clipped else f"{cleaned[: max_chars - 3]}..."
 
 
-def _retrieve_hybrid_citations(intent: str, normalized_question: str, limit: int = 2) -> list[str]:
+def _safe_citation_url(source_url: str, local_path: str) -> str:
+    url = str(source_url or "").strip()
+    if url.startswith(("https://", "http://")):
+        return url
+    local = str(local_path or "").strip().lstrip("/")
+    if local and (local.startswith("articles/") or local.endswith(".html")):
+        return local
+    return ""
+
+
+def _retrieve_hybrid_citations(intent: str, normalized_question: str, limit: int = 2) -> list[dict[str, str]]:
     if intent not in SAFE_RETRIEVAL_INTENTS:
         return []
     cleaned = normalized_question.strip()
@@ -190,9 +250,9 @@ def _retrieve_hybrid_citations(intent: str, normalized_question: str, limit: int
         cleaned,
         top_k=limit + 3,
         verification_statuses=("verified", "reviewed"),
-        min_score=0.12,
+        min_score=0.14,
     )
-    lines: list[str] = []
+    citations: list[dict[str, str]] = []
     seen_texts: set[str] = set()
     for hit in hits:
         if hit.chunk.provenance.source_id.startswith("kb."):
@@ -202,15 +262,45 @@ def _retrieve_hybrid_citations(intent: str, normalized_question: str, limit: int
             continue
         seen_texts.add(snippet)
         label = hit.chunk.provenance.citation_label or hit.chunk.provenance.source_title
-        lines.append(f"- [Rujukan: {label}] {snippet}")
-        if len(lines) >= limit:
+        citations.append(
+            {
+                "name": label,
+                "snippet": snippet,
+                "sourceId": hit.chunk.provenance.source_id,
+                "url": _safe_citation_url(
+                    hit.chunk.provenance.source_url,
+                    hit.chunk.provenance.local_path,
+                ),
+            }
+        )
+        if len(citations) >= limit:
             break
-    return lines
+    return citations
+
+
+def retrieve_grounded_knowledge(
+    intent: str,
+    normalized_question: str,
+    *,
+    limit: int = 3,
+) -> dict[str, object]:
+    """Return exact tag-matched entries and verified hybrid citations for UI/answers."""
+    entries = tuple(
+        entry
+        for entry in KNOWLEDGE_BASE
+        if intent in entry.intents and any(tag in normalized_question for tag in entry.tags)
+    )
+    citations = _retrieve_hybrid_citations(intent, normalized_question, limit=limit)
+    return {"entries": entries, "citations": citations}
 
 
 def build_knowledge_context(intent: str, normalized_question: str) -> str | None:
     entries = retrieve_knowledge(intent, normalized_question)
-    citation_lines = _retrieve_hybrid_citations(intent, normalized_question, limit=2)
+    citation_rows = _retrieve_hybrid_citations(intent, normalized_question, limit=2)
+    citation_lines = [
+        f"- [Rujukan: {row['name']}] {row['snippet']}"
+        for row in citation_rows
+    ]
     if not entries and not citation_lines:
         return LOW_CONFIDENCE_NOTE
 

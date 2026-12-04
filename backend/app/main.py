@@ -12,7 +12,12 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from .audit_log import log_ask_event
 from .client_identity import resolve_feedback_client
-from .conversation_memory import CONVERSATION_MEMORY, build_history_context
+from .conversation_memory import (
+    CONVERSATION_MEMORY,
+    build_history_context,
+    build_history_messages,
+    resolve_contextual_followup,
+)
 from .feedback import FEEDBACK_RATE_LIMITER, FeedbackReceipt, FeedbackRequest, feedback_rate_limit_window_seconds, list_pending_feedback, record_feedback
 from .health_navigator import check_navigator, list_topics
 from .intent_router import detect_intent, normalize_text
@@ -26,18 +31,25 @@ from .islamic.retriever import (
     retrieve_islamic_evidence,
 )
 from .islamic.verifier import VerseAtomicityError
-from .knowledge_base import build_knowledge_context
+from .knowledge_base import build_knowledge_context, retrieve_grounded_knowledge
 from .llm.config import LocalLlmConfig
 from .llm.guard import AllowedDalilBundle, build_blocked_router_response, build_guard_context, evaluate_llm_guard
-from .llm.models import LlmRequest, LlmRouterResponse
+from .llm.models import LlmMessage, LlmRequest, LlmRouterResponse
 from .llm.prompts import build_system_prompt
 from .llm.router import LocalLlmRouter
 from .observability import RUNTIME_METRICS, build_health_dashboard
 from .policy_engine import POLICY_ENGINE, serialize_policy_decision
 from .privacy import install_sensitive_access_log_filter
 from .rate_limit import RateLimiter
-from .responses import DISCLAIMER, build_actions, build_answer, build_islamic_evidence_answer, build_quranic_reflection
-from .safety_v3 import evaluate_safety
+from .responses import (
+    DISCLAIMER,
+    build_actions,
+    build_answer,
+    build_follow_up_prompts,
+    build_islamic_evidence_answer,
+    build_quranic_reflection,
+)
+from .safety_v3 import SafetyLevel, evaluate_safety
 from .arabic import run_arabic_verification_pipeline
 from .schemas import (
     ArabicVerifyLexiconItem,
@@ -334,17 +346,49 @@ def _run_post_answer_verification(
     return review.final_answer, should_replace, summary
 
 
-async def _generate_llm_answer(*, question: str, intent: str, safety_level: str, decision, rule_based_answer: str, history_context: str = "", allowed_dalil_bundle: AllowedDalilBundle | None = None, enforce_dalil_verification: bool = True) -> tuple[str, str | None]:
+_SAFETY_RANK = {
+    SafetyLevel.EDUCATION: 0,
+    SafetyLevel.AMBIGUOUS: 1,
+    SafetyLevel.HIGH_RISK: 2,
+    SafetyLevel.EMERGENCY: 3,
+}
+
+
+def _merge_ask_sources(base_sources: list[dict[str, str]], citations: list[dict[str, str]]) -> list[dict[str, str]]:
+    merged: list[dict[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    for src in base_sources:
+        key = (str(src.get("name", "")).strip(), str(src.get("url", "")).strip())
+        if key[0] and key not in seen:
+            seen.add(key)
+            merged.append(dict(src))
+    for item in citations:
+        name = str(item.get("name", "")).strip()
+        url = str(item.get("url", "")).strip()
+        snippet = str(item.get("snippet", "")).strip()
+        key = (name, url)
+        if not name or key in seen:
+            continue
+        seen.add(key)
+        entry: dict[str, str] = {"name": name, "url": url}
+        if snippet:
+            entry["snippet"] = snippet
+        merged.append(entry)
+    return merged
+
+
+async def _generate_llm_answer(*, question: str, retrieval_query: str = "", intent: str, safety_level: str, decision, rule_based_answer: str, history_context: str = "", history_messages: list[dict[str, str]] | None = None, allowed_dalil_bundle: AllowedDalilBundle | None = None, enforce_dalil_verification: bool = True) -> tuple[str, str | None]:
     config = LocalLlmConfig.from_env()
     if not (config.ask_enabled and config.mode == "live" and config.provider == "ollama" and config.ollama.enabled and config.model and not config.configuration_errors):
         return rule_based_answer, None
     guard_context = build_guard_context(decision, intent=intent, safety_level=safety_level, allowed_dalil_bundle=allowed_dalil_bundle, enforce_dalil_verification=enforce_dalil_verification)
-    knowledge_context = build_knowledge_context(intent, normalize_text(question))
+    knowledge_context = build_knowledge_context(intent, normalize_text(retrieval_query or question))
     system_prompt = build_system_prompt(guard_context, history_context=history_context)
     system_prompt += "\n\nJawaban dasar yang sudah disetujui aplikasi (jangan menghapus peringatan/anjuran dan jangan menambah klaim baru):\n" + rule_based_answer
     if knowledge_context:
         system_prompt += "\n\n" + knowledge_context
-    llm_request = LlmRequest(system_prompt=system_prompt, user_message=question, model=config.model, temperature=config.temperature, max_tokens=config.max_tokens, intent=intent, safety_level=safety_level)
+    structured_history = [LlmMessage(**item) for item in (history_messages or []) if isinstance(item, dict) and item.get("content")]
+    llm_request = LlmRequest(system_prompt=system_prompt, user_message=question, history_messages=structured_history, model=config.model, temperature=config.temperature, max_tokens=config.max_tokens, intent=intent, safety_level=safety_level)
     guard = evaluate_llm_guard(guard_context, llm_request)
     if not guard.allowed:
         return rule_based_answer, None
@@ -368,24 +412,59 @@ async def _compute_ask_response(request: AskRequest) -> AskResponse:
     intent_result = detect_intent(question, safety_decision=safety_decision)
     intent = intent_result["intent"]
     safety_level = intent_result["safetyLevel"]
+    navigator_topic = intent_result.get("navigatorTopic")
+    greeting_prefix = bool(intent_result.get("greetingPrefix", False))
+    is_islamic_greeting = bool(intent_result.get("isIslamicGreeting", False))
+    recommended_action = intent_result["recommendedAction"]
+
+    followup = resolve_contextual_followup(
+        question,
+        history,
+        current_intent=intent,
+        current_safety_level=safety_level,
+    )
+    retrieval_query = str(followup["retrieval_query"])
+    if followup["is_followup"]:
+        combined_safety = evaluate_safety(retrieval_query)
+        effective_safety = (
+            combined_safety
+            if _SAFETY_RANK[combined_safety.level] > _SAFETY_RANK[safety_decision.level]
+            else safety_decision
+        )
+        followup_intent = detect_intent(retrieval_query, safety_decision=effective_safety)
+        if followup_intent["intent"] != "general_chat":
+            safety_decision = effective_safety
+            intent = followup_intent["intent"]
+            safety_level = followup_intent["safetyLevel"]
+            navigator_topic = followup_intent.get("navigatorTopic") or navigator_topic
+            recommended_action = followup_intent["recommendedAction"]
+            greeting_prefix = greeting_prefix and intent not in ("greeting", "danger_sign")
+
     if safety_level == "emergency":
         RUNTIME_METRICS.record_emergency_trigger()
     decision = POLICY_ENGINE.evaluate_question(
-        question,
+        retrieval_query if followup["is_followup"] else question,
         intent=intent,
         safety_level=safety_level,
         metadata={"safety_decision": safety_decision},
     )
     include_reflection = request.includeQuranicReflection or intent == "quranic_reflection"
-    navigator_topic = intent_result.get("navigatorTopic")
     navigator_result = None
     islamic_result = await asyncio.to_thread(
         retrieve_islamic_evidence,
-        question,
+        retrieval_query,
         intent=intent,
         safety_level=safety_level,
         decision=decision,
     )
+    grounded = await asyncio.to_thread(
+        retrieve_grounded_knowledge,
+        intent,
+        normalize_text(retrieval_query),
+    )
+    grounded_entries = grounded["entries"] if isinstance(grounded, dict) else ()
+    grounded_citations = grounded["citations"] if isinstance(grounded, dict) else []
+
     if islamic_result.replace_answer and islamic_result.evidence is not None:
         rule_based_answer = build_islamic_evidence_answer(
             islamic_result.evidence,
@@ -394,14 +473,33 @@ async def _compute_ask_response(request: AskRequest) -> AskResponse:
     elif intent == "health_navigator" and navigator_topic:
         navigator_result = check_navigator(
             navigator_topic,
-            question,
+            retrieval_query,
             safety_decision=safety_decision,
         )
         source_names = [item["name"] for item in sources_for_navigator(navigator_topic)]
         rule_based_answer = _navigator_answer(question, navigator_result, source_names)
     else:
-        rule_based_answer = build_answer(intent, safety_level, decision, greeting_prefix=intent_result.get("greetingPrefix", False), is_islamic_greeting=intent_result.get("isIslamicGreeting", False))
-    answer, llm_provider = await _generate_llm_answer(question=question, intent=intent, safety_level=safety_level, decision=decision, rule_based_answer=rule_based_answer, history_context=build_history_context(history), allowed_dalil_bundle=islamic_result.allowed_bundle, enforce_dalil_verification=True)
+        rule_based_answer = build_answer(
+            intent,
+            safety_level,
+            decision,
+            greeting_prefix=greeting_prefix,
+            is_islamic_greeting=is_islamic_greeting,
+            grounded_entries=grounded_entries,
+            grounded_citations=grounded_citations,
+        )
+    answer, llm_provider = await _generate_llm_answer(
+        question=question,
+        retrieval_query=retrieval_query,
+        intent=intent,
+        safety_level=safety_level,
+        decision=decision,
+        rule_based_answer=rule_based_answer,
+        history_context=build_history_context(history),
+        history_messages=build_history_messages(history),
+        allowed_dalil_bundle=islamic_result.allowed_bundle,
+        enforce_dalil_verification=True,
+    )
     verified_answer, should_replace, verification_summary = await asyncio.to_thread(
         _run_post_answer_verification,
         question,
@@ -412,7 +510,20 @@ async def _compute_ask_response(request: AskRequest) -> AskResponse:
     CONVERSATION_MEMORY.record_turn(session_id, question=question, intent=intent, safety_level=safety_level, answer=answer)
     log_ask_event(intent=intent, safety_level=safety_level, response_blocked=decision.response_blocked, dominant_policy=decision.dominant_policy.policy_id if decision.dominant_policy else None, llm_used=llm_provider is not None, llm_provider=llm_provider, llm_mode=LocalLlmConfig.from_env().mode)
     sources = sources_for_navigator(navigator_topic) if intent == "health_navigator" else []
-    return AskResponse(question=question, intent=intent, safetyLevel=safety_level, answer=answer, disclaimer=DISCLAIMER, recommendedAction=decision.recommended_action or intent_result["recommendedAction"], actions=build_actions(intent, decision), sources=sources, quranicReflection=build_quranic_reflection() if include_reflection else None, policyDecision=serialize_policy_decision(decision), islamicEvidence=islamic_result.evidence, verificationSummary=verification_summary, sessionId=session_id)
+    knowledge_citations = (
+        []
+        if safety_level == "emergency" or decision.response_blocked
+        else _merge_ask_sources([], grounded_citations)
+    )
+    follow_up_prompts = build_follow_up_prompts(
+        intent,
+        safety_level,
+        decision,
+        navigator_topic=navigator_topic,
+        islamic_evidence=islamic_result.evidence,
+        grounded_entries=grounded_entries,
+    )
+    return AskResponse(question=question, intent=intent, safetyLevel=safety_level, answer=answer, disclaimer=DISCLAIMER, recommendedAction=decision.recommended_action or recommended_action, actions=build_actions(intent, decision), sources=sources, quranicReflection=build_quranic_reflection() if include_reflection else None, policyDecision=serialize_policy_decision(decision), islamicEvidence=islamic_result.evidence, verificationSummary=verification_summary, knowledgeCitations=knowledge_citations, followUpPrompts=follow_up_prompts, sessionId=session_id)
 
 
 def _format_sse_event(event_name: str, data_json: str) -> str:
