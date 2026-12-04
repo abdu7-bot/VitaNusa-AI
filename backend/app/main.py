@@ -37,7 +37,11 @@ from .privacy import install_sensitive_access_log_filter
 from .rate_limit import RateLimiter
 from .responses import DISCLAIMER, build_actions, build_answer, build_islamic_evidence_answer, build_quranic_reflection
 from .safety_v3 import evaluate_safety
+from .arabic import run_arabic_verification_pipeline
 from .schemas import (
+    ArabicVerifyLexiconItem,
+    ArabicVerifyRequest,
+    ArabicVerifyResponse,
     AskRequest,
     AskResponse,
     IslamicHadithEvidence,
@@ -54,7 +58,9 @@ from .schemas import (
     NavigatorRequest,
     NavigatorResponse,
     SearchPreviewRequest,
+    VerificationSummaryResponse,
 )
+from .verification import review_answer_before_release
 from .search.config import WebSearchConfig
 from .search.guard import build_blocked_search_response, build_search_guard_context, evaluate_search_guard
 from .search.models import SearchQuery, SearchRouterResponse
@@ -287,6 +293,42 @@ async def search_preview(request: SearchPreviewRequest, http_request: Request = 
     return await SearchRouter(config).route(search_query, provider=request.provider, providers=guard.providers, strategy=guard.strategy)
 
 
+def _run_post_answer_verification(
+    question: str,
+    draft_answer: str,
+    *,
+    knowledge_index=None,
+) -> tuple[str, bool, VerificationSummaryResponse]:
+    """Run P6 pre-release verification safely with optional local Islamic corpus."""
+    corpus = None
+    try:
+        corpus = IslamicCorpus.open(get_islamic_corpus_dir())
+    except (CorpusUnavailableError, CorpusIntegrityError, OSError):
+        corpus = None
+    try:
+        review = review_answer_before_release(
+            question,
+            draft_answer,
+            corpus=corpus,
+            knowledge_index=knowledge_index,
+        )
+    finally:
+        if corpus is not None:
+            corpus.close()
+    summary = VerificationSummaryResponse(
+        approved=review.approved,
+        action=review.action,
+        policyCodes=list(review.policy_codes),
+        warnings=list(review.warnings),
+        blockingReasons=list(review.blocking_reasons),
+        evidenceCount=int(review.verification_trace.get("evidence_count", 0)),
+        hasPrimaryDalil=bool(review.verification_trace.get("has_primary_dalil", False)),
+        uncertaintyLevel=str(review.verification_trace.get("uncertainty_level", "low")),
+    )
+    should_replace = review.action == "block_and_replace" and not review.approved
+    return review.final_answer, should_replace, summary
+
+
 async def _generate_llm_answer(*, question: str, intent: str, safety_level: str, decision, rule_based_answer: str, history_context: str = "", allowed_dalil_bundle: AllowedDalilBundle | None = None, enforce_dalil_verification: bool = True) -> tuple[str, str | None]:
     config = LocalLlmConfig.from_env()
     if not (config.ask_enabled and config.mode == "live" and config.provider == "ollama" and config.ollama.enabled and config.model and not config.configuration_errors):
@@ -357,10 +399,17 @@ async def ask_ai(request: AskRequest, http_request: Request = None) -> AskRespon
     else:
         rule_based_answer = build_answer(intent, safety_level, decision, greeting_prefix=intent_result.get("greetingPrefix", False), is_islamic_greeting=intent_result.get("isIslamicGreeting", False))
     answer, llm_provider = await _generate_llm_answer(question=question, intent=intent, safety_level=safety_level, decision=decision, rule_based_answer=rule_based_answer, history_context=build_history_context(history), allowed_dalil_bundle=islamic_result.allowed_bundle, enforce_dalil_verification=True)
+    verified_answer, should_replace, verification_summary = await asyncio.to_thread(
+        _run_post_answer_verification,
+        question,
+        answer,
+    )
+    if llm_provider is not None and should_replace:
+        answer = verified_answer
     CONVERSATION_MEMORY.record_turn(session_id, question=question, intent=intent, safety_level=safety_level, answer=answer)
     log_ask_event(intent=intent, safety_level=safety_level, response_blocked=decision.response_blocked, dominant_policy=decision.dominant_policy.policy_id if decision.dominant_policy else None, llm_used=llm_provider is not None, llm_provider=llm_provider, llm_mode=LocalLlmConfig.from_env().mode)
     sources = sources_for_navigator(navigator_topic) if intent == "health_navigator" else []
-    return AskResponse(question=question, intent=intent, safetyLevel=safety_level, answer=answer, disclaimer=DISCLAIMER, recommendedAction=decision.recommended_action or intent_result["recommendedAction"], actions=build_actions(intent, decision), sources=sources, quranicReflection=build_quranic_reflection() if include_reflection else None, policyDecision=serialize_policy_decision(decision), islamicEvidence=islamic_result.evidence, sessionId=session_id)
+    return AskResponse(question=question, intent=intent, safetyLevel=safety_level, answer=answer, disclaimer=DISCLAIMER, recommendedAction=decision.recommended_action or intent_result["recommendedAction"], actions=build_actions(intent, decision), sources=sources, quranicReflection=build_quranic_reflection() if include_reflection else None, policyDecision=serialize_policy_decision(decision), islamicEvidence=islamic_result.evidence, verificationSummary=verification_summary, sessionId=session_id)
 
 
 @app.post("/feedback", response_model=FeedbackReceipt)
@@ -560,6 +609,65 @@ def islamic_hadith_search(
         query=query_text,
         count=len(hadiths),
         hadiths=[_hadith_to_schema(h) for h in hadiths],
+    )
+
+
+@app.post("/arabic/verify", response_model=ArabicVerifyResponse)
+def verify_arabic_text_endpoint(
+    request: ArabicVerifyRequest,
+    http_request: Request = None,
+) -> ArabicVerifyResponse:
+    _enforce_rate_limit(http_request, ISLAMIC_RATE_LIMITER)
+    cleaned_arabic = request.textArabic.strip()
+    if not cleaned_arabic:
+        raise HTTPException(status_code=400, detail="Teks Arab tidak boleh kosong.")
+    if (request.surahNumber is None) != (request.ayahNumber is None):
+        raise HTTPException(
+            status_code=400,
+            detail="surahNumber dan ayahNumber harus diisi bersamaan bila merujuk ayat.",
+        )
+    with _open_islamic_corpus() as corpus:
+        try:
+            result = run_arabic_verification_pipeline(
+                corpus,
+                text_arabic=cleaned_arabic,
+                surah_number=request.surahNumber,
+                ayah_number=request.ayahNumber,
+                focus_term_arabic=request.focusTermArabic.strip() if request.focusTermArabic else None,
+                claimed_meaning_id=request.claimedMeaningId.strip() if request.claimedMeaningId else None,
+            )
+        except CorpusError as exc:
+            raise HTTPException(
+                status_code=503,
+                detail="Korpus lokal tidak tersedia atau gagal verifikasi integritas.",
+            ) from exc
+    seen_roots: list[str] = []
+    for item in result.lemma_roots:
+        if item.root_arabic and item.root_arabic not in seen_roots:
+            seen_roots.append(item.root_arabic)
+    return ArabicVerifyResponse(
+        inputText=result.input_text,
+        verseKey=result.verse_key,
+        verified=result.verified,
+        confidenceScore=result.confidence_score,
+        confidenceLevel=result.confidence_level,
+        exactMatchLevel=result.exact_verification.match_level if result.exact_verification else None,
+        tokenCount=len(result.tokens),
+        roots=seen_roots,
+        lexiconHits=[
+            ArabicVerifyLexiconItem(
+                rootArabic=entry.root_arabic,
+                lemmas=list(entry.lemmas),
+                primaryMeaningsId=list(entry.primary_meanings_id),
+                domainNotes=entry.domain_notes,
+                sampleQuranRefs=list(entry.sample_quran_refs),
+                corpusOccurrenceCount=entry.corpus_occurrence_count,
+                sourceId=entry.source_id,
+            )
+            for entry in result.lexicon_hits
+        ],
+        provenanceSources=list(result.provenance_sources),
+        warnings=list(result.warnings),
     )
 
 

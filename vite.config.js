@@ -131,6 +131,14 @@ export default defineConfig({
       '/islamic': {
         target: 'http://127.0.0.1:8000',
         changeOrigin: true
+      },
+      '/arabic': {
+        target: 'http://127.0.0.1:8000',
+        changeOrigin: true
+      },
+      '/search': {
+        target: 'http://127.0.0.1:8000',
+        changeOrigin: true
       }
     }
   },

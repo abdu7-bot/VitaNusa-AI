@@ -173,6 +173,17 @@ class IslamicEvidence(BaseModel):
     boundaryNote: str = "Edukasi dan rujukan terverifikasi; bukan fatwa final."
 
 
+class VerificationSummaryResponse(BaseModel):
+    approved: bool
+    action: Literal["release", "qualify", "block_and_replace"]
+    policyCodes: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    blockingReasons: list[str] = Field(default_factory=list)
+    evidenceCount: int = 0
+    hasPrimaryDalil: bool = False
+    uncertaintyLevel: str = "low"
+
+
 class AskResponse(BaseModel):
     question: str
     intent: str
@@ -185,6 +196,7 @@ class AskResponse(BaseModel):
     quranicReflection: QuranicReflection | None = None
     policyDecision: PolicyDecisionResponse | None = None
     islamicEvidence: IslamicEvidence | None = None
+    verificationSummary: VerificationSummaryResponse | None = None
     sessionId: str = Field(default="")
 
 
@@ -254,3 +266,35 @@ class IslamicHadithSearchResponse(BaseModel):
     query: str
     count: int
     hadiths: list[IslamicHadithEvidence] = Field(default_factory=list)
+
+
+class ArabicVerifyRequest(BaseModel):
+    textArabic: str = Field(min_length=1, max_length=2000)
+    surahNumber: int | None = Field(default=None, ge=1, le=114)
+    ayahNumber: int | None = Field(default=None, ge=1, le=286)
+    focusTermArabic: str | None = Field(default=None, max_length=200)
+    claimedMeaningId: str | None = Field(default=None, max_length=500)
+
+
+class ArabicVerifyLexiconItem(BaseModel):
+    rootArabic: str
+    lemmas: list[str] = Field(default_factory=list)
+    primaryMeaningsId: list[str] = Field(default_factory=list)
+    domainNotes: str
+    sampleQuranRefs: list[str] = Field(default_factory=list)
+    corpusOccurrenceCount: int = 0
+    sourceId: str
+
+
+class ArabicVerifyResponse(BaseModel):
+    inputText: str
+    verseKey: str | None = None
+    verified: bool
+    confidenceScore: float
+    confidenceLevel: str
+    exactMatchLevel: str | None = None
+    tokenCount: int = 0
+    roots: list[str] = Field(default_factory=list)
+    lexiconHits: list[ArabicVerifyLexiconItem] = Field(default_factory=list)
+    provenanceSources: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)

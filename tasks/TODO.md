@@ -121,6 +121,10 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 - [x] T074 Backup and recovery test. (DONE; `scripts/test_backup_recovery.py` + `tests/governance/test_backup_recovery.py`, detail di `tasks/active/T074-backup-recovery-test.md`)
 - [x] T075 End-to-end autonomous smoke test. (DONE; `scripts/e2e_autonomous_smoke.py` + `backend/tests/test_e2e_autonomous_smoke.py`, detail di `tasks/active/T075-e2e-autonomous-smoke.md`)
 
+## P8 — Local-First Modern AI Stack Integration
+
+- [x] T083 Integrasi live P5 Arabic Verification & P6 Answer Safety Gate ke `/ask` serta endpoint `POST /arabic/verify` dan proxy Vite `/arabic`, `/search`. (DONE; `backend/app/schemas.py`, `backend/app/main.py`, `vite.config.js`, `backend/tests/test_live_verification_integration.py`, detail di `tasks/active/T083-live-p5-p6-ask-integration.md`)
+
 ## Autonomous completion rule
 
 Agent **tidak boleh** menandai task DONE hanya karena kode berhasil ditulis. Minimal harus ada:
