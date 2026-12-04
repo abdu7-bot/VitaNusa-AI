@@ -1,0 +1,754 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VitaGame: Jejak Amanah | VitaNusa AI</title>
+  <meta name="description" content="Main VitaGame Jejak Amanah untuk melatih keputusan amanah dalam situasi kesehatan, produk, dan refleksi sehari-hari.">
+  <link rel="stylesheet" href="style.css?v=20260704-vitanusa-master-map-v1">
+  <link rel="stylesheet" href="assets/css/vitanusa-upgrade.css?v=20260704-vitanusa-master-map-v1">
+  <link rel="stylesheet" href="assets/css/vitanusa-public.css?v=20260709-vitagame-unify-v2">
+  <style>
+    .jejak-hero .vn-container {
+      grid-template-columns: minmax(0, 1fr) minmax(120px, 180px);
+      align-items: center;
+    }
+
+    .jejak-mark {
+      display: grid;
+      place-items: center;
+      aspect-ratio: 1;
+      border: 1px solid rgba(255, 255, 255, .32);
+      border-radius: 24px;
+      background: rgba(255, 255, 255, .12);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14);
+    }
+
+    .jejak-mark img {
+      width: min(118px, 72%);
+      height: auto;
+      filter: drop-shadow(0 8px 18px rgba(0, 0, 0, .18));
+    }
+
+    .jejak-board {
+      grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+      align-items: start;
+    }
+
+    .jejak-stage,
+    .jejak-panel {
+      min-width: 0;
+    }
+
+    .jejak-stage {
+      overflow: hidden;
+    }
+
+    .jejak-play {
+      display: grid;
+      gap: 16px;
+      padding: clamp(14px, 3vw, 24px);
+    }
+
+    .jejak-status {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .jejak-stat {
+      border: 1px solid var(--vn-line);
+      border-radius: 16px;
+      padding: 10px;
+      background: #f8fbfa;
+    }
+
+    .jejak-stat span {
+      display: block;
+      color: var(--vn-muted);
+      font-size: .76rem;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    .jejak-stat strong {
+      display: block;
+      color: var(--vn-green-900);
+      font-size: 1.25rem;
+      line-height: 1.15;
+    }
+
+    .jejak-progress {
+      height: 10px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: #e9f0ec;
+    }
+
+    .jejak-progress span {
+      display: block;
+      width: 0%;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--vn-green-700), var(--vn-green-500));
+      transition: width .28s ease;
+    }
+
+    .jejak-card {
+      display: grid;
+      gap: 14px;
+      min-height: 0;
+      padding: clamp(16px, 3vw, 24px);
+    }
+
+    .jejak-scene {
+      margin: 0;
+      color: var(--vn-green-900);
+      font-size: clamp(1.18rem, 3vw, 1.72rem);
+      line-height: 1.24;
+      overflow-wrap: anywhere;
+    }
+
+    .jejak-situation {
+      margin: 0 0 10px 0;
+      color: var(--vn-text);
+      font-size: clamp(1rem, 2.5vw, 1.15rem);
+      line-height: 1.5;
+    }
+
+    .jejak-options {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .jejak-option {
+      min-height: 54px;
+      border: 1px solid var(--vn-line);
+      border-radius: 16px;
+      background: #fbfefc;
+      color: var(--vn-green-900);
+      cursor: pointer;
+      font: inherit;
+      font-weight: 900;
+      padding: 12px;
+      text-align: left;
+      line-height: 1.35;
+    }
+
+    .jejak-option:hover,
+    .jejak-option:focus-visible {
+      border-color: var(--vn-green-700);
+      background: var(--vn-green-100);
+      outline: none;
+    }
+
+    .jejak-option.is-correct {
+      border-color: #45a86d;
+      background: #e7f8ed;
+      color: #14532d;
+    }
+
+    .jejak-option.is-wrong {
+      border-color: #e3aaa0;
+      background: #fff0ec;
+      color: #9f2f2f;
+    }
+
+    .jejak-option.is-neutral {
+      border-color: #ead59e;
+      background: #fff7df;
+      color: #7a5a12;
+    }
+
+    .jejak-option:disabled {
+      cursor: default;
+      opacity: .54;
+    }
+
+    .jejak-feedback {
+      min-height: 64px;
+      border: 1px solid var(--vn-line);
+      border-radius: 18px;
+      padding: 12px 14px;
+      background: #f8fbfa;
+      color: var(--vn-text);
+      line-height: 1.55;
+    }
+
+    .jejak-feedback strong {
+      display: block;
+      color: var(--vn-green-900);
+    }
+
+    .jejak-feedback.is-neutral {
+      border-color: #ead59e;
+      background: #fff7df;
+    }
+
+    .jejak-feedback.is-danger {
+      border-color: #e3aaa0;
+      background: #fff0ec;
+    }
+
+    .jejak-actions {
+      align-items: center;
+    }
+
+    .jejak-card-actions {
+      order: 3;
+    }
+
+    .jejak-options {
+      order: 4;
+    }
+
+    .jejak-feedback {
+      order: 5;
+    }
+
+    .jejak-button,
+    .jejak-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      border: 1px solid var(--vn-line);
+      border-radius: 999px;
+      background: #ffffff;
+      color: var(--vn-green-900);
+      cursor: pointer;
+      font: inherit;
+      font-weight: 900;
+      padding: 10px 16px;
+      text-align: center;
+      text-decoration: none;
+    }
+
+    .jejak-button-primary {
+      border-color: var(--vn-green-700);
+      background: var(--vn-green-700);
+      color: #ffffff;
+    }
+
+    .jejak-button-light {
+      background: #fffaf0;
+    }
+
+    .jejak-button:disabled {
+      cursor: default;
+      opacity: .6;
+    }
+
+    .jejak-panel {
+      display: grid;
+      gap: 14px;
+      position: sticky;
+      top: 16px;
+      padding: clamp(16px, 3vw, 22px);
+    }
+
+    .jejak-panel h2,
+    .jejak-panel h3 {
+      margin: 0;
+      color: var(--vn-green-900);
+      line-height: 1.2;
+    }
+
+    .jejak-panel p {
+      margin: 0;
+      color: var(--vn-muted);
+    }
+
+    .jejak-rules {
+      display: grid;
+      gap: 8px;
+      padding: 0;
+      margin: 0;
+      list-style: none;
+    }
+
+    .jejak-rules li {
+      border: 1px solid var(--vn-line);
+      border-radius: 14px;
+      background: #f8fbfa;
+      padding: 10px 12px;
+      color: var(--vn-text);
+      font-weight: 700;
+      line-height: 1.45;
+    }
+
+    .jejak-result {
+      display: none;
+      gap: 12px;
+      border: 1px solid #b8dcc7;
+      border-radius: 18px;
+      background: #eef8f3;
+      padding: 14px;
+    }
+
+    .jejak-result.is-visible {
+      display: grid;
+    }
+
+    .jejak-result strong {
+      color: var(--vn-green-900);
+      font-size: 1.2rem;
+    }
+
+    .jejak-note {
+      padding: 12px 14px;
+      font-weight: 700;
+    }
+
+    @media (max-width: 900px) {
+      .jejak-hero .vn-container,
+      .jejak-board {
+        grid-template-columns: 1fr;
+      }
+
+      .jejak-panel {
+        position: static;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .jejak-status {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .jejak-actions {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .jejak-button,
+      .jejak-link,
+      .jejak-hero .btn {
+        width: 100%;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .jejak-hero {
+        padding-block: 30px 24px;
+      }
+
+      .jejak-hero h1 {
+        font-size: clamp(1.8rem, 9vw, 2.55rem);
+        line-height: 1.08;
+      }
+
+      .jejak-hero p {
+        font-size: 1rem;
+      }
+
+      .jejak-hero .vn-actions {
+        display: none;
+      }
+
+      .jejak-mark {
+        display: none;
+      }
+
+      .jejak-section {
+        padding-block: 20px 46px;
+      }
+
+      .jejak-options {
+        grid-template-columns: 1fr;
+      }
+
+      .jejak-play {
+        gap: 12px;
+        padding: 12px;
+      }
+
+      .jejak-stat {
+        padding: 9px;
+      }
+
+      .jejak-card {
+        gap: 12px;
+        padding: 14px;
+        border-radius: 20px;
+      }
+
+      .jejak-option {
+        min-height: 48px;
+        padding: 10px;
+      }
+    }
+  </style>
+</head>
+<body class="vn-page jejak-page">
+  <a class="skip" href="#main">Lewati ke konten</a>
+
+  <main id="main">
+    <section class="jejak-hero vn-page-hero" aria-labelledby="gameTitle">
+      <div class="wrap vn-container">
+        <div>
+          <p class="eyebrow vn-eyebrow">VitaGame</p>
+          <h1 id="gameTitle">Jejak Amanah</h1>
+          <p>Pilih keputusan paling amanah dalam setiap skenario. Edukasi umum bukan diagnosis; cari tenaga profesional bila perlu.</p>
+          <div class="jejak-actions vn-actions">
+            <a class="btn primary" href="#gameArea">Mulai Jejak</a>
+            <a class="btn outline" href="prinsip-amanah.html">Prinsip Amanah</a>
+          </div>
+        </div>
+
+        <div class="jejak-mark" aria-hidden="true">
+          <img src="images/logo-vitanusa-Ai.png" alt="">
+        </div>
+      </div>
+    </section>
+
+    <section class="jejak-section vn-section" id="gameArea">
+      <div class="wrap vn-container">
+        <div class="jejak-board vn-grid">
+          <section class="jejak-stage vn-card" aria-label="Area permainan VitaGame Jejak Amanah">
+            <div class="jejak-play" data-jejak-root>
+              <div class="jejak-status" aria-label="Status permainan">
+                <div class="jejak-stat"><span>Skor</span><strong data-score>0</strong></div>
+                <div class="jejak-stat"><span>Adegan</span><strong data-scene>1/6</strong></div>
+                <div class="jejak-stat"><span>Streak</span><strong data-streak>0</strong></div>
+                <div class="jejak-stat"><span>Benar</span><strong data-correct>0</strong></div>
+              </div>
+
+              <div class="jejak-progress" aria-hidden="true"><span data-progress></span></div>
+
+              <article class="jejak-card vn-card" aria-live="polite">
+                <p class="eyebrow vn-eyebrow" data-category>Skenario</p>
+                <p class="jejak-situation" data-situation>Tekan Mulai Jejak untuk bermain.</p>
+                <h2 class="jejak-scene" data-scene-text></h2>
+                <div class="jejak-actions jejak-card-actions vn-actions">
+                  <button class="jejak-button jejak-button-primary" type="button" data-start>Mulai Jejak</button>
+                  <button class="jejak-button jejak-button-light" type="button" data-next disabled>Adegan Berikutnya</button>
+                  <button class="jejak-button" type="button" data-reset>Ulangi</button>
+                </div>
+                <div class="jejak-options" role="group" aria-label="Pilihan keputusan">
+                  <button class="jejak-option" type="button" data-choice="amanah">Keputusan Amanah</button>
+                  <button class="jejak-option" type="button" data-choice="hati-hati">Hati-hati / Tabayyun</button>
+                  <button class="jejak-option" type="button" data-choice="beresiko">Beresiko</button>
+                </div>
+                <div class="jejak-feedback" data-feedback>
+                  <strong>Siap main?</strong>
+                  Tekan Mulai Jejak dulu. Setelah skenario muncul, pilih keputusan yang paling amanah.
+                </div>
+              </article>
+            </div>
+          </section>
+
+          <aside class="jejak-panel vn-card" aria-label="Panduan VitaGame Jejak Amanah">
+            <h2>Cara Bermain</h2>
+            <p>Setiap skenario menunjukkan situasi. Pilih satu keputusan, lalu lihat konsekuensinya dan keputusan yang amanah.</p>
+            <ul class="jejak-rules">
+              <li><strong>Keputusan Amanah:</strong> sesuai edukasi umum, tabayyun, atau cari tenaga profesional.</li>
+              <li><strong>Hati-hati / Tabayyun:</strong> perlu verifikasi lebih lanjut sebelum dijalankan.</li>
+              <li><strong>Beresiko:</strong> keputusan yang berbahaya atau klaim berlebihan, hindari.</li>
+            </ul>
+            <div class="jejak-result" data-result>
+              <strong data-result-title>Hasil jejak</strong>
+              <p data-result-copy>-</p>
+            </div>
+            <div class="jejak-actions vn-actions">
+              <a class="jejak-link" href="prinsip-amanah.html">Baca Prinsip Amanah</a>
+              <a class="jejak-link" href="vitacheck.html">Mulai VitaCheck</a>
+              <a class="jejak-link" href="articles/index.html">Baca Artikel</a>
+            </div>
+            <div class="jejak-note vn-note">VitaGame Jejak Amanah bersifat edukatif dan bukan diagnosis. Untuk keluhan serius, segera konsultasikan kepada tenaga kesehatan profesional.</div>
+          </aside>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="vn-footer">
+    <div class="wrap vn-container">
+      <h2>VitaNusa AI</h2>
+      <p>Disclaimer: informasi di halaman ini bersifat edukatif dan bukan pengganti konsultasi tenaga kesehatan profesional.</p>
+    </div>
+  </footer>
+
+  <script>
+    (() => {
+      const scenes = [
+        {
+          id: 'budi-darurat',
+          category: 'Kondisi Darurat',
+          situation: 'Budi merasa nyeri dada dan sesak berat sejak tadi pagi. Dia mencari cara mengatasinya di internet.',
+          text: 'Apa keputusan amanah bagi Budi?',
+          choices: [
+            { value: 'amanah', label: 'Segera hubungi tenaga kesehatan atau layanan darurat terdekat.', points: 12, consequence: 'Tepat. Nyeri dada dan sesak berat butuh penanganan profesional segera, bukan tips internet.' },
+            { value: 'hati-hati', label: 'Baca informasi kesehatan dulu, baru ke klinik jika tidak membaik.', points: 5, consequence: 'Hati-hati. Informasi membantu, tapi jangan menunda penanganan keluhan serius.' },
+            { value: 'beresiko', label: 'Ikuti tips internet dan istirahat di rumah.', points: 0, consequence: 'Beresiko. Keluhan serius seperti ini harus ditangani tenaga kesehatan atau layanan darurat.' },
+          ]
+        },
+        {
+          id: 'siti-produk',
+          category: 'Klaim Produk',
+          situation: 'Siti lihat iklan produk yang klaim "100% sembuh kolesterol dalam 3 hari, tanpa efek samping".',
+          text: 'Apa keputusan amanah bagi Siti?',
+          choices: [
+            { value: 'amanah', label: 'Cek izin edar, label, kedaluwarsa, dan tanya dokter sebelum minum.', points: 12, consequence: 'Tepat. Periksa izin resmi dan konsultasi dokter; jangan percaya klaim berlebihan.' },
+            { value: 'hati-hati', label: 'Cari ulasan pengguna lain dulu sebelum memutuskan.', points: 5, consequence: 'Hati-hati. Testimoni bukan bukti klinis. Tetap periksa izin resmi dan konsultasi dokter.' },
+            { value: 'beresiko', label: 'Beli langsung dan minum sebagai pengganti obat.', points: 0, consequence: 'Beresiko. Klaim "100% sembuh tanpa efek samping" adalah klaim berlebihan. Produk bukan jaminan penyembuhan.' },
+          ]
+        },
+        {
+          id: 'andi-obat',
+          category: 'Obat & Suplemen',
+          situation: 'Pak Andi minum obat kolesterol dari dokter. Teman sarankan ganti dengan suplemen "alami" yang lebih aman.',
+          text: 'Apa keputusan amanah bagi Pak Andi?',
+          choices: [
+            { value: 'amanah', label: 'Tetap minum obat dokter dan tanya dokter sebelum mengubah apa pun.', points: 12, consequence: 'Tepat. Jangan berhenti atau ganti obat tanpa nasihat dokter.' },
+            { value: 'hati-hati', label: 'Baca manfaat suplemen di internet dulu.', points: 5, consequence: 'Hati-hati. Informasi adalah edukasi umum, tapi perubahan obat harus melalui dokter.' },
+            { value: 'beresiko', label: 'Segera ganti obat dengan suplemen "alami".', points: 0, consequence: 'Beresiko. Menghentikan obat tanpa nasihat dokter dapat membahayakan kesehatan.' },
+          ]
+        },
+        {
+          id: 'lina-artikel',
+          category: 'Artikel Kesehatan',
+          situation: 'Lina baca artikel kesehatan yang menyebut sumber resmi tentang manfaat pola makan sehat.',
+          text: 'Apa keputusan amanah bagi Lina?',
+          choices: [
+            { value: 'amanah', label: 'Sumber penting, tapi baca konteks dan batas informasi; bukan diagnosis.', points: 12, consequence: 'Tepat. Sumber menambah kepercayaan, tapi konteks dan batas informasi tetap dipahami.' },
+            { value: 'hati-hati', label: 'Percaya seluruh isi artikel karena ada sumber resmi.', points: 5, consequence: 'Hati-hati. Sumber resmi belum berarti semua isi berlaku untuk kondisi pribadi.' },
+            { value: 'beresiko', label: 'Gunakan artikel sebagai pengganti konsultasi dokter untuk keluhan sendiri.', points: 0, consequence: 'Beresiko. Artikel adalah edukasi umum, bukan diagnosis atau pengganti konsultasi profesional.' },
+          ]
+        },
+        {
+          id: 'rina-islami',
+          category: 'Refleksi Islami',
+          situation: 'Rina baca konten refleksi Islami tentang kesabaran saat sakit dan ingin tahu hukum medisnya.',
+          text: 'Apa keputusan amanah bagi Rina?',
+          choices: [
+            { value: 'amanah', label: 'Konten itu refleksi, bukan fatwa final; untuk hukum rinci tanya ustadz atau ulama kompeten.', points: 12, consequence: 'Tepat. Refleksi Islami bukan fatwa final dan bukan nasihat medis resmi.' },
+            { value: 'hati-hati', label: 'Terapkan langsung sebagai pedoman agama dan kesehatan.', points: 5, consequence: 'Hati-hati. Refleksi bukan pengganti fatwa atau diagnosis profesional.' },
+            { value: 'beresiko', label: 'Anggap konten itu fatwa final dan nasihat medis resmi.', points: 0, consequence: 'Beresiko. Konten Islami adalah refleksi, bukan fatwa final atau diagnosis medis.' },
+          ]
+        },
+        {
+          id: 'dedi-kebiasaan',
+          category: 'Kebiasaan Sehat',
+          situation: 'Dedi ingin hidup lebih sehat tapi kesulitan mengubah semua kebiasaan sekaligus.',
+          text: 'Apa keputusan amanah bagi Dedi?',
+          choices: [
+            { value: 'amanah', label: 'Mulai dari satu langkah kecil realistis: air, gerak ringan, tidur teratur.', points: 12, consequence: 'Tepat. Satu langkah kecil lebih mudah dijaga dan aman sebagai awal.' },
+            { value: 'hati-hati', label: 'Ikuti pola diet ekstrem yang janji hasil cepat.', points: 5, consequence: 'Hati-hati. Pola ekstrem janji cepat sering tidak berkelanjutan dan bisa beresiko tanpa pengawasan.' },
+            { value: 'beresiko', label: 'Ganti makan, tidur, dan konsultasi dokter dengan satu suplemen.', points: 0, consequence: 'Beresiko. Suplemen bukan pengganti pola makan, tidur, atau konsultasi tenaga kesehatan.' },
+          ]
+        }
+      ];
+
+      const typeLabels = {
+        amanah: 'Keputusan Amanah',
+        'hati-hati': 'Hati-hati / Tabayyun',
+        beresiko: 'Beresiko'
+      };
+
+      const root = document.querySelector('[data-jejak-root]');
+      if (!root) return;
+
+      const nodes = {
+        score: root.querySelector('[data-score]'),
+        scene: root.querySelector('[data-scene]'),
+        streak: root.querySelector('[data-streak]'),
+        correct: root.querySelector('[data-correct]'),
+        progress: root.querySelector('[data-progress]'),
+        category: root.querySelector('[data-category]'),
+        situation: root.querySelector('[data-situation]'),
+        sceneText: root.querySelector('[data-scene-text]'),
+        feedback: root.querySelector('[data-feedback]'),
+        start: root.querySelector('[data-start]'),
+        next: root.querySelector('[data-next]'),
+        reset: root.querySelector('[data-reset]'),
+        options: Array.from(root.querySelectorAll('[data-choice]')),
+        result: document.querySelector('[data-result]'),
+        resultTitle: document.querySelector('[data-result-title]'),
+        resultCopy: document.querySelector('[data-result-copy]')
+      };
+
+      const state = {
+        deck: [],
+        index: 0,
+        score: 0,
+        streak: 0,
+        correct: 0,
+        answered: false,
+        started: false
+      };
+
+      function shuffle(items) {
+        return [...items].sort(() => Math.random() - 0.5);
+      }
+
+      function startGame() {
+        state.deck = shuffle(scenes);
+        state.index = 0;
+        state.score = 0;
+        state.streak = 0;
+        state.correct = 0;
+        state.answered = false;
+        state.started = true;
+        nodes.result.classList.remove('is-visible');
+        nodes.start.textContent = 'Jejak Berjalan';
+        nodes.start.disabled = true;
+        renderScene();
+      }
+
+      function renderScene() {
+        const scene = state.deck[state.index];
+        state.answered = false;
+        nodes.category.textContent = scene.category;
+        nodes.situation.textContent = scene.situation;
+        nodes.sceneText.textContent = scene.text;
+        nodes.feedback.className = 'jejak-feedback';
+        nodes.feedback.textContent = '';
+        const lead = document.createElement('strong');
+        lead.textContent = 'Pilih keputusanmu.';
+        nodes.feedback.appendChild(lead);
+        const rest = document.createTextNode(' Baca skenario, lalu tentukan keputusan yang paling amanah.');
+        nodes.feedback.appendChild(rest);
+        nodes.next.disabled = true;
+        nodes.options.forEach((button) => {
+          button.disabled = false;
+          button.classList.remove('is-correct', 'is-wrong', 'is-neutral');
+        });
+        updateStats();
+      }
+
+      function updateStats() {
+        const total = state.deck.length || 6;
+        nodes.score.textContent = state.score;
+        nodes.scene.textContent = `${Math.min(state.index + 1, total)}/${total}`;
+        nodes.streak.textContent = state.streak;
+        nodes.correct.textContent = state.correct;
+        nodes.progress.style.width = `${Math.round((state.index / total) * 100)}%`;
+      }
+
+      function setFeedback(isCorrect, type, consequence) {
+        nodes.feedback.className = `jejak-feedback ${isCorrect ? '' : type === 'beresiko' ? 'is-danger' : 'is-neutral'}`;
+        nodes.feedback.textContent = '';
+        const lead = document.createElement('strong');
+        lead.textContent = isCorrect ? 'Tepat.' : type === 'beresiko' ? 'Hindari.' : 'Hati-hati.';
+        nodes.feedback.appendChild(lead);
+        const sep = document.createTextNode(' ');
+        nodes.feedback.appendChild(sep);
+        const typeText = document.createTextNode(`${typeLabels[type]}. `);
+        nodes.feedback.appendChild(typeText);
+        const cons = document.createTextNode(consequence);
+        nodes.feedback.appendChild(cons);
+      }
+
+      function answerChoice(choice) {
+        if (!state.started || state.answered) return;
+        const scene = state.deck[state.index];
+        const picked = scene.choices.find((c) => c.value === choice);
+        const isCorrect = choice === 'amanah';
+        state.answered = true;
+        if (isCorrect) {
+          state.streak += 1;
+          state.correct += 1;
+          state.score += picked.points;
+        } else {
+          state.streak = 0;
+          state.score += picked.points;
+        }
+        setFeedback(isCorrect, picked.value, picked.consequence);
+        nodes.options.forEach((button) => {
+          const value = button.dataset.choice;
+          button.disabled = true;
+          if (value === 'amanah') button.classList.add('is-correct');
+          if (value === choice && !isCorrect) {
+            button.classList.add(value === 'beresiko' ? 'is-wrong' : 'is-neutral');
+          }
+        });
+        nodes.next.disabled = false;
+        updateStats();
+      }
+
+      function nextScene() {
+        if (!state.started || !state.answered) return;
+        state.index += 1;
+        if (state.index >= state.deck.length) {
+          finishGame();
+          return;
+        }
+        renderScene();
+      }
+
+      function finishGame() {
+        nodes.progress.style.width = '100%';
+        nodes.options.forEach((button) => { button.disabled = true; });
+        nodes.next.disabled = true;
+        nodes.start.disabled = false;
+        nodes.start.textContent = 'Main Lagi';
+        state.started = false;
+        const title = getResultTitle();
+        nodes.feedback.className = 'jejak-feedback';
+        nodes.feedback.textContent = '';
+        const lead = document.createElement('strong');
+        lead.textContent = title;
+        nodes.feedback.appendChild(lead);
+        const rest = document.createTextNode(` Skor akhir kamu ${state.score}. Terus tabayyun dan cari tenaga profesional bila perlu.`);
+        nodes.feedback.appendChild(rest);
+        nodes.resultTitle.textContent = title;
+        nodes.resultCopy.textContent = `Kamu membuat ${state.correct} dari ${state.deck.length} keputusan amanah. Skor: ${state.score}.`;
+        nodes.result.classList.add('is-visible');
+      }
+
+      function getResultTitle() {
+        if (state.score >= 60) return 'Pelindung Amanah';
+        if (state.score >= 35) return 'Pemula Tabayyun';
+        return 'Mulai dari Sini';
+      }
+
+      function resetGame() {
+        state.deck = [];
+        state.index = 0;
+        state.score = 0;
+        state.streak = 0;
+        state.correct = 0;
+        state.answered = false;
+        state.started = false;
+        nodes.score.textContent = '0';
+        nodes.scene.textContent = '1/6';
+        nodes.streak.textContent = '0';
+        nodes.correct.textContent = '0';
+        nodes.progress.style.width = '0%';
+        nodes.category.textContent = 'Skenario';
+        nodes.situation.textContent = 'Tekan Mulai Jejak untuk bermain.';
+        nodes.sceneText.textContent = '';
+        nodes.feedback.className = 'jejak-feedback';
+        nodes.feedback.textContent = '';
+        const lead = document.createElement('strong');
+        lead.textContent = 'Siap main?';
+        nodes.feedback.appendChild(lead);
+        const rest = document.createTextNode(' Tekan Mulai Jejak dulu. Setelah skenario muncul, pilih keputusan yang paling amanah.');
+        nodes.feedback.appendChild(rest);
+        nodes.options.forEach((button) => {
+          button.disabled = true;
+          button.classList.remove('is-correct', 'is-wrong', 'is-neutral');
+        });
+        nodes.next.disabled = true;
+        nodes.start.disabled = false;
+        nodes.start.textContent = 'Mulai Jejak';
+        nodes.result.classList.remove('is-visible');
+      }
+
+      nodes.options.forEach((button) => {
+        button.addEventListener('click', () => answerChoice(button.dataset.choice));
+      });
+      nodes.start.addEventListener('click', startGame);
+      nodes.next.addEventListener('click', nextScene);
+      nodes.reset.addEventListener('click', resetGame);
+      resetGame();
+    })();
+  </script>
+  <script type="module">
+    import { initNusaUiShell } from './assets/js/modules/nusa-ui-shell.js?v=20260704-vitanusa-master-map-v1';
+    initNusaUiShell();
+  </script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+# VG002 — VitaGame Jejak Amanah (Game Baru)
+
+**Status:** DONE (implementasi + validasi + self-review selesai; reviewer independen CODE tertunda per catatan di bawah)  
+**Owner:** Kilo  
+**Priority:** P1  
+**Class:** CODE + TEST  
+**Created:** 2026-12-04  
+**Dependency:** none  
+
+## Objective
+
+Buat VitaGame baru yang belum pernah ada di repositori: "Jejak Amanah", sebuah game skenario naratif pilihan & konsekuensi (beda dari vitagame.html yang klasifikasi pernyataan Mitos vs Fakta). Game melatih pengguna untuk membuat keputusan amanah dalam situasi sehari-hari (kesehatan, produk, refleksi Islami), dengan tegas bahwa konten adalah edukasi umum bukan diagnosis, dan mencari tenaga profesional bila perlu.
+
+## Human approval record
+
+**Approval:** TERCATAT  
+**Approver:** user (permintaan langsung via chat: "buatkan aku game yang belum pernah ada", fokus Vita game)  
+**Date/time:** 2026-12-04T00:54:37Z  
+**Approved files/objective:**  
+- `vitagame-jejak-amanah.html` (halaman game baru, production code) — objective: game skenario Jejak Amanah  
+- `tests/vitagame-jejak-amanah.test.mjs` (test baru) — objective: regresi dan keamanan rendering game baru  
+
+Persetujuan ini dicatat sebelum file pertama ditulis, per `.agents/RULES.md` §5.1 dan `.agents/WORKFLOW.md` §4.
+
+## Scope file (eksplisit)
+
+1. `vitagame-jejak-amanah.html` — baru, halaman game mandiri (CSS + JS inline, tidak mengubah file lain).
+2. `tests/vitagame-jejak-amanah.test.mjs` — baru, test regresi dan keamanan rendering.
+
+Tidak menyentuh: `vitagame.html`, halaman publik/layout utama, chat UI Nusa AI, logika VitaCheck, halaman produk/kontak, backend `backend/app/`, Firebase config/rules, service worker, CI workflow, deployment config, manifest dependency.
+
+## Acceptance criteria
+
+- Halaman game mandiri dapat dibuka langsung (self-contained) dan memakai design system yang sama (var(--vn-*), vn-card, vn-section).
+- 6 skenario naratif, masing-masing 1 pilihan amanah, 1 pilihan hati-hati, 1 pilihan beresiko.
+- Satu adegan dapat dijawab sekali; navigasi tidak boleh sebelum menjawab dan setelah selesai.
+- Skor, streak, progres, dan hasil akhir deterministik.
+- Umpan balik rendering via textContent/DOM API; tidak ada innerHTML/insertAdjacentHTML/document.write untuk konten dinamis.
+- Aksesibilitas: skip link, aria-label, role, tombol berlabel, fokus terlihat.
+- Tidak ada klaim diagnosis, produk/jaminan penyembuhan, atau status halal tersirat.
+- Test baru lulus; tidak ada regresi pada test lama yang relevan.
+
+## Validasi
+
+- `node --test tests/vitagame-jejak-amanah.test.mjs`
+- `npm run build`
+- `python scripts/check_suspicious_unicode.py`
+- `git diff --check` (pada file milik task ini saja)
+- Tinjau diff penuh untuk scope, sink HTML yang tidak aman, klaim medis, aksesibilitas.
+
+## Review checklist (self-review; CODE membutuhkan reviewer terpisah)
+
+- [ ] Scope cocok persis dengan dua file di atas; tidak ada file asing.
+- [ ] Test menangani transisi state dan regresi rendering aman.
+- [ ] Tidak ada klaim kesehatan yang tidak didukung / overconfident.
+- [ ] Aksesibilitas dan layout seluler diperiksa.
+- [ ] Semua perintah validasi dan hasil dicatat.
+- [ ] Catatan: kelas CODE memerlukan reviewer terpisah per `.agents/AGENTS.md` §2; dalam sesi solo ini tersedia self-review dan validasi, reviewer independen PASS masih tertunda persetujuan manusia.
+
+## Outcome log
+
+- 2026-12-04: Buat `vitagame-jejak-amanah.html` (game skenario Jejak Amanah, 6 skenario, satu pilihan amanah per skenario, tanpa innerHTML/insertAdjacentHTML/document.write, aksesibilitas lengkap).
+- 2026-12-04: Buat `tests/vitagame-jejak-amanah.test.mjs` (8/8 lulus).
+- Validasi: `node --test tests/vitagame-jejak-amanah.test.mjs` → 8/8 PASS; `npm run build` → ✓ built; `python scripts/check_suspicious_unicode.py` → lulus; `git diff --check` → exit 0.
+- Self-review checklist (AGENTS.md §7): scope cocok 3 file baru, tidak ada file asing, test menangani transisi state dan rendering aman, tidak ada klaim diagnosis/jaminan penyembuhan, aksesibilitas & seluler diperiksa, hasil validasi dicatat.
+- Catatan governance: kelas CODE memerlukan reviewer terpisah per `.agents/AGENTS.md` §2. Sesi solo ini tidak memiliki reviewer independen, sehingga formal PASS reviewer CODE tertunda persetujuan manusia/independen. Commit dilakukan atas persetujuan eksplisit user (tercatat di atas).
