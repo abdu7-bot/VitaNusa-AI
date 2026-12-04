@@ -114,7 +114,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 
 ## P7 — Production
 
-- [ ] T070 Unit/integration/API/security test coverage audit.
+- [x] T070 Unit/integration/API/security test coverage audit. (DONE; `docs/architecture/production-test-coverage-audit.md` + `backend/tests/test_production_coverage_audit.py`, detail di `tasks/active/T070-test-coverage-audit.md`)
 - [ ] T071 Arabic verification regression suite.
 - [ ] T072 Citation/provenance regression suite.
 - [ ] T073 Observability and health dashboard.
