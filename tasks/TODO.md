@@ -76,7 +76,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 - [x] T030 Audit pipeline ingestion yang sudah ada. (DONE; `docs/architecture/knowledge-ingestion-audit.md`, detail di `tasks/active/T030-audit-ingestion-pipeline.md`)
 - [x] T031 Tetapkan schema metadata sumber. (DONE; `backend/app/knowledge/schema.py` + `backend/tests/test_knowledge_schema.py`, detail di `tasks/active/T031-source-metadata-schema.md`)
 - [x] T032 Implementasikan provenance per chunk. (DONE; `backend/app/knowledge/provenance.py` + `backend/tests/test_knowledge_provenance.py`, detail di `tasks/active/T032-chunk-provenance.md`)
-- [ ] T033 Implementasikan deduplication.
+- [x] T033 Implementasikan deduplication. (DONE; `backend/app/knowledge/dedup.py` + `backend/tests/test_knowledge_dedup.py`, detail di `tasks/active/T033-knowledge-deduplication.md`)
 - [ ] T034 Implementasikan structured chunking.
 - [ ] T035 Implementasikan hybrid retrieval.
 
