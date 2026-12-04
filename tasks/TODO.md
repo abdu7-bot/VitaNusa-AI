@@ -132,6 +132,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 - [x] T089 Perbaiki kontrak `capabilities` vs `runtime` pada `/health/dashboard` agar `localEmbeddingsConfigured` berada di `runtime` dan seluruh suite E2E backend lulus. (DONE; `backend/app/observability.py`, `backend/tests/test_observability_dashboard.py`, detail di `tasks/active/T089-observability-capabilities-contract-fix.md`)
 - [x] T090 Tuntaskan seluruh blocker CI GitHub Actions: selaraskan status `VG001` DONE + `test_task_state_parser.py`, lengkapi `linux-x64` optional deps di `package-lock.json`, serta tambahkan guard `corpus_test_helpers.py` pada 19 test korpus 160MB agar bersih di CI tanpa skip lokal. (DONE; detail di `tasks/active/T090-ci-green-lockfile-vg001-and-corpus-test-guards.md`)
 - [x] T091 Selesaikan & gabungkan pekerjaan agen concurrent (`VG002` Jejak Amanah v3 8 bab / 24 skenario, engine v3, GDD `docs/game-design/gut-quest-gdd.md` selaras anti-dark-pattern, serta entrypoint Vite `games`/`vitagame`/`vitagame-jejak-amanah`) ke `origin/main`. (DONE; detail di `tasks/active/T091-complete-vitagame-jejak-amanah-and-gdd-merge.md`)
+- [x] T092 Tutup dua identity debt overdue (`debt-20261202-001`, `debt-20261202-002`) via dual-signoff terotorisasi pemilik repo & verifikasi CI governance hijau penuh + instalasi Java 21 lokal untuk `test:firestore-rules`. (DONE; `tasks/audit/identity-debt.jsonl`, detail di `tasks/active/T092-close-overdue-identity-debts.md`)
 
 ## Autonomous completion rule
 
