@@ -134,6 +134,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 - [x] T091 Selesaikan & gabungkan pekerjaan agen concurrent (`VG002` Jejak Amanah v3 8 bab / 24 skenario, engine v3, GDD `docs/game-design/gut-quest-gdd.md` selaras anti-dark-pattern, serta entrypoint Vite `games`/`vitagame`/`vitagame-jejak-amanah`) ke `origin/main`. (DONE; detail di `tasks/active/T091-complete-vitagame-jejak-amanah-and-gdd-merge.md`)
 - [x] T092 Tutup dua identity debt overdue (`debt-20261202-001`, `debt-20261202-002`) via dual-signoff terotorisasi pemilik repo & verifikasi CI governance hijau penuh + instalasi Java 21 lokal untuk `test:firestore-rules`. (DONE; `tasks/audit/identity-debt.jsonl`, detail di `tasks/active/T092-close-overdue-identity-debts.md`)
 - [x] T093 Tingkatkan kecerdasan VitaNusa AI end-to-end: resolver tindak lanjut multi-giliran aman, riwayat LLM terstruktur, grounding RAG & `followUpPrompts`, serta UI dalil RTL/rujukan/chip interaktif bebas `innerHTML`. (DONE; detail di `tasks/active/T093-deep-intelligence-contextual-rag-and-rich-chat-ui.md`)
+- [x] T094 Hardening menyeluruh keamanan transport SSE (whitelist frame, `sanitize_sse_delta`, `streamId`+`seq`, proteksi replay `Last-Event-ID`, validator klien `validateSseDeltaEvent`) dan perlindungan indirect prompt injection RAG/riwayat LLM/P6 gate. (DONE; detail di `tasks/active/T094-sse-transport-and-indirect-injection-hardening.md`)
 
 ## Autonomous completion rule
 

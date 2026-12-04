@@ -193,6 +193,11 @@ function appendKnowledgeDetail(container, html) {
   container.append(detail);
 }
 
+const MAX_CLIENT_SSE_DELTA_LEN = 512;
+const MAX_CLIENT_SSE_TOTAL_LEN = 24000;
+const SSE_RESERVED_LINE_PATTERN = /(?:^|[\r\n])\s*(?:data:|event:|id:|retry:)/i;
+const FORBIDDEN_SSE_CONTROL_PATTERN = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/;
+
 export function parseSseChunk(rawChunk) {
   const text = String(rawChunk || '').replace(/\r\n/g, '\n');
   const blocks = text.split('\n\n');
@@ -202,9 +207,12 @@ export function parseSseChunk(rawChunk) {
   for (const block of blocks) {
     if (!block.trim()) continue;
     let eventName = 'message';
+    let eventId = '';
     const dataLines = [];
     for (const line of block.split('\n')) {
-      if (line.startsWith('event:')) {
+      if (line.startsWith('id:')) {
+        eventId = line.slice(3).trim();
+      } else if (line.startsWith('event:')) {
         eventName = line.slice(6).trim();
       } else if (line.startsWith('data:')) {
         dataLines.push(line.slice(5).trim());
@@ -213,13 +221,62 @@ export function parseSseChunk(rawChunk) {
     if (!dataLines.length) continue;
     const rawData = dataLines.join('\n');
     try {
-      events.push({ event: eventName, data: JSON.parse(rawData) });
+      events.push({ event: eventName, id: eventId, data: JSON.parse(rawData) });
     } catch {
-      events.push({ event: eventName, data: rawData });
+      events.push({ event: eventName, id: eventId, data: rawData });
     }
   }
 
   return { events, rest };
+}
+
+export function validateSseDeltaEvent(eventItem, state = {}) {
+  const payload = eventItem?.data;
+  if (!payload || typeof payload !== 'object' || typeof payload.delta !== 'string' || !payload.delta) {
+    return { valid: false, reason: 'invalid_payload' };
+  }
+  const delta = payload.delta;
+  if (delta.length > MAX_CLIENT_SSE_DELTA_LEN) {
+    return { valid: false, reason: 'delta_too_large' };
+  }
+  if (delta.includes('\r') || FORBIDDEN_SSE_CONTROL_PATTERN.test(delta)) {
+    return { valid: false, reason: 'forbidden_control_char' };
+  }
+  if (SSE_RESERVED_LINE_PATTERN.test(delta)) {
+    return { valid: false, reason: 'reserved_sse_field' };
+  }
+  const nextTotalLength = (state.totalLength || 0) + delta.length;
+  if (nextTotalLength > MAX_CLIENT_SSE_TOTAL_LEN) {
+    return { valid: false, reason: 'total_length_exceeded' };
+  }
+
+  const rawSeq = payload.seq !== undefined ? payload.seq : (eventItem?.id ? Number(eventItem.id) : undefined);
+  let nextSeq = state.lastSeq || 0;
+  if (rawSeq !== undefined && rawSeq !== '') {
+    if (!Number.isInteger(rawSeq) || rawSeq < 1 || rawSeq !== nextSeq + 1) {
+      return { valid: false, reason: 'invalid_sequence' };
+    }
+    nextSeq = rawSeq;
+  } else {
+    nextSeq += 1;
+  }
+
+  let nextStreamId = state.streamId || null;
+  if (payload.streamId !== undefined && payload.streamId !== null && payload.streamId !== '') {
+    const incomingStreamId = String(payload.streamId);
+    if (nextStreamId && incomingStreamId !== nextStreamId) {
+      return { valid: false, reason: 'stream_id_mismatch' };
+    }
+    nextStreamId = incomingStreamId;
+  }
+
+  return {
+    valid: true,
+    delta,
+    nextSeq,
+    streamId: nextStreamId,
+    totalLength: nextTotalLength,
+  };
 }
 
 function createVerificationSummaryElement(summary, doc) {
@@ -1088,6 +1145,36 @@ async function getNusaBackendReplyStream(question, { onStatus = () => {}, onDelt
       let buffer = '';
       let donePayload = null;
       let streamedText = '';
+      const streamGuard = { lastSeq: 0, streamId: null, totalLength: 0 };
+
+      const consumeSseEvents = async (events) => {
+        for (const item of events) {
+          if (item.event === 'status') {
+            if (item.data?.streamId && !streamGuard.streamId) {
+              streamGuard.streamId = String(item.data.streamId);
+            }
+            if (item.data?.message) {
+              onStatus(item.data.message);
+            }
+          } else if (item.event === 'error') {
+            await reader.cancel().catch(() => {});
+            throw new Error(`Backend SSE error event: ${item.data?.code || 'unknown'}`);
+          } else if (item.event === 'delta') {
+            const check = validateSseDeltaEvent(item, streamGuard);
+            if (!check.valid) {
+              await reader.cancel().catch(() => {});
+              throw new Error(`Invalid SSE delta: ${check.reason}`);
+            }
+            streamGuard.lastSeq = check.nextSeq;
+            streamGuard.streamId = check.streamId;
+            streamGuard.totalLength = check.totalLength;
+            streamedText += check.delta;
+            onDelta(check.delta);
+          } else if (item.event === 'done' && item.data) {
+            donePayload = item.data;
+          }
+        }
+      };
 
       while (true) {
         if (signal?.aborted) {
@@ -1099,31 +1186,12 @@ async function getNusaBackendReplyStream(question, { onStatus = () => {}, onDelt
         buffer += decoder.decode(value, { stream: true });
         const parsed = parseSseChunk(buffer);
         buffer = parsed.rest;
-
-        for (const item of parsed.events) {
-          if (item.event === 'status' && item.data?.message) {
-            onStatus(item.data.message);
-          } else if (item.event === 'delta' && item.data?.delta) {
-            streamedText += item.data.delta;
-            onDelta(item.data.delta);
-          } else if (item.event === 'done' && item.data) {
-            donePayload = item.data;
-          }
-        }
+        await consumeSseEvents(parsed.events);
       }
 
       if (buffer.trim()) {
         const flushed = parseSseChunk(`${buffer}\n\n`);
-        for (const item of flushed.events) {
-          if (item.event === 'status' && item.data?.message) {
-            onStatus(item.data.message);
-          } else if (item.event === 'delta' && item.data?.delta) {
-            streamedText += item.data.delta;
-            onDelta(item.data.delta);
-          } else if (item.event === 'done' && item.data) {
-            donePayload = item.data;
-          }
-        }
+        await consumeSseEvents(flushed.events);
       }
 
       const finalData = donePayload || { intent: 'answer', answer: streamedText };

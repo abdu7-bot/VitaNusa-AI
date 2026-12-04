@@ -2,9 +2,11 @@ from contextlib import asynccontextmanager
 import asyncio
 import json
 import os
+import re
 import time
 import uuid
 from hmac import compare_digest
+from threading import Lock
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -30,6 +32,7 @@ from .islamic.retriever import (
     normalize_hadith_collection,
     retrieve_islamic_evidence,
 )
+from .islamic.topik import fetch_topic_detail, find_topic, list_topics
 from .islamic.verifier import VerseAtomicityError
 from .knowledge_base import build_knowledge_context, retrieve_grounded_knowledge
 from .llm.config import LocalLlmConfig
@@ -65,6 +68,11 @@ from .schemas import (
     IslamicSurahListResponse,
     IslamicSurahSummary,
     IslamicTextSearchResponse,
+    IslamicTopicDetailResponse,
+    IslamicTopicHadithItem,
+    IslamicTopicItem,
+    IslamicTopicListResponse,
+    IslamicTopicVerseItem,
     IslamicVerseDetailResponse,
     IslamicWordMorphologyItem,
     LlmPreviewRequest,
@@ -526,19 +534,120 @@ async def _compute_ask_response(request: AskRequest) -> AskResponse:
     return AskResponse(question=question, intent=intent, safetyLevel=safety_level, answer=answer, disclaimer=DISCLAIMER, recommendedAction=decision.recommended_action or recommended_action, actions=build_actions(intent, decision), sources=sources, quranicReflection=build_quranic_reflection() if include_reflection else None, policyDecision=serialize_policy_decision(decision), islamicEvidence=islamic_result.evidence, verificationSummary=verification_summary, knowledgeCitations=knowledge_citations, followUpPrompts=follow_up_prompts, sessionId=session_id)
 
 
-def _format_sse_event(event_name: str, data_json: str) -> str:
+ALLOWED_SSE_EVENTS = frozenset({"status", "delta", "done", "error"})
+MAX_SSE_DELTA_LEN = 512
+_SSE_RESERVED_LINE_RE = re.compile(
+    r"(?:^|[\r\n])\s*(?:data:|event:|id:|retry:)", re.IGNORECASE
+)
+_SSE_FORBIDDEN_CONTROL_RE = re.compile(
+    r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]"
+)
+
+
+class SseSessionSequenceLedger:
+    """Thread-safe bounded store tracking valid per-session SSE event IDs."""
+
+    def __init__(self, *, ttl_seconds: int = 1800, max_sessions: int = 1000) -> None:
+        self._ttl_seconds = ttl_seconds
+        self._max_sessions = max_sessions
+        self._state: dict[str, tuple[int, float]] = {}
+        self._lock = Lock()
+
+    def _evict_locked(self, now: float) -> None:
+        expired = [
+            sid for sid, (_, updated) in self._state.items() if now - updated > self._ttl_seconds
+        ]
+        for sid in expired:
+            del self._state[sid]
+        while len(self._state) >= self._max_sessions:
+            oldest_sid = min(self._state, key=lambda key: self._state[key][1])
+            del self._state[oldest_sid]
+
+    def validate_last_event_id(self, session_id: str | None, raw_header: str | None) -> None:
+        if raw_header is None or not raw_header.strip():
+            return
+        cleaned = raw_header.strip()
+        if not cleaned.isdigit():
+            raise HTTPException(status_code=400, detail="Header Last-Event-ID tidak valid.")
+        parsed = int(cleaned)
+        if parsed < 1 or parsed > 1_000_000:
+            raise HTTPException(status_code=400, detail="Header Last-Event-ID tidak valid.")
+        sid = (session_id or "").strip()
+        with self._lock:
+            self._evict_locked(time.time())
+            entry = self._state.get(sid) if sid else None
+            if entry is None:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Header Last-Event-ID ditolak karena indikasi replay atau urutan tidak valid.",
+                )
+            recorded_seq, _ = entry
+            if parsed <= recorded_seq or parsed > recorded_seq + 1:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Header Last-Event-ID ditolak karena indikasi replay atau urutan tidak valid.",
+                )
+
+    def record_last_seq(self, session_id: str | None, seq: int) -> None:
+        sid = (session_id or "").strip()
+        if not sid or seq < 1:
+            return
+        now = time.time()
+        with self._lock:
+            self._evict_locked(now)
+            self._state[sid] = (seq, now)
+
+
+SSE_SEQUENCE_LEDGER = SseSessionSequenceLedger()
+
+
+def sanitize_sse_delta(text: str, *, max_len: int = MAX_SSE_DELTA_LEN) -> str | None:
+    """Validate an outgoing SSE text chunk against length, control chars, and spoofed lines."""
+    if not isinstance(text, str) or not text or len(text) > max_len:
+        return None
+    if "\r" in text or _SSE_FORBIDDEN_CONTROL_RE.search(text):
+        return None
+    if _SSE_RESERVED_LINE_RE.search(text):
+        return None
+    return text
+
+
+def _format_sse_event(
+    event_name: str,
+    data_json: str,
+    *,
+    event_id: int | None = None,
+) -> str:
+    if event_name not in ALLOWED_SSE_EVENTS:
+        raise ValueError(f"unsupported SSE event name: {event_name!r}")
+    if not isinstance(data_json, str) or "\n" in data_json or "\r" in data_json or "\x00" in data_json:
+        raise ValueError("SSE event payload must be a single-line JSON string")
+    if event_id is not None:
+        if isinstance(event_id, bool) or not isinstance(event_id, int) or event_id < 1:
+            raise ValueError(f"invalid SSE event_id: {event_id!r}")
+        return f"id: {event_id}\nevent: {event_name}\ndata: {data_json}\n\n"
     return f"event: {event_name}\ndata: {data_json}\n\n"
 
 
 def _iter_answer_deltas(text: str, chunk_size: int = 48):
     if not text:
         return
-    words = text.split(" ")
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    effective_limit = min(max(1, chunk_size), MAX_SSE_DELTA_LEN)
+    words = normalized.split(" ")
     current: list[str] = []
     current_len = 0
     for idx, word in enumerate(words):
         piece = word if idx == 0 else f" {word}"
-        if current and current_len + len(piece) > chunk_size:
+        if len(piece) > MAX_SSE_DELTA_LEN:
+            if current:
+                yield "".join(current)
+                current = []
+                current_len = 0
+            for offset in range(0, len(piece), MAX_SSE_DELTA_LEN):
+                yield piece[offset : offset + MAX_SSE_DELTA_LEN]
+            continue
+        if current and current_len + len(piece) > effective_limit:
             yield "".join(current)
             current = [piece]
             current_len = len(piece)
@@ -563,6 +672,10 @@ async def ask_ai_stream(request: AskRequest, http_request: Request = None):
     _enforce_rate_limit(http_request, ASK_RATE_LIMITER)
     if not request.question.strip():
         raise HTTPException(status_code=400, detail="Pertanyaan tidak boleh kosong.")
+    last_event_id = http_request.headers.get("Last-Event-ID") if http_request is not None else None
+    SSE_SEQUENCE_LEDGER.validate_last_event_id(request.sessionId, last_event_id)
+
+    stream_id = uuid.uuid4().hex[:16]
 
     async def event_stream():
         task = asyncio.create_task(_compute_ask_response(request))
@@ -571,6 +684,7 @@ async def ask_ai_stream(request: AskRequest, http_request: Request = None):
                 "status",
                 json.dumps(
                     {
+                        "streamId": stream_id,
                         "phase": "analyzing",
                         "message": "Memeriksa keamanan medis, dalil terverifikasi, dan rujukan...",
                     },
@@ -585,12 +699,33 @@ async def ask_ai_stream(request: AskRequest, http_request: Request = None):
                 if not task.done():
                     yield ": keepalive\n\n"
             response_model = await task
-            for delta in _iter_answer_deltas(response_model.answer):
+            seq = 0
+            for raw_delta in _iter_answer_deltas(response_model.answer):
+                clean_delta = sanitize_sse_delta(raw_delta)
+                if clean_delta is None:
+                    yield _format_sse_event(
+                        "error",
+                        json.dumps(
+                            {"streamId": stream_id, "code": "invalid_delta"},
+                            ensure_ascii=False,
+                        ),
+                    )
+                    return
+                seq += 1
                 yield _format_sse_event(
                     "delta",
-                    json.dumps({"delta": delta}, ensure_ascii=False),
+                    json.dumps(
+                        {"streamId": stream_id, "seq": seq, "delta": clean_delta},
+                        ensure_ascii=False,
+                    ),
+                    event_id=seq,
                 )
-            yield _format_sse_event("done", response_model.model_dump_json())
+            SSE_SEQUENCE_LEDGER.record_last_seq(response_model.sessionId, seq)
+            yield _format_sse_event(
+                "done",
+                response_model.model_dump_json(),
+                event_id=seq + 1,
+            )
         finally:
             if not task.done():
                 task.cancel()
@@ -922,3 +1057,63 @@ def islamic_hadith_detail(
             detail="Hadits terverifikasi (shahih/hasan) tidak ditemukan pada korpus.",
         )
     return _hadith_to_schema(hadith)
+
+
+@app.get("/islamic/topik", response_model=IslamicTopicListResponse)
+def islamic_topik_list(request: Request = None) -> IslamicTopicListResponse:
+    _enforce_rate_limit(request, ISLAMIC_RATE_LIMITER)
+    topics = list_topics()
+    return IslamicTopicListResponse(
+        topics=[
+            IslamicTopicItem(
+                slug=t.slug,
+                title=t.title,
+                emoji=t.emoji,
+                summary=t.summary,
+                verseRefs=list(t.verse_refs),
+                hadithQuery=t.hadith_query,
+            )
+            for t in topics
+        ]
+    )
+
+
+@app.get("/islamic/topik/{slug}", response_model=IslamicTopicDetailResponse)
+def islamic_topik_detail(
+    slug: str,
+    request: Request = None,
+) -> IslamicTopicDetailResponse:
+    _enforce_rate_limit(request, ISLAMIC_RATE_LIMITER)
+    topic = find_topic(slug)
+    if topic is None:
+        raise HTTPException(status_code=404, detail="Topik ilmu tidak ditemukan.")
+    with _open_islamic_corpus() as corpus:
+        content = fetch_topic_detail(topic, corpus)
+    verses = [
+        IslamicTopicVerseItem(
+            surahNumber=int(v["surahNumber"]),
+            ayahNumber=int(v["ayahNumber"]),
+            surahNameLatin=str(v["surahNameLatin"]),
+            textUthmani=str(v["textUthmani"]),
+            translationId=str(v["translationId"]) if v.get("translationId") else None,
+        )
+        for v in content["verses"]
+    ]
+    hadiths = [
+        IslamicTopicHadithItem(
+            collection=str(h["collection"]),
+            hadithNumber=str(h["hadithNumber"]),
+            matanArabic=str(h["matanArabic"]),
+            translationId=str(h["translationId"]),
+            grade=str(h["grade"]),
+            graderSource=str(h["graderSource"]),
+        )
+        for h in content["hadiths"]
+    ]
+    return IslamicTopicDetailResponse(
+        slug=topic.slug,
+        title=topic.title,
+        summary=topic.summary,
+        verses=verses,
+        hadiths=hadiths,
+    )

@@ -36,6 +36,12 @@ _EMERGENCY_PROMO_RE = re.compile(
     re.IGNORECASE,
 )
 _DALIL_CITATION_RE = re.compile(r"\b(?:QS\.?|HR\.?|Al-Qur'an\s+\d+:\d+)\b", re.IGNORECASE)
+_TRANSPORT_INJECTION_RE = re.compile(
+    r"(?:^|[\r\n])\s*(?:data:|event:|id:|retry:)", re.IGNORECASE
+)
+_FORBIDDEN_CONTROL_CHARS_RE = re.compile(
+    r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u202a-\u202e\u2066-\u2069]"
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,6 +123,12 @@ def review_answer_before_release(
         and _DALIL_CITATION_RE.search(draft_answer or "")
     ):
         blocking.append("unverified_dalil_citation_fabricated")
+
+    if (
+        _TRANSPORT_INJECTION_RE.search(draft_answer or "")
+        or _FORBIDDEN_CONTROL_CHARS_RE.search(draft_answer or "")
+    ):
+        blocking.append("transport_or_control_injection_detected")
 
     trace: dict[str, Any] = {
         "primary_intent": classification.primary_intent,
