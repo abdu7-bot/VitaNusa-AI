@@ -741,6 +741,14 @@
           <button class="jejak-button" type="button" data-setting-save>ON</button>
         </div>
         <button class="jejak-button" type="button" data-reset-progress style="width:100%; background:#fff4f4; border-color:#e3aaa0; color:#9f2f2f">🗑 Hapus semua progres tersimpan</button>
+        <div class="jejak-setting" style="margin-top:8px">
+          <label>Ekspor progres ke berkas</label>
+          <button class="jejak-button" type="button" data-export-progress style="width:100%; background:#f0fdf4; border-color:#45a86d; color:#14532d">⬇ Ekspor</button>
+        </div>
+        <div class="jejak-setting" style="margin-top:8px">
+          <label>Impor progres dari berkas</label>
+          <input type="file" data-import-progress accept=".json" style="width:100%; margin-top:4px; padding:6px; border:1px solid var(--vn-line); border-radius:10px; background:#fff; font:inherit;">
+        </div>
       </div>
       <div class="jejak-actions" style="justify-content:flex-end; margin-top:12px">
         <button class="jejak-button jejak-button-light" type="button" data-modal-close>Tutup</button>
@@ -807,13 +815,9 @@
         button: () => playTone('square', 500, .05, .03),
       };
 
-      /* ---------- Constants / data ---------- */
-      const STORAGE_KEY = 'vitanusa:jejak-amanah:v1';
-      const DIFFICULTY = {
-        easy:   { label: 'Mudah', timeLimit: 9999, multiplier: 1.0,   streakBonus: 2 },
-        medium: { label: 'Sedang', timeLimit: 20, multiplier: 1.2,   streakBonus: 3 },
-        hard:   { label: 'Sulit', timeLimit: 12, multiplier: 1.5,   streakBonus: 5 },
-      };
+      /* ---------- Engine (foundation layer) ---------- */
+      import { GameEngine } from './assets/js/modules/jejak-game-engine.js?v=20260704-vitanusa-master-map-v1';
+      const engine = new GameEngine({ chapters });
 
       const chapters = [
         {
@@ -943,6 +947,80 @@
               ]
             }
           ]
+        },
+        {
+          id: 'bab5',
+          title: 'Bab 5 — Obat & Suplemen Detail',
+          lockReason: 'Selesaikan Bab 4.',
+          scenes: [
+            {
+              id: 's11', category: 'Obat & Suplemen',
+              situation: 'Rina minum antibiotik untuk infeksi tenggorokan. Setelah tiga hari sudah membaik, ada sisa obat lagi. Teman sarankan habiskan sampai habis.',
+              text: 'Apa keputusan amanah bagi Rina?',
+              choices: [
+                { value: 'amanah', label: 'Ikuti aturan pakai obat sesuai resep dokter sampai habis, jangan berhenti setengah jalan.', points: 12, consequence: 'Tepat. Menghentikan antibiotik setengah jalan bisa menyebabkan resistensi obat.' },
+                { value: 'hati-hati', label: 'Berhenti minum karena sudah baik, simpan sisa obat untuk kemudian.', points: 4, consequence: 'Hati-hati. Mengobati tidak tuntas menimbulkan risiko resistensi antibiotik.' },
+                { value: 'beresiko', label: 'Berikan sisa obat kepada saudara yang gejalanya sama.', points: 0, consequence: 'Beresiko. Obat resep tidak boleh dibagikan; gejala sama tidak berarti penyebab sama.' },
+              ]
+            },
+            {
+              id: 's12', category: 'Obat & Suplemen',
+              situation: 'Iklan media sosial mempromosikan obat paten “sembuh semua penyakit” tanpa izin edar dari badan pengawas obat dan makanan.',
+              text: 'Apa keputusan amanah bagi Anda?',
+              choices: [
+                { value: 'amanah', label: 'Jangan beli atau minum. Cek izin edar di situs resmi badan pengawas obat dan makanan.', points: 12, consequence: 'Tepat. Produk tanpa izin edar tidak terjamin keamanan dan kualitasnya.' },
+                { value: 'hati-hati', label: 'Cari ulasan pembeli di media sosial sebelum memutuskan.', points: 4, consequence: 'Hati-hati. Ulasan pembeli bukan pengganti uji klinis dan izin resmi.' },
+                { value: 'beresiko', label: 'Beli langsung sebagai alternatif obat yang sudah diminum.', points: 0, consequence: 'Beresiko. Obat tanpa izin edar bisa berbahaya dan tidak terdiverifikasi.' },
+              ]
+            },
+            {
+              id: 's13', category: 'Obat & Suplemen',
+              situation: 'Anda merasa sakit kepala seperti yang dialami teman. Teman menawarkan sisa obat sakit kepalanya.',
+              text: 'Apa keputusan amanah bagi Anda?',
+              choices: [
+                { value: 'amanah', label: 'Tolak dan konsultasikan ke dokter atau apoteker untuk obat yang sesuai dengan kondisi Anda.', points: 12, consequence: 'Tepat. Obat harus disesuaikan dengan kondisi, riwayat, dan alergi masing-masing.' },
+                { value: 'hati-hati', label: 'Minum obat teman dalam jumlah sedikit dulu.', points: 4, consequence: 'Hati-hati. Mengonsumsi obat orang lain tanpa usulan medis berisiko efek samping.' },
+                { value: 'beresiko', label: 'Minum obat teman secepatnya agar sakit kepala segera hilang.', points: 0, consequence: 'Beresiko. Obat bukan barang serbaguna yang bisa dibagikan sembarangan.' },
+              ]
+            }
+          ]
+        },
+        {
+          id: 'bab6',
+          title: 'Bab 6 — Kesehatan Mental & Emosional',
+          lockReason: 'Selesaikan Bab 5.',
+          scenes: [
+            {
+              id: 's14', category: 'Kesehatan Mental',
+              situation: 'Anda merasa stres berat dari kerja dan sulit tidur. Seorang kenalan menawarkan obat tidur tanpa resep.',
+              text: 'Apa keputusan amanah bagi Anda?',
+              choices: [
+                { value: 'amanah', label: 'Tolak dan konsultasikan ke dokter atau psikolog untuk penanganan yang tepat.', points: 12, consequence: 'Tepat. Obat tidur tanpa pengawasan medis berisiko ketergantungan dan efek samping.' },
+                { value: 'hati-hati', label: 'Coba teknik relaksasi dan higiene tidur dulu sebelum memutuskan.', points: 5, consequence: 'Hati-hati. Pendekatan non-obat adalah awal yang aman, tapi konsultasi tetap disarankan.' },
+                { value: 'beresiko', label: 'Minum obat tidur teman agar segera tertidur nyenyak.', points: 0, consequence: 'Beresiko. Mengonsumsi obat tidur tanpa resep berbahaya dan bisa ketergantungan.' },
+              ]
+            },
+            {
+              id: 's15', category: 'Kesehatan Mental',
+              situation: 'Anda merasa cemas dan down. Dapat rekomendasi layanan konseling online dari akun tanpa kredensial terverifikasi.',
+              text: 'Apa keputusan amanah bagi Anda?',
+              choices: [
+                { value: 'amanah', label: 'Cari konseling dari tenaga psikolog atau psikiater terlisensi melalui institusi resmi.', points: 12, consequence: 'Tepat. Kredensial terverifikasi memastikan layanan konseling aman dan profesional.' },
+                { value: 'hati-hati', label: 'Baca artikel kesehatan mental terlebih dahulu sebelum memilih layanan.', points: 5, consequence: 'Hati-hati. Edukasi adalah langkah awal, tapi penanganan membutuhkan profesional terlisensi.' },
+                { value: 'beresiko', label: 'Ikuti saran konseling dari akun tanpa kredensial sebagai pengganti perawatan.', points: 0, consequence: 'Beresiko. Konseling tanpa kredensial tidak terjamin kualitas dan keamanannya.' },
+              ]
+            },
+            {
+              id: 's16', category: 'Kesehatan Mental',
+              situation: 'Sosial media menampilkan obat herbal yang janji “sembuhkan depresi dalam satu minggu” tanpa bukti klinis.',
+              text: 'Apa keputusan amanah bagi Anda?',
+              choices: [
+                { value: 'amanah', label: 'Jangan percaya klaim serangga. Konsultasikan ke psikiater untuk penanganan depresi yang tepat.', points: 12, consequence: 'Tepat. Depresi memerlukan diagnosis dan penanganan profesional, bukan obat herbal janji manis.' },
+                { value: 'hati-hati', label: 'Cari informasi lebih lanjut tentang obat herbal sebelum memutuskan.', points: 4, consequence: 'Hati-hati. Mencari informasi baik, tapi jangan mengganti perawatan profesional dengan janji tidak terverifikasi.' },
+                { value: 'beresiko', label: 'Ganti obat resepsi dengan obat herbal janji sembuh cepat.', points: 0, consequence: 'Beresiko. Mengganti pengobatan depresi dengan produk tidak teruji sangat berbahaya.' },
+              ]
+            }
+          ]
         }
       ];
 
@@ -952,6 +1030,8 @@
         { id: 'perfect1',icon: '💯', title: 'Bab Sempurna',     desc: 'Selesaikan Bab 1 dengan semua benar.', test: (g) => (g.chapterScores['bab1']||0) === (g.chapterTotal['bab1']||0) && (g.chapterTotal['bab1']||0) > 0 },
         { id: 'all',     icon: '🏆', title: 'Penjaga Amanah',   desc: 'Selesaikan semua bab.', test: (g) => g.chaptersUnlocked >= chapters.length },
         { id: 'survivor',icon: '🆘', title: 'Penanggung Darurat',desc: 'Pilih keputusan amanah pada semua skenario darurat.', test: (g) => g.emergencyCorrect >= 2 },
+        { id: 'master5', icon: '💊', title: 'Jaga Obat',        desc: 'Selesaikan Bab 5 Obat & Suplemen dengan semua benar.', test: (g) => (g.chapterScores['bab5']||0) === (g.chapterTotal['bab5']||0) && (g.chapterTotal['bab5']||0) > 0 },
+        { id: 'master6', icon: '🧠', title: 'Jaga Pikiran',     desc: 'Selesaikan Bab 6 Kesehatan Mental dengan semua benar.', test: (g) => (g.chapterScores['bab6']||0) === (g.chapterTotal['bab6']||0) && (g.chapterTotal['bab6']||0) > 0 },
       ];
 
       /* ---------- State ---------- */
@@ -1028,52 +1108,64 @@
         difficultySel: document.querySelector('[data-setting-difficulty]'),
         saveBtn: document.querySelector('[data-setting-save]'),
         resetProgressBtn: document.querySelector('[data-reset-progress]'),
+        exportProgressBtn: document.querySelector('[data-export-progress]'),
+        importProgressEl: document.querySelector('[data-import-progress]'),
         toastEl: document.querySelector('[data-toast]'),
       };
 
-      /* ---------- Persistence ---------- */
+      /* ---------- Persistence (via engine foundation) ---------- */
       function loadState() {
-        if (!state.saveOn) return;
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) return;
-          const parsed = JSON.parse(raw);
-          state.chaptersUnlocked = Math.min(Math.max(parsed.chaptersUnlocked || 1, 1), chapters.length);
-          state.score = parsed.score || 0;
-          state.correctTotal = parsed.correctTotal || 0;
-          state.maxStreak = parsed.maxStreak || 0;
-          state.chapterScores = parsed.chapterScores || {};
-          state.chapterTotal = parsed.chapterTotal || {};
-          state.soundOn = parsed.soundOn !== false;
-          state.difficulty = parsed.difficulty || 'medium';
-          if (parsed.achievements) state.achievementsDone = parsed.achievementsDone;
-        } catch (e) { /* ignore storage errors */ }
+        const ok = engine.loadState();
+        if (!ok) return;
+        // Sync local state from engine
+        const s = engine.getState();
+        state.started = s.started;
+        state.chapterIndex = s.chapterIndex;
+        state.sceneIndex = s.sceneIndex;
+        state.score = s.score;
+        state.streak = s.streak;
+        state.maxStreak = s.maxStreak;
+        state.correct = s.correct;
+        state.correctTotal = s.correctTotal;
+        state.answered = s.answered;
+        state.chapterScores = s.chapterScores;
+        state.chapterTotal = s.chapterTotal;
+        state.chaptersUnlocked = s.chaptersUnlocked;
+        state.difficulty = s.difficulty;
+        state.soundOn = s.soundOn;
+        state.saveOn = s.saveOn;
+        state.emergencyCorrect = s.emergencyCorrect;
+        state.achievementsDone = s.achievementsDone || [];
       }
       function saveState() {
-        if (!state.saveOn) return;
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify({
-            chaptersUnlocked: state.chaptersUnlocked,
-            score: state.score,
-            correctTotal: state.correctTotal,
-            maxStreak: state.maxStreak,
-            chapterScores: state.chapterScores,
-            chapterTotal: state.chapterTotal,
-            soundOn: state.soundOn,
-            difficulty: state.difficulty,
-            achievementsDone: state.achievementsDone || [],
-          }));
-        } catch (e) { /* ignore */ }
+        engine.importState({
+          started: state.started,
+          chapterIndex: state.chapterIndex,
+          sceneIndex: state.sceneIndex,
+          score: state.score,
+          streak: state.streak,
+          maxStreak: state.maxStreak,
+          correct: state.correct,
+          correctTotal: state.correctTotal,
+          answered: state.answered,
+          chapterScores: state.chapterScores,
+          chapterTotal: state.chapterTotal,
+          chaptersUnlocked: state.chaptersUnlocked,
+          difficulty: state.difficulty,
+          soundOn: state.soundOn,
+          saveOn: state.saveOn,
+          timerOn: state.timerOn,
+          timeLeft: state.timeLeft,
+          startTime: state.startTime,
+          totalTime: state.totalTime,
+          emergencyCorrect: state.emergencyCorrect,
+          finished: state.finished,
+          achievementsDone: state.achievementsDone || [],
+        });
       }
       function resetProgress() {
-        state.chaptersUnlocked = 1;
-        state.score = 0;
-        state.correctTotal = 0;
-        state.maxStreak = 0;
-        state.chapterScores = {};
-        state.chapterTotal = {};
-        state.achievementsDone = [];
-        saveState();
+        engine.resetProgress();
+        loadState();
         renderChapterBar();
         renderHUD();
         renderAchievements();
@@ -1498,22 +1590,25 @@
 
       /* Settings controls */
       nodes.soundBtn.addEventListener('click', () => {
-        state.soundOn = !state.soundOn;
-        soundOn = state.soundOn;
-        saveState();
-        setText(nodes.soundBtn, state.soundOn ? 'ON' : 'OFF');
+        engine.setSound(!engine.getState().soundOn);
+        const s = engine.getState();
+        state.soundOn = s.soundOn;
+        soundOn = s.soundOn;
+        setText(nodes.soundBtn, s.soundOn ? 'ON' : 'OFF');
         sfx.click();
       });
       nodes.saveBtn.addEventListener('click', () => {
-        state.saveOn = !state.saveOn;
-        saveState();
-        setText(nodes.saveBtn, state.saveOn ? 'ON' : 'OFF');
+        engine.setSave(!engine.getState().saveOn);
+        const s2 = engine.getState();
+        state.saveOn = s2.saveOn;
+        setText(nodes.saveBtn, s2.saveOn ? 'ON' : 'OFF');
         sfx.click();
       });
       nodes.difficultySel.value = state.difficulty;
       nodes.difficultySel.addEventListener('change', (e) => {
-        state.difficulty = e.target.value;
-        saveState();
+        engine.setDifficulty(e.target.value);
+        const s3 = engine.getState();
+        state.difficulty = s3.difficulty;
         sfx.click();
       });
       nodes.resetProgressBtn.addEventListener('click', () => {
@@ -1521,6 +1616,56 @@
           resetProgress();
         }
       });
+
+      nodes.exportProgressBtn.addEventListener('click', () => {
+        const json = engine.exportProgress();
+        const blob = new Blob([json], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'vitanusa-jejak-amanah-progres.json';
+        a.click();
+        URL.revokeObjectURL(url);
+        sfx.click();
+        showToast('Progres diekspor.');
+      });
+
+      nodes.importProgressEl.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const ok = engine.importProgress(ev.target.result);
+          if (ok) {
+            loadState();
+            renderChapterBar();
+            renderHUD();
+            renderAchievements();
+            sfx.click();
+            showToast('Progres diimpor.');
+          } else {
+            showToast('Gagal mengimpor progres.');
+          }
+          e.target.value = '';
+        };
+        reader.readAsText(file);
+      });
+
+      /* Engine foundation events */
+      engine.onEvent = (ev) => {
+        if (ev.type === 'achievements-unlocked') {
+          ev.achievements.forEach((a) => showToast(`Pencapaian: ${a.title}`));
+        }
+        if (ev.type === 'chapter-unlocked') {
+          showToast(`Bab ${ev.nextChapter + 2} terbuka.`);
+          renderChapterBar();
+        }
+        if (ev.type === 'progress-reset') {
+          renderChapterBar();
+          renderHUD();
+          renderAchievements();
+        }
+      };
 
       /* ---------- Input wiring ---------- */
       nodes.options.forEach((btn) => {
