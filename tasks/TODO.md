@@ -117,7 +117,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 - [x] T070 Unit/integration/API/security test coverage audit. (DONE; `docs/architecture/production-test-coverage-audit.md` + `backend/tests/test_production_coverage_audit.py`, detail di `tasks/active/T070-test-coverage-audit.md`)
 - [x] T071 Arabic verification regression suite. (DONE; `backend/tests/test_arabic_regression_suite.py`, detail di `tasks/active/T071-arabic-regression-suite.md`)
 - [x] T072 Citation/provenance regression suite. (DONE; `backend/tests/test_citation_provenance_regression.py`, detail di `tasks/active/T072-citation-provenance-regression.md`)
-- [ ] T073 Observability and health dashboard.
+- [x] T073 Observability and health dashboard. (DONE; `backend/app/observability.py` + `GET /health/dashboard` + `backend/tests/test_observability_dashboard.py`, detail di `tasks/active/T073-observability-health-dashboard.md`)
 - [ ] T074 Backup and recovery test.
 - [ ] T075 End-to-end autonomous smoke test.
 

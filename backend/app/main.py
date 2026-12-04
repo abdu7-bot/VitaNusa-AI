@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 import asyncio
 import os
+import time
 import uuid
 from hmac import compare_digest
 
@@ -30,6 +31,7 @@ from .llm.guard import AllowedDalilBundle, build_blocked_router_response, build_
 from .llm.models import LlmRequest, LlmRouterResponse
 from .llm.prompts import build_system_prompt
 from .llm.router import LocalLlmRouter
+from .observability import RUNTIME_METRICS, build_health_dashboard
 from .policy_engine import POLICY_ENGINE, serialize_policy_decision
 from .privacy import install_sensitive_access_log_filter
 from .rate_limit import RateLimiter
@@ -142,6 +144,19 @@ _LOCALHOST_CORS_REGEX = (
 app.add_middleware(CORSMiddleware, allow_origins=get_allowed_origins(), allow_origin_regex=_LOCALHOST_CORS_REGEX, allow_credentials=True, allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"])
 
 
+@app.middleware("http")
+async def _record_runtime_metrics_middleware(request: Request, call_next):
+    started = time.perf_counter()
+    status_code = 500
+    try:
+        response = await call_next(request)
+        status_code = response.status_code
+        return response
+    finally:
+        elapsed_ms = (time.perf_counter() - started) * 1000.0
+        RUNTIME_METRICS.record_request(request.url.path, status_code, elapsed_ms)
+
+
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     """Return a generic client error without exposing traceback or server internals."""
@@ -197,6 +212,11 @@ def health():
     }
 
 
+@app.get("/health/dashboard")
+def health_dashboard():
+    return build_health_dashboard(app.state, RUNTIME_METRICS)
+
+
 @app.get("/navigator/topics")
 def navigator_topics():
     return {"topics": list_topics(), "scope": "education-only"}
@@ -230,6 +250,8 @@ async def llm_preview(request: LlmPreviewRequest, http_request: Request = None) 
     intent_result = detect_intent(message)
     intent = intent_result["intent"]
     safety_level = intent_result["safetyLevel"]
+    if safety_level == "emergency":
+        RUNTIME_METRICS.record_emergency_trigger()
     decision = POLICY_ENGINE.evaluate_question(message, intent=intent, safety_level=safety_level)
     guard_context = build_guard_context(decision, intent=intent, safety_level=safety_level)
     llm_request = LlmRequest(system_prompt=build_system_prompt(guard_context), user_message=message, model=config.model, temperature=config.temperature, max_tokens=config.max_tokens, intent=intent, safety_level=safety_level)
@@ -253,6 +275,8 @@ async def search_preview(request: SearchPreviewRequest, http_request: Request = 
     intent_result = detect_intent(query_text)
     intent = intent_result["intent"]
     safety_level = intent_result["safetyLevel"]
+    if safety_level == "emergency":
+        RUNTIME_METRICS.record_emergency_trigger()
     decision = POLICY_ENGINE.evaluate_question(query_text, intent=intent, safety_level=safety_level)
     guard_context = build_search_guard_context(decision, intent=intent, safety_level=safety_level, query=query_text)
     selected_strategy = request.strategy or config.strategy
@@ -299,6 +323,8 @@ async def ask_ai(request: AskRequest, http_request: Request = None) -> AskRespon
     intent_result = detect_intent(question, safety_decision=safety_decision)
     intent = intent_result["intent"]
     safety_level = intent_result["safetyLevel"]
+    if safety_level == "emergency":
+        RUNTIME_METRICS.record_emergency_trigger()
     decision = POLICY_ENGINE.evaluate_question(
         question,
         intent=intent,
