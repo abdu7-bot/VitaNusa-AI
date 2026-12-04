@@ -73,7 +73,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 
 ## P3 — Knowledge Foundation
 
-- [ ] T030 Audit pipeline ingestion yang sudah ada.
+- [x] T030 Audit pipeline ingestion yang sudah ada. (DONE; `docs/architecture/knowledge-ingestion-audit.md`, detail di `tasks/active/T030-audit-ingestion-pipeline.md`)
 - [ ] T031 Tetapkan schema metadata sumber.
 - [ ] T032 Implementasikan provenance per chunk.
 - [ ] T033 Implementasikan deduplication.
