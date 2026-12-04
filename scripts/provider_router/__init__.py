@@ -1,5 +1,13 @@
 """Non-runtime Provider Router orchestration tools for VitaNusa-AI."""
 
+from .adapters import (
+    AgyProviderAdapter,
+    CodexProviderAdapter,
+    CopilotProviderAdapter,
+    ManagedQuotaAdapter,
+    QuotaUnavailableError,
+    build_full_vitanusa_orchestrator,
+)
 from .circuit_breaker import (
     CircuitBreakerConfig,
     CircuitBreakerRegistry,
@@ -26,13 +34,17 @@ from .retry import (
 )
 
 __all__ = [
+    "AgyProviderAdapter",
     "AttemptRecord",
     "CircuitBreakerConfig",
     "CircuitBreakerRegistry",
     "CircuitSnapshot",
+    "CodexProviderAdapter",
+    "CopilotProviderAdapter",
     "FallbackOutcome",
     "HealthCheckResult",
     "KiloProviderAdapter",
+    "ManagedQuotaAdapter",
     "PermanentProviderError",
     "ProviderCallError",
     "ProviderExecutionResult",
@@ -43,11 +55,13 @@ __all__ = [
     "QuotaPolicy",
     "QuotaSnapshot",
     "QuotaTracker",
+    "QuotaUnavailableError",
     "RetryPolicy",
     "VALID_CIRCUIT_STATES",
     "VALID_HEALTH_STATUSES",
     "VALID_QUOTA_WINDOWS",
     "VALID_TIERS",
+    "build_full_vitanusa_orchestrator",
     "build_kilo_orchestrator",
     "compute_backoff_delay",
     "default_vitanusa_registry",

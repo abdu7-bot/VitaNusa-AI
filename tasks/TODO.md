@@ -69,7 +69,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 - [x] T023 Buat fallback/retry dengan backoff. (DONE; `scripts/provider_router/retry.py` + `tests/governance/test_provider_retry.py`, detail di `tasks/active/T023-provider-fallback-retry.md`)
 - [x] T024 Buat circuit breaker. (DONE; `scripts/provider_router/circuit_breaker.py` + `tests/governance/test_provider_circuit_breaker.py`, detail di `tasks/active/T024-provider-circuit-breaker.md`)
 - [x] T025 Integrasikan Kilo sebagai provider utama/fallback. (DONE; `scripts/provider_router/kilo.py` + `tests/governance/test_provider_kilo.py`, detail di `tasks/active/T025-kilo-provider-integration.md`)
-- [ ] T026 Siapkan adapter Copilot, Codex, dan Agy tanpa menganggap quota gratis selalu tersedia.
+- [x] T026 Siapkan adapter Copilot, Codex, dan Agy tanpa menganggap quota gratis selalu tersedia. (DONE; `scripts/provider_router/adapters.py` + `tests/governance/test_provider_adapters.py`, detail di `tasks/active/T026-copilot-codex-agy-adapters.md`)
 
 ## P3 — Knowledge Foundation
 
