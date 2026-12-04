@@ -25,6 +25,11 @@ from .intent_classifier import (
     VerifiedIntentClassification,
     classify_verified_intent,
 )
+from .uncertainty import (
+    VALID_UNCERTAINTY_LEVELS,
+    UncertaintyAssessment,
+    assess_answer_uncertainty,
+)
 
 __all__ = [
     "CitationFirstAnswer",
@@ -33,10 +38,13 @@ __all__ = [
     "EvidenceBundle",
     "LabeledAnswerSection",
     "MappedClaim",
+    "UncertaintyAssessment",
     "VALID_ANSWER_LAYERS",
     "VALID_EVIDENCE_TYPES",
+    "VALID_UNCERTAINTY_LEVELS",
     "VerifiedEvidenceItem",
     "VerifiedIntentClassification",
+    "assess_answer_uncertainty",
     "classify_verified_intent",
     "generate_citation_first_answer",
     "map_claims_to_evidence",
