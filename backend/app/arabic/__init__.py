@@ -28,6 +28,10 @@ from .normalizer import (
     ArabicNormalizationResult,
     normalize_arabic_script,
 )
+from .semantics import (
+    SemanticVerificationResult,
+    verify_contextual_semantics,
+)
 from .syntax import (
     CASE_ROLE_LABELS_ID,
     NahwuClaimCheck,
@@ -49,6 +53,7 @@ __all__ = [
     "LemmaRootAnalysis",
     "NahwuClaimCheck",
     "NahwuWordRole",
+    "SemanticVerificationResult",
     "SharfClaimCheck",
     "SharfVerificationResult",
     "TATWEEL",
@@ -61,6 +66,7 @@ __all__ = [
     "tokenize_arabic",
     "verify_against_quran_corpus",
     "verify_case_claim",
+    "verify_contextual_semantics",
     "verify_exact_arabic_text",
     "verify_verse_nahwu",
     "verify_verse_sharf",
