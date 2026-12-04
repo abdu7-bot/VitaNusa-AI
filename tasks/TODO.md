@@ -94,7 +94,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 
 - [x] T050 Unicode/script normalization. (DONE; `backend/app/arabic/normalizer.py` + `backend/tests/test_arabic_normalizer.py`, detail di `tasks/active/T050-arabic-unicode-normalization.md`)
 - [x] T051 Exact Arabic text verification. (DONE; `backend/app/arabic/exact_verifier.py` + `backend/tests/test_arabic_exact_verifier.py`, detail di `tasks/active/T051-exact-arabic-verification.md`)
-- [ ] T052 Tokenization.
+- [x] T052 Tokenization. (DONE; `backend/app/arabic/tokenizer.py` + `backend/tests/test_arabic_tokenizer.py`, detail di `tasks/active/T052-arabic-tokenization.md`)
 - [ ] T053 Lemma/root analysis.
 - [ ] T054 Morphology/sharf verification.
 - [ ] T055 Syntax/nahwu verification.
