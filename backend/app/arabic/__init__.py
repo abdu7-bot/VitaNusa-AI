@@ -6,6 +6,11 @@ from .exact_verifier import (
     verify_against_quran_corpus,
     verify_exact_arabic_text,
 )
+from .lemma_root import (
+    LemmaRootAnalysis,
+    analyze_verse_lemmas_and_roots,
+    lookup_word_lemma_root,
+)
 from .normalizer import (
     ARABIC_DIACRITICS_RE,
     TATWEEL,
@@ -19,8 +24,11 @@ __all__ = [
     "ArabicNormalizationResult",
     "ArabicToken",
     "ExactArabicVerificationResult",
+    "LemmaRootAnalysis",
     "TATWEEL",
     "VALID_MATCH_LEVELS",
+    "analyze_verse_lemmas_and_roots",
+    "lookup_word_lemma_root",
     "normalize_arabic_script",
     "tokenize_arabic",
     "verify_against_quran_corpus",
