@@ -35,6 +35,10 @@ class ObservabilityDashboardTests(unittest.TestCase):
             self.assertTrue(before_json["capabilities"]["curatedWebSearch"])
             self.assertIn("runtime", before_json)
             self.assertIn("localLlmModel", before_json["runtime"])
+            self.assertIn("localEmbeddingsConfigured", before_json["runtime"])
+            self.assertNotIn("localEmbeddingsConfigured", before_json["capabilities"])
+            if before_json.get("islamicCorpus") == "ready":
+                self.assertTrue(all(before_json["capabilities"].values()))
 
             total_before = before_json["metrics"]["totalRequests"]
             ask_before = before_json["metrics"]["askRequests"]

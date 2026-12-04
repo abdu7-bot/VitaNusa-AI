@@ -92,12 +92,12 @@ def build_health_dashboard(
             "answerVerification": True,
             "sseStreaming": True,
             "curatedWebSearch": True,
-            "localEmbeddingsConfigured": emb_cfg.enabled,
         },
         "runtime": {
             "localLlmMode": llm_cfg.mode,
             "localLlmModel": llm_cfg.model,
             "embeddingModel": emb_cfg.model,
+            "localEmbeddingsConfigured": emb_cfg.enabled,
             "webSearchMode": search_cfg.mode,
         },
         "metrics": metrics.snapshot(),
