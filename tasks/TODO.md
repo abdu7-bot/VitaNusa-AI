@@ -119,7 +119,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 - [x] T072 Citation/provenance regression suite. (DONE; `backend/tests/test_citation_provenance_regression.py`, detail di `tasks/active/T072-citation-provenance-regression.md`)
 - [x] T073 Observability and health dashboard. (DONE; `backend/app/observability.py` + `GET /health/dashboard` + `backend/tests/test_observability_dashboard.py`, detail di `tasks/active/T073-observability-health-dashboard.md`)
 - [x] T074 Backup and recovery test. (DONE; `scripts/test_backup_recovery.py` + `tests/governance/test_backup_recovery.py`, detail di `tasks/active/T074-backup-recovery-test.md`)
-- [ ] T075 End-to-end autonomous smoke test.
+- [x] T075 End-to-end autonomous smoke test. (DONE; `scripts/e2e_autonomous_smoke.py` + `backend/tests/test_e2e_autonomous_smoke.py`, detail di `tasks/active/T075-e2e-autonomous-smoke.md`)
 
 ## Autonomous completion rule
 
