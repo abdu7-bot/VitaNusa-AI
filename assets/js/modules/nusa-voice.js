@@ -63,6 +63,19 @@ export function createVoiceController({
   let recognition = null;
   let listening = false;
   let speaking = false;
+  let activeOnEnd = null;
+
+  const fireOnEnd = () => {
+    const callback = activeOnEnd;
+    activeOnEnd = null;
+    if (typeof callback === 'function') {
+      try {
+        callback();
+      } catch {
+        // Abaikan error callback UI agar state suara tetap konsisten.
+      }
+    }
+  };
 
   const notify = () => {
     onStateChange({
@@ -149,31 +162,36 @@ export function createVoiceController({
     return startListening();
   }
 
-  function speak(text) {
+  function speak(text, { onEnd = null } = {}) {
     if (!isSpeechSynthesisSupported(win)) return false;
     const cleanText = stripMarkdownForSpeech(text);
     if (!cleanText) return false;
 
     try {
+      fireOnEnd();
       stopSpeaking(win);
       const Utterance = win.SpeechSynthesisUtterance;
       const utterance = new Utterance(cleanText);
       utterance.lang = lang;
       utterance.rate = 1.0;
+      activeOnEnd = typeof onEnd === 'function' ? onEnd : null;
       speaking = true;
       notify();
       utterance.onend = () => {
         speaking = false;
+        fireOnEnd();
         notify();
       };
       utterance.onerror = () => {
         speaking = false;
+        fireOnEnd();
         notify();
       };
       win.speechSynthesis.speak(utterance);
       return true;
     } catch {
       speaking = false;
+      fireOnEnd();
       notify();
       return false;
     }
@@ -182,6 +200,7 @@ export function createVoiceController({
   function stopAllSpeech() {
     stopSpeaking(win);
     speaking = false;
+    fireOnEnd();
     notify();
   }
 

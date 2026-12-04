@@ -124,6 +124,29 @@ class KnowledgeEmbeddingsTests(unittest.TestCase):
             self.assertEqual(hits[0].chunk.provenance.source_id, "edu.sleep")
             self.assertGreater(hits[0].dense_score, 0.9)
 
+    def test_hybrid_index_circuit_breaker_stops_after_consecutive_failures(self) -> None:
+        chunks = [
+            _sample_chunk(f"edu.topic{i}", f"Topik {i}", f"Hidrasi air putih topik {i}")
+            for i in range(5)
+        ]
+        client = OllamaEmbeddingClient(LocalEmbeddingConfig(enabled=True, model="nomic-embed-text"))
+        index = HybridKnowledgeIndex(chunks, embedding_client=client, embedding_cache=None)
+
+        call_count = 0
+
+        def fake_embed(text: str):
+            nonlocal call_count
+            call_count += 1
+            if call_count == 1:
+                return (1.0, 0.0)
+            return None
+
+        with patch.object(client, "embed_text", side_effect=fake_embed):
+            hits = index.search("hidrasi air putih", top_k=3, min_score=0.05)
+
+        self.assertEqual(call_count, 3)  # 1 query + 2 failed chunk embeds -> circuit open
+        self.assertGreaterEqual(len(hits), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

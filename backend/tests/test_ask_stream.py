@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import sys
@@ -67,6 +68,29 @@ class AskStreamTests(unittest.TestCase):
     def test_ask_stream_rejects_blank_question(self) -> None:
         response = self.client.post("/ask/stream", json={"question": "   "})
         self.assertEqual(response.status_code, 400)
+
+    def test_ask_stream_emits_keepalive_while_waiting_on_slow_compute(self) -> None:
+        from app import main as app_main
+
+        original_compute = app_main._compute_ask_response
+
+        async def slow_compute(req):
+            await asyncio.sleep(0.06)
+            return await original_compute(req)
+
+        with patch.dict(os.environ, {"LOCAL_LLM_MODE": "disabled", "LOCAL_LLM_ASK_ENABLED": "false"}, clear=False):
+            with patch.object(app_main, "SSE_HEARTBEAT_INTERVAL_SECONDS", 0.015), patch.object(
+                app_main, "_compute_ask_response", side_effect=slow_compute
+            ):
+                response = self.client.post(
+                    "/ask/stream",
+                    json={"question": "Bagaimana cara menjaga hidrasi tubuh?"},
+                )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(": keepalive", response.text)
+        events = _parse_sse_events(response.text)
+        self.assertEqual(events[-1][0], "done")
 
 
 if __name__ == "__main__":

@@ -273,7 +273,12 @@ function createSpeakButton(text, doc, voiceController) {
       btn.textContent = '🔊 Dengarkan';
       return;
     }
-    if (voiceController.speak(text)) {
+    const started = voiceController.speak(text, {
+      onEnd: () => {
+        btn.textContent = '🔊 Dengarkan';
+      },
+    });
+    if (started) {
       btn.textContent = '⏹️ Hentikan';
     }
   });
@@ -490,17 +495,25 @@ function rememberChatSessionId(sessionId) {
 }
 
 async function fetchJsonWithTimeout(url, options = {}) {
+  const { signal: externalSignal, ...fetchOptions } = options;
   const controller = new AbortController();
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal?.aborted) {
+    controller.abort();
+  } else if (externalSignal?.addEventListener) {
+    externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+  }
   const timeoutId = window.setTimeout(() => controller.abort(), BACKEND_TIMEOUT_MS);
 
   try {
     const response = await fetch(url, {
-      ...options,
+      ...fetchOptions,
       signal: controller.signal,
     });
     return response;
   } finally {
     window.clearTimeout(timeoutId);
+    externalSignal?.removeEventListener?.('abort', onExternalAbort);
   }
 }
 
@@ -550,6 +563,7 @@ export function initNusaChat({
 
   if (!log || !form || !input) return null;
 
+  let activeAbortController = null;
   const state = {
     requestId: 0,
     busy: false,
@@ -622,6 +636,8 @@ export function initNusaChat({
 
   function resetChat({ focus = true } = {}) {
     state.requestId += 1;
+    activeAbortController?.abort();
+    activeAbortController = null;
     state.busy = false;
     state.hasConversation = false;
     log.replaceChildren();
@@ -641,6 +657,9 @@ export function initNusaChat({
     const question = value.trim();
     if (!question) return;
 
+    activeAbortController?.abort();
+    const requestController = typeof AbortController === 'function' ? new AbortController() : null;
+    activeAbortController = requestController;
     const requestId = ++state.requestId;
     state.busy = true;
     state.hasConversation = true;
@@ -652,7 +671,7 @@ export function initNusaChat({
     scrollLogToBottom(log);
 
     setTimeout(async () => {
-      if (requestId !== state.requestId) return;
+      if (requestId !== state.requestId || requestController?.signal?.aborted) return;
       let streamBubble = null;
       try {
         let reply;
@@ -665,6 +684,7 @@ export function initNusaChat({
             streamBubble = createStreamingAssistantMessage(log, voiceController);
             let accumulated = '';
             reply = await getNusaBackendReplyStream(question, {
+              signal: requestController?.signal,
               onStatus(msg) {
                 if (requestId === state.requestId && !accumulated) {
                   streamBubble.updateStatus(msg);
@@ -681,6 +701,9 @@ export function initNusaChat({
           } catch (backendError) {
             streamBubble?.remove();
             streamBubble = null;
+            if (requestController?.signal?.aborted || requestId !== state.requestId) {
+              return;
+            }
             state.backendState = navigator.onLine === false ? 'offline' : 'unavailable';
             console.warn('Backend belum bisa dipakai, pakai jawaban lokal:', backendError);
             reply = await getNusaReply(question);
@@ -776,15 +799,19 @@ function updateNusaSession(session, question, reply) {
   }
 }
 
-async function getNusaBackendReply(question) {
+async function getNusaBackendReply(question, { signal = undefined } = {}) {
   const urls = getBackendAskUrls();
   const sessionId = getOrCreateChatSessionId();
   let lastError = null;
 
   for (const url of urls) {
+    if (signal?.aborted) {
+      throw new DOMException('Request aborted', 'AbortError');
+    }
     try {
       const response = await fetchJsonWithTimeout(url, {
         method: 'POST',
+        signal,
         headers: {
           'Content-Type': 'application/json',
         },
@@ -804,6 +831,9 @@ async function getNusaBackendReply(question) {
       rememberChatSessionId(data.sessionId);
       return mapBackendAnswer(data);
     } catch (error) {
+      if (signal?.aborted || error?.name === 'AbortError') {
+        throw error;
+      }
       lastError = error;
       console.warn('Backend candidate gagal:', url, error);
     }
@@ -812,16 +842,20 @@ async function getNusaBackendReply(question) {
   throw lastError || new Error('Tidak ada URL backend yang bisa dipakai.');
 }
 
-async function getNusaBackendReplyStream(question, { onStatus = () => {}, onDelta = () => {} } = {}) {
+async function getNusaBackendReplyStream(question, { onStatus = () => {}, onDelta = () => {}, signal = undefined } = {}) {
   const urls = getBackendAskUrls();
   const sessionId = getOrCreateChatSessionId();
   let lastError = null;
 
   for (const url of urls) {
+    if (signal?.aborted) {
+      throw new DOMException('Request aborted', 'AbortError');
+    }
     const streamUrl = url.replace(/\/ask\/?$/, '/ask/stream');
     try {
       const response = await fetchJsonWithTimeout(streamUrl, {
         method: 'POST',
+        signal,
         headers: {
           'Content-Type': 'application/json',
           Accept: 'text/event-stream, application/json',
@@ -835,7 +869,7 @@ async function getNusaBackendReplyStream(question, { onStatus = () => {}, onDelt
 
       if (!response.ok) {
         if (response.status === 404 || response.status === 405) {
-          return await getNusaBackendReply(question);
+          return await getNusaBackendReply(question, { signal });
         }
         throw new Error(`Backend stream error ${response.status} dari ${streamUrl}`);
       }
@@ -855,6 +889,10 @@ async function getNusaBackendReplyStream(question, { onStatus = () => {}, onDelt
       let streamedText = '';
 
       while (true) {
+        if (signal?.aborted) {
+          await reader.cancel().catch(() => {});
+          throw new DOMException('Request aborted', 'AbortError');
+        }
         const { done, value } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
@@ -876,7 +914,12 @@ async function getNusaBackendReplyStream(question, { onStatus = () => {}, onDelt
       if (buffer.trim()) {
         const flushed = parseSseChunk(`${buffer}\n\n`);
         for (const item of flushed.events) {
-          if (item.event === 'done' && item.data) {
+          if (item.event === 'status' && item.data?.message) {
+            onStatus(item.data.message);
+          } else if (item.event === 'delta' && item.data?.delta) {
+            streamedText += item.data.delta;
+            onDelta(item.data.delta);
+          } else if (item.event === 'done' && item.data) {
             donePayload = item.data;
           }
         }
@@ -889,10 +932,13 @@ async function getNusaBackendReplyStream(question, { onStatus = () => {}, onDelt
       }
       return mapBackendAnswer(finalData);
     } catch (error) {
+      if (signal?.aborted || error?.name === 'AbortError') {
+        throw error;
+      }
       lastError = error;
       console.warn('Backend stream candidate gagal:', streamUrl, error);
     }
   }
 
-  return getNusaBackendReply(question);
+  return getNusaBackendReply(question, { signal });
 }

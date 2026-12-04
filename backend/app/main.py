@@ -444,6 +444,9 @@ async def ask_ai(request: AskRequest, http_request: Request = None) -> AskRespon
     return await _compute_ask_response(request)
 
 
+SSE_HEARTBEAT_INTERVAL_SECONDS = 5.0
+
+
 @app.post("/ask/stream")
 async def ask_ai_stream(request: AskRequest, http_request: Request = None):
     _enforce_rate_limit(http_request, ASK_RATE_LIMITER)
@@ -451,23 +454,35 @@ async def ask_ai_stream(request: AskRequest, http_request: Request = None):
         raise HTTPException(status_code=400, detail="Pertanyaan tidak boleh kosong.")
 
     async def event_stream():
-        yield _format_sse_event(
-            "status",
-            json.dumps(
-                {
-                    "phase": "analyzing",
-                    "message": "Memeriksa keamanan medis, dalil terverifikasi, dan rujukan...",
-                },
-                ensure_ascii=False,
-            ),
-        )
-        response_model = await _compute_ask_response(request)
-        for delta in _iter_answer_deltas(response_model.answer):
+        task = asyncio.create_task(_compute_ask_response(request))
+        try:
             yield _format_sse_event(
-                "delta",
-                json.dumps({"delta": delta}, ensure_ascii=False),
+                "status",
+                json.dumps(
+                    {
+                        "phase": "analyzing",
+                        "message": "Memeriksa keamanan medis, dalil terverifikasi, dan rujukan...",
+                    },
+                    ensure_ascii=False,
+                ),
             )
-        yield _format_sse_event("done", response_model.model_dump_json())
+            while not task.done():
+                if http_request is not None and await http_request.is_disconnected():
+                    task.cancel()
+                    return
+                await asyncio.wait({task}, timeout=SSE_HEARTBEAT_INTERVAL_SECONDS)
+                if not task.done():
+                    yield ": keepalive\n\n"
+            response_model = await task
+            for delta in _iter_answer_deltas(response_model.answer):
+                yield _format_sse_event(
+                    "delta",
+                    json.dumps({"delta": delta}, ensure_ascii=False),
+                )
+            yield _format_sse_event("done", response_model.model_dump_json())
+        finally:
+            if not task.done():
+                task.cancel()
 
     return StreamingResponse(
         event_stream(),

@@ -33,10 +33,42 @@ test('nusa-voice aman ketika Web Speech API tidak tersedia', () => {
   assert.equal(controller.speak('Halo VitaNusa'), false);
 });
 
-test('nusa-chat mengekspor parseSseChunk, mendukung /ask/stream, dan bebas innerHTML', () => {
+test('nusa-voice memanggil onEnd saat TTS selesai atau dihentikan paksa', () => {
+  const spoken = [];
+  class FakeUtterance {
+    constructor(text) {
+      this.text = text;
+      this.lang = '';
+      this.rate = 1;
+      this.onend = null;
+      this.onerror = null;
+    }
+  }
+  const fakeWindow = {
+    SpeechSynthesisUtterance: FakeUtterance,
+    speechSynthesis: {
+      speak(u) { spoken.push(u); },
+      cancel() {},
+    },
+  };
+  const controller = createVoiceController({ win: fakeWindow });
+  let endCalls = 0;
+  assert.equal(controller.speak('Halo *VitaNusa*', { onEnd: () => { endCalls += 1; } }), true);
+  assert.equal(spoken[0].text, 'Halo VitaNusa');
+  spoken[0].onend();
+  assert.equal(endCalls, 1);
+
+  assert.equal(controller.speak('Uji stop', { onEnd: () => { endCalls += 1; } }), true);
+  controller.stopSpeaking();
+  assert.equal(endCalls, 2);
+});
+
+test('nusa-chat mengekspor parseSseChunk, mendukung /ask/stream, abort controller, dan bebas innerHTML', () => {
   assert.match(chatSource, /export function parseSseChunk/);
   assert.match(chatSource, /BACKEND_TIMEOUT_MS\s*=\s*60000/);
   assert.match(chatSource, /\/ask\/stream/);
+  assert.match(chatSource, /activeAbortController/);
+  assert.match(chatSource, /onEnd:/);
   assert.doesNotMatch(chatSource, /\.innerHTML\s*=/);
   assert.doesNotMatch(voiceSource, /\.innerHTML\s*=/);
   assert.match(cssSource, /\.nusa-verification-badge/);

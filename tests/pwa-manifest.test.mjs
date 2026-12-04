@@ -51,10 +51,10 @@ test('icon 512 tersedia dengan ukuran PNG yang benar', async () => {
   assert.equal(icon.purpose, 'any');
 });
 
-test('empat shortcut aplikasi tersedia', () => {
+test('lima shortcut aplikasi tersedia termasuk Jejak Amanah', () => {
   assert.deepEqual(
     manifest.shortcuts.map((item) => item.name),
-    ['Tanya Nusa', 'Mulai VitaCheck', 'Buka Akun', 'Baca Edukasi'],
+    ['Tanya Nusa', 'Mulai VitaCheck', 'Main VitaGame Jejak Amanah', 'Buka Akun', 'Baca Edukasi'],
   );
 });
 

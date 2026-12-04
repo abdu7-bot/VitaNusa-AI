@@ -226,6 +226,8 @@ class HybridKnowledgeIndex:
         raw_lexical: list[float] = []
         raw_vector: list[float] = []
         raw_dense: list[float] = []
+        consecutive_embed_failures = 0
+        embed_circuit_open = False
 
         for idx, chunk in enumerate(self.chunks):
             status = chunk.provenance.verification_status
@@ -243,10 +245,25 @@ class HybridKnowledgeIndex:
             vec = sum(w * doc_vec[g] for g, w in query_vec.items() if g in doc_vec) if query_vec else 0.0
             dense = 0.0
             if query_dense is not None and self.embedding_client is not None:
-                chunk_vec = self.embedding_client.embed_chunk_with_cache(
-                    chunk,
-                    cache=self.embedding_cache,
+                chunk_vec = (
+                    self.embedding_cache.get(
+                        self.embedding_client.config.model,
+                        chunk.provenance.chunk_sha256,
+                    )
+                    if self.embedding_cache is not None
+                    else None
                 )
+                if chunk_vec is None and not embed_circuit_open:
+                    chunk_vec = self.embedding_client.embed_chunk_with_cache(
+                        chunk,
+                        cache=self.embedding_cache,
+                    )
+                    if chunk_vec is None:
+                        consecutive_embed_failures += 1
+                        if consecutive_embed_failures >= 2:
+                            embed_circuit_open = True
+                    else:
+                        consecutive_embed_failures = 0
                 if chunk_vec is not None:
                     dense = cosine_similarity(query_dense, chunk_vec)
             if lex <= 0.0 and vec <= 0.0 and dense <= 0.25:
