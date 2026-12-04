@@ -568,7 +568,12 @@
       };
 
       function shuffle(items) {
-        return [...items].sort(() => Math.random() - 0.5);
+        const out = [...items];
+        for (let i = out.length - 1; i > 0; i -= 1) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [out[i], out[j]] = [out[j], out[i]];
+        }
+        return out;
       }
 
       function startGame() {
@@ -591,7 +596,11 @@
         nodes.category.textContent = card.category;
         nodes.question.textContent = card.question;
         nodes.feedback.className = 'vitagame-feedback';
-        nodes.feedback.innerHTML = '<strong>Pilih jawabanmu.</strong> Baca pernyataannya, lalu tentukan kategorinya.';
+        nodes.feedback.textContent = '';
+        const leadRender = document.createElement('strong');
+        leadRender.textContent = 'Pilih jawabanmu.';
+        nodes.feedback.appendChild(leadRender);
+        nodes.feedback.appendChild(document.createTextNode(' Baca pernyataannya, lalu tentukan kategorinya.'));
         nodes.next.disabled = true;
         nodes.options.forEach((button) => {
           button.disabled = false;
@@ -628,7 +637,12 @@
           if (value === choice && !isCorrect) button.classList.add('is-wrong');
         });
         nodes.feedback.className = `vitagame-feedback ${isCorrect ? '' : 'is-warning'}`;
-        nodes.feedback.innerHTML = `<strong>${isCorrect ? 'Tepat.' : 'Belum tepat.'} Jawaban: ${answerLabels[card.answer]}.</strong>${card.explain}`;
+        nodes.feedback.textContent = '';
+        const leadAnswer = document.createElement('strong');
+        leadAnswer.textContent = `${isCorrect ? 'Tepat.' : 'Belum tepat.'} Jawaban: ${answerLabels[card.answer]}.`;
+        nodes.feedback.appendChild(leadAnswer);
+        nodes.feedback.appendChild(document.createTextNode(' '));
+        nodes.feedback.appendChild(document.createTextNode(card.explain));
         nodes.next.disabled = false;
         updateStats();
       }
@@ -652,7 +666,11 @@
         state.started = false;
         const title = getResultTitle();
         nodes.feedback.className = 'vitagame-feedback';
-        nodes.feedback.innerHTML = `<strong>${title}</strong> Skor akhir kamu ${state.score}. Baca ulang penjelasan dan lanjutkan dengan Prinsip Amanah bila ingin lebih paham.`;
+        nodes.feedback.textContent = '';
+        const leadFinish = document.createElement('strong');
+        leadFinish.textContent = title;
+        nodes.feedback.appendChild(leadFinish);
+        nodes.feedback.appendChild(document.createTextNode(` Skor akhir kamu ${state.score}. Baca ulang penjelasan dan lanjutkan dengan Prinsip Amanah bila ingin lebih paham.`));
         nodes.resultTitle.textContent = title;
         nodes.resultCopy.textContent = `Kamu menjawab ${state.correct} dari ${state.deck.length} kartu dengan benar. Skor: ${state.score}.`;
         nodes.result.classList.add('is-visible');
@@ -680,7 +698,11 @@
         nodes.category.textContent = 'Klaim Produk';
         nodes.question.textContent = 'Tekan Mulai Game untuk bermain.';
         nodes.feedback.className = 'vitagame-feedback';
-        nodes.feedback.innerHTML = '<strong>Siap main?</strong> Tekan Mulai Game dulu. Setelah kartu muncul, baru pilih jawaban yang paling amanah.';
+        nodes.feedback.textContent = '';
+        const leadReset = document.createElement('strong');
+        leadReset.textContent = 'Siap main?';
+        nodes.feedback.appendChild(leadReset);
+        nodes.feedback.appendChild(document.createTextNode(' Tekan Mulai Game dulu. Setelah kartu muncul, baru pilih jawaban yang paling amanah.'));
         nodes.options.forEach((button) => {
           button.disabled = true;
           button.classList.remove('is-correct', 'is-wrong');
