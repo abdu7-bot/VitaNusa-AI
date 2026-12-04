@@ -16,12 +16,16 @@ const LEARNING_STATIC_FILES = [
   'content/mandiri/learning/packages/money-basics-id-v1/content.json',
 ];
 
+const PRODUCTS_STATIC_FILES = [
+  'products/products.json',
+];
+
 function copyLearningStaticContent() {
   return {
     name: 'copy-nusabelajar-runtime-content',
     apply: 'build',
     async closeBundle() {
-      await Promise.all(LEARNING_STATIC_FILES.map(async (file) => {
+      await Promise.all([...LEARNING_STATIC_FILES, ...PRODUCTS_STATIC_FILES].map(async (file) => {
         const target = resolve(__dirname, 'dist', file);
         await mkdir(dirname(target), { recursive: true });
         await copyFile(resolve(__dirname, file), target);

@@ -337,7 +337,7 @@
 
     .marketplace-product-card .product-card-actions {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: .45rem;
       margin-top: auto;
       padding-top: .08rem;
@@ -1029,6 +1029,879 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
+
+    /* --- Fitur keterlibatan amanah (wishlist, terkait, checklist) --- */
+    .market-engagement {
+      display: flex;
+      gap: .6rem;
+      flex-wrap: wrap;
+      margin-top: .5rem;
+    }
+
+    .market-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: .35rem;
+      min-height: 30px;
+      border: 1px solid #dbe8df;
+      border-radius: 999px;
+      background: #fff;
+      color: var(--vn-green-900, #0f3d2e);
+      font-size: .75rem;
+      font-weight: 850;
+      padding: .28rem .6rem;
+      cursor: default;
+    }
+
+    .market-pill .count {
+      min-width: 20px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .wishlist-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      border: 1px solid #dbe8df;
+      border-radius: 10px;
+      background: #fff;
+      color: var(--vn-green-900, #0f3d2e);
+      cursor: pointer;
+      font-size: 1.1rem;
+      line-height: 1;
+      transition: transform .15s ease, border-color .15s ease, background .15s ease;
+    }
+
+    .wishlist-btn:hover {
+      border-color: rgba(22, 163, 74, .42);
+      background: #eef8f1;
+      transform: translateY(-1px);
+    }
+
+    .wishlist-btn.active {
+      color: #b91c1c;
+      border-color: rgba(185, 28, 28, .35);
+      background: #fff8f8;
+    }
+
+    .related-products {
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 1px solid #e5eee8;
+    }
+
+    .related-products h3 {
+      margin: 0 0 .6rem;
+      color: var(--vn-green-900, #0f3d2e);
+      font-size: 1rem;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+    }
+
+    .related-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: .8rem;
+    }
+
+    .related-card {
+      display: grid;
+      gap: .5rem;
+      border: 1px solid #e5eee8;
+      border-radius: 16px;
+      background: #fff;
+      padding: .7rem;
+    }
+
+    .related-card img {
+      width: 100%;
+      height: clamp(90px, 14vw, 120px);
+      object-fit: contain;
+      border-radius: 12px;
+      background: #f8fbf8;
+    }
+
+    .related-card h4 {
+      margin: 0;
+      color: var(--vn-green-900, #0f3d2e);
+      font-size: .9rem;
+      line-height: 1.25;
+    }
+
+    .related-card p {
+      margin: 0;
+      color: var(--vn-muted, #64766b);
+      font-size: .78rem;
+      line-height: 1.45;
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+
+    .related-card .btn {
+      width: 100%;
+      min-height: 32px;
+      margin-top: .4rem;
+      font-size: .75rem;
+      padding: .4rem .5rem;
+      text-align: center;
+    }
+
+    .amanah-checklist {
+      display: grid;
+      gap: .6rem;
+      margin-top: 1rem;
+    }
+
+    .checklist-item {
+      display: grid;
+      grid-template-columns: 28px minmax(0, 1fr);
+      gap: .7rem;
+      align-items: start;
+      padding: .65rem .8rem;
+      border: 1px solid #e5eee8;
+      border-radius: 16px;
+      background: #fff;
+    }
+
+    .checklist-item input {
+      margin-top: .12rem;
+      width: 18px;
+      height: 18px;
+      accent-color: #16a34a;
+    }
+
+    .checklist-item label {
+      margin: 0;
+      color: #293a31;
+      font-size: .88rem;
+      line-height: 1.5;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .checklist-item label strong {
+      color: var(--vn-green-900, #0f3d2e);
+    }
+
+    .checklist-progress {
+      grid-column: 1 / -1;
+      font-size: .8rem;
+      color: var(--vn-muted, #64766b);
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .market-note {
+      margin-top: .75rem;
+      padding: .7rem .8rem;
+      border: 1px dashed rgba(20, 83, 45, .28);
+      border-radius: 14px;
+      background: #f8fff9;
+      color: var(--vn-muted, #64766b);
+      font-size: .82rem;
+      line-height: 1.6;
+    }
+
+    @media (max-width: 700px) {
+      .related-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* --- Sikologi paket (pilihan terbatas, tanpa dorongan buru-buru) --- */
+    .paket-amanah {
+      display: grid;
+      gap: 1rem;
+      margin-top: 1.5rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid #e5eee8;
+    }
+
+    .paket-amanah h3 {
+      margin: 0;
+      color: var(--vn-green-900, #0f3d2e);
+      font-size: 1rem;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+    }
+
+    .paket-penjelasan {
+      margin: 0 0 .8rem;
+      color: var(--vn-muted, #64766b);
+      font-size: .88rem;
+      line-height: 1.6;
+      max-width: 640px;
+    }
+
+    .paket-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1rem;
+    }
+
+    .paket-card {
+      display: grid;
+      gap: .7rem;
+      border: 1px solid #e5eee8;
+      border-radius: 20px;
+      background: #fff;
+      padding: 1rem;
+    }
+
+    .paket-card .paket-eyek {
+      display: grid;
+      place-items: center;
+      height: clamp(130px, 16vw, 170px);
+      border-radius: 16px;
+      background: #f8fbf8;
+      border: 1px solid #e3eee7;
+      overflow: hidden;
+    }
+
+    .paket-card img {
+      width: auto;
+      height: auto;
+      max-width: 78%;
+      max-height: 132px;
+      object-fit: contain;
+      display: block;
+      margin: 0 auto;
+    }
+
+    .paket-card h4 {
+      margin: 0;
+      color: var(--vn-green-900, #0f3d2e);
+      font-size: .95rem;
+      line-height: 1.3;
+    }
+
+    .paket-card p {
+      margin: 0;
+      color: var(--vn-muted, #64766b);
+      font-size: .82rem;
+      line-height: 1.5;
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+    }
+
+    .paket-card .btn {
+      width: 100%;
+      min-height: 34px;
+      margin-top: .2rem;
+      font-size: .76rem;
+      padding: .4rem .5rem;
+      text-align: center;
+    }
+
+    .paket-akhirah {
+      margin-top: 1rem;
+      padding: .85rem .9rem;
+      border: 1px dashed rgba(20, 83, 45, .28);
+      border-radius: 16px;
+      background: #f8fff9;
+      color: var(--vn-muted, #64766b);
+      font-size: .82rem;
+      line-height: 1.65;
+    }
+
+    .paket-akhirah p {
+      margin: 0;
+    }
+
+    @media (max-width: 640px) {
+      .paket-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* --- Pengingat arus kas pelanggan (edukasi, tidak manipulatif) --- */
+    .arus-kas-pengingat {
+      margin-top: 1.5rem;
+      padding: 1rem 1.1rem;
+      border: 1px solid #dbe8df;
+      border-radius: 20px;
+      background: #fff;
+      color: #293a31;
+    }
+
+    .arus-kas-pengingat h3 {
+      margin: 0 0 .6rem;
+      color: var(--vn-green-900, #0f3d2e);
+      font-size: 1rem;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+    }
+
+    .arus-kas-pengingat p {
+      margin: 0 0 .8rem;
+      font-size: .85rem;
+      line-height: 1.6;
+    }
+
+    .arus-kas-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: .7rem;
+      margin-top: .7rem;
+    }
+
+    .arus-kas-card {
+      border: 1px solid #e5eee8;
+      border-radius: 14px;
+      background: #f8fff9;
+      padding: .7rem .8rem;
+      font-size: .8rem;
+      line-height: 1.5;
+      color: #293a31;
+    }
+
+    .arus-kas-card strong {
+      color: var(--vn-green-900, #0f3d2e);
+    }
+
+    .arus-kas-link-pdf {
+      margin-top: .9rem;
+      padding-top: .9rem;
+      border-top: 1px dashed rgba(20, 83, 45, .28);
+    }
+
+    .arus-kas-link-pdf p {
+      margin: 0 0 .4rem;
+      font-size: .8rem;
+      color: var(--vn-muted, #64766b);
+    }
+
+    .arus-kas-link-pdf .btn {
+      width: auto;
+      min-height: 34px;
+      font-size: .78rem;
+      padding: .45rem .8rem;
+    }
+
+    /* --- Upgrade: edukasi, FAQ, bandingkan interaktif, cetak, pintasan --- */
+    .education-list {
+      display: grid;
+      gap: .5rem;
+      margin: 0;
+      padding-left: 1.1rem;
+      list-style: disc;
+      color: #293a31;
+      font-size: .85rem;
+      line-height: 1.6;
+    }
+
+    .check-list {
+      display: grid;
+      gap: .4rem;
+      margin: 0;
+      padding-left: 1.1rem;
+      list-style: none;
+      color: #293a31;
+      font-size: .85rem;
+      line-height: 1.6;
+    }
+
+    .check-list li::before {
+      content: "▢";
+      color: #16a34a;
+      font-weight: 700;
+      margin-right: .5rem;
+    }
+
+    .faq-accordion {
+      display: grid;
+      gap: .5rem;
+      margin-top: .7rem;
+    }
+
+    .faq-item {
+      border: 1px solid #e5eee8;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .faq-question {
+      width: 100%;
+      text-align: left;
+      background: #f8fff9;
+      border: 0;
+      padding: .7rem .9rem;
+      font-size: .88rem;
+      font-weight: 800;
+      color: var(--vn-green-900, #0f3d2e);
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .faq-question::after {
+      content: "+";
+      font-size: 1.1rem;
+    }
+
+    .faq-item.open .faq-question::after {
+      content: "−";
+    }
+
+    .faq-answer {
+      padding: 0 .9rem;
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height .25s ease, padding .25s ease;
+      font-size: .82rem;
+      color: #293a31;
+      line-height: 1.6;
+      border-top: 1px solid #e5eee8;
+    }
+
+    .faq-item.open .faq-answer {
+      padding: .7rem .9rem;
+      max-height: 400px;
+    }
+
+    .compare-selector {
+      display: grid;
+      gap: .7rem;
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 1px solid #e5eee8;
+    }
+
+    .compare-selector h3 {
+      margin: 0;
+      color: var(--vn-green-900, #0f3d2e);
+      font-size: 1rem;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+    }
+
+    .compare-selector p {
+      margin: 0 0 .6rem;
+      font-size: .82rem;
+      color: var(--vn-muted, #64766b);
+    }
+
+    .compare-chips {
+      display: flex;
+      gap: .5rem;
+      flex-wrap: wrap;
+      margin-bottom: .6rem;
+    }
+
+    .compare-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: .4rem;
+      border: 1px solid #dbe8df;
+      border-radius: 999px;
+      background: #fff;
+      color: var(--vn-green-900, #0f3d2e);
+      font-size: .78rem;
+      font-weight: 800;
+      padding: .35rem .65rem;
+      cursor: pointer;
+    }
+
+    .compare-chip.selected {
+      border-color: #16a34a;
+      background: #eef8f1;
+    }
+
+    .compare-chip .remove {
+      cursor: pointer;
+      font-weight: 700;
+      color: #b91c1c;
+    }
+
+    .compare-result {
+      border: 1px solid #e5eee8;
+      border-radius: 16px;
+      background: #fff;
+      padding: 1rem;
+      display: none;
+      margin-top: .6rem;
+    }
+
+    .compare-result.visible {
+      display: block;
+    }
+
+    .compare-table-compact {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .82rem;
+    }
+
+    .compare-table-compact th,
+    .compare-table-compact td {
+      border: 1px solid #e5eee8;
+      padding: .6rem .7rem;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .compare-table-compact th {
+      background: #eef8f1;
+      color: var(--vn-green-900, #0f3d2e);
+      font-weight: 800;
+      width: 30%;
+    }
+
+    .related-articles {
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 1px solid #e5eee8;
+    }
+
+    .related-articles h3 {
+      margin: 0 0 .6rem;
+      color: var(--vn-green-900, #0f3d2e);
+      font-size: 1rem;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+    }
+
+    .related-articles ul {
+      display: grid;
+      gap: .4rem;
+      margin: 0;
+      padding-left: 1.1rem;
+      list-style: disc;
+      font-size: .82rem;
+      color: #293a31;
+    }
+
+    .related-articles a {
+      color: var(--vn-green-900, #0f3d2e);
+      text-decoration: none;
+      font-weight: 700;
+    }
+
+    .related-articles a:hover {
+      text-decoration: underline;
+    }
+
+    .share-whatsapp {
+      display: inline-flex;
+      align-items: center;
+      gap: .4rem;
+      border: 1px solid #dbe8df;
+      border-radius: 10px;
+      background: #fff;
+      color: var(--vn-green-900, #0f3d2e);
+      font-size: .78rem;
+      font-weight: 800;
+      padding: .45rem .7rem;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .share-whatsapp:hover {
+      border-color: rgba(22, 163, 74, .42);
+      background: #eef8f1;
+    }
+
+    .keyboard-hint {
+      display: inline-flex;
+      align-items: center;
+      gap: .25rem;
+      border: 1px solid #dbe8df;
+      border-radius: 6px;
+      background: #f8fbf8;
+      color: var(--vn-muted, #64766b);
+      font-size: .72rem;
+      font-weight: 800;
+      padding: .15rem .45rem;
+    }
+
+    .keyboard-hint kbd {
+      border: 1px solid #b9c9c0;
+      border-radius: 4px;
+      background: #fff;
+      padding: 0 .3rem;
+      font-size: .7rem;
+      font-family: inherit;
+    }
+
+    @media print {
+      .no-print, .wa, .share-whatsapp, .wishlist-btn, .market-pill, .filter-chip, .marketplace-filter-btn, .compare-chip, footer, .product-modal__close {
+        display: none !important;
+      }
+      .marketplace-product-card, .paket-card, .compare-result {
+        break-inside: avoid;
+        border: 1px solid #999;
+      }
+      body {
+        background: #fff;
+      }
+    }
+    /* --- Upgrade: loading skeleton, toast, back-to-top, error state --- */
+    .skeleton {
+      display: grid;
+      gap: .6rem;
+      padding: 1rem;
+      border: 1px solid #e5eee8;
+      border-radius: 22px;
+      background: linear-gradient(90deg, #f4fbf5, #eef8f1, #f4fbf5);
+      background-size: 200% 100%;
+      animation: skeleton-shimmer 1.4s ease-in-out infinite;
+      min-height: 200px;
+    }
+
+    .skeleton-line {
+      height: 14px;
+      border-radius: 7px;
+      background: rgba(20, 83, 45, .1);
+    }
+
+    .skeleton-line.short {
+      width: 60%;
+    }
+
+    .skeleton-line.tall {
+      height: 140px;
+    }
+
+    @keyframes skeleton-shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    .error-state {
+      margin-top: 1rem;
+      padding: 1.1rem;
+      border: 1px solid #f0d489;
+      border-radius: 22px;
+      background: #fff8e8;
+      color: #6a4a08;
+      text-align: center;
+    }
+
+    .error-state .btn {
+      margin-top: .7rem;
+    }
+
+    .toast-container {
+      position: fixed;
+      bottom: 1.2rem;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 21000;
+      display: grid;
+      gap: .5rem;
+      pointer-events: none;
+    }
+
+    .toast {
+      background: #0f3d2e;
+      color: #fff;
+      padding: .65rem 1.1rem;
+      border-radius: 12px;
+      font-size: .85rem;
+      font-weight: 700;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, .25);
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity .2s ease, transform .2s ease;
+      pointer-events: auto;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .back-to-top {
+      position: fixed;
+      bottom: 1.2rem;
+      right: 1.2rem;
+      z-index: 20000;
+      width: 44px;
+      height: 44px;
+      border: 1px solid #dbe8df;
+      border-radius: 50%;
+      background: #fff;
+      color: var(--vn-green-900, #0f3d2e);
+      font-size: 1.2rem;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, .18);
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .back-to-top.visible {
+      display: flex;
+    }
+
+    .back-to-top:hover {
+      border-color: rgba(22, 163, 74, .42);
+      background: #eef8f1;
+    }
+
+    @media (max-width: 640px) {
+      .back-to-top {
+        bottom: .8rem;
+        right: .8rem;
+        width: 40px;
+        height: 40px;
+      }
+    }
+
+    /* --- Refleksi perdagangan amanah (data-driven dari products.json) --- */
+    .reflection-card {
+      border: 1px solid #e5eee8;
+      border-radius: 16px;
+      background: #fff;
+      padding: 1rem;
+      margin-bottom: .8rem;
+      display: grid;
+      gap: .6rem;
+    }
+
+    .reflection-card:last-child {
+      margin-bottom: 0;
+    }
+
+    .reflection-card header {
+      display: flex;
+      align-items: center;
+      gap: .6rem;
+      flex-wrap: wrap;
+    }
+
+    .surah-badge {
+      display: inline-flex;
+      align-items: center;
+      min-height: 24px;
+      border: 1px solid #dbe8df;
+      border-radius: 999px;
+      background: #eef8f1;
+      color: var(--vn-green-900, #0f3d2e);
+      font-size: .72rem;
+      font-weight: 800;
+      padding: .2rem .55rem;
+    }
+
+    .reflection-card h3 {
+      margin: 0;
+      color: var(--vn-green-900, #0f3d2e);
+      font-size: .95rem;
+      line-height: 1.3;
+    }
+
+    .ayat-text {
+      margin: 0;
+      padding: .7rem .8rem;
+      border: 1px dashed rgba(20, 83, 45, .28);
+      border-radius: 12px;
+      background: #f8fff9;
+    }
+
+    .ayat-text .arab {
+      margin: 0 0 .5rem;
+      font-size: 1.05rem;
+      line-height: 1.8;
+      text-align: right;
+      color: var(--vn-green-900, #0f3d2e);
+    }
+
+    .ayat-text .terjemahan {
+      margin: 0;
+      font-size: .85rem;
+      line-height: 1.6;
+      color: #293a31;
+      font-style: italic;
+    }
+
+    .catatan-refleksi {
+      margin: 0;
+      font-size: .78rem;
+      color: var(--vn-muted, #64766b);
+      line-height: 1.5;
+    }
+
+    /* --- Lightbox gambar produk --- */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 22000;
+      background: rgba(0, 0, 0, .85);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      cursor: zoom-out;
+    }
+
+    .lightbox.visible {
+      display: flex;
+    }
+
+    .lightbox img {
+      max-width: 90vw;
+      max-height: 90vh;
+      object-fit: contain;
+      border-radius: 12px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, .5);
+    }
+
+    .lightbox-close {
+      position: absolute;
+      top: 1rem;
+      right: 1rem;
+      width: 40px;
+      height: 40px;
+      border: 1px solid rgba(255, 255, 255, .3);
+      border-radius: 50%;
+      background: rgba(0, 0, 0, .5);
+      color: #fff;
+      font-size: 1.2rem;
+      font-weight: 900;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .lightbox-close:hover {
+      background: rgba(255, 255, 255, .2);
+    }
+
+    /* --- Tombol salin link --- */
+    .copy-link-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: .4rem;
+      border: 1px solid #dbe8df;
+      border-radius: 10px;
+      background: #fff;
+      color: var(--vn-green-900, #0f3d2e);
+      font-size: .78rem;
+      font-weight: 800;
+      padding: .45rem .7rem;
+      cursor: pointer;
+    }
+
+    .copy-link-btn:hover {
+      border-color: rgba(22, 163, 74, .42);
+      background: #eef8f1;
+    }
+
+    .copy-link-btn.copied {
+      border-color: #16a34a;
+      background: #eef8f1;
+      color: #16a34a;
+    }
   </style>
 </head>
 <body class="vn-page product-page marketplace-page">
@@ -1054,6 +1927,14 @@
         <div class="product-actions vn-actions">
           <a class="btn primary" href="#produkList">Lihat Produk</a>
           <a class="btn outline" href="../prinsip-amanah.html">Baca Prinsip Amanah</a>
+          <div class="market-engagement" aria-label="Fitur keterlibatan katalog">
+            <button type="button" class="market-pill" aria-label="Produk disimpan" title="Produk disimpan">
+              Simpan <span class="count" id="wishlistCount">0</span>
+            </button>
+            <button type="button" class="market-pill" aria-label="Terbaru dilihat" title="Terbaru dilihat">
+              Terbaru dilihat <span class="count" id="recentCount">0</span>
+            </button>
+          </div>
         </div>
       </div>
     </section>
@@ -1064,6 +1945,9 @@
           <div class="marketplace-search">
             <label for="productSearch">Cari produk</label>
             <input id="productSearch" type="search" placeholder="Cari produk, kategori, atau status amanah..." autocomplete="off">
+            <div class="keyboard-hint" style="margin-top:.4rem;">
+              Pintasan: <kbd>F</kbd> cari &nbsp; <kbd>C</kbd> bandingkan &nbsp; <kbd>Esc</kbd> tutup modal
+            </div>
           </div>
 
           <ul class="marketplace-summary" aria-label="Ringkasan katalog Produk Amanah">
@@ -1113,76 +1997,17 @@
               <span class="product-count-pill" data-product-count>2 produk</span>
             </div>
 
-            <div class="marketplace-product-grid" aria-live="polite">
-              <article class="marketplace-product-card vn-card"
-                data-product-card
-                data-product-name="key propolis"
-                data-product-category="katalog reseller"
-                data-product-status="perlu cek label bukan obat tanya admin"
-                data-product-tags="info label belum lengkap perlu cek label bukan obat tanya admin">
-                <div class="product-image-box">
-                  <img src="../images/key-propolis.png" alt="KEY Propolis" loading="lazy">
-                </div>
+            <div class="marketplace-product-grid" aria-live="polite" data-product-grid>
+              <div class="skeleton" data-product-skeleton>
+                <div class="skeleton-line tall"></div>
+                <div class="skeleton-line"></div>
+                <div class="skeleton-line short"></div>
+              </div>
+            </div>
 
-                <span class="product-category vn-badge">Katalog reseller</span>
-                <h3>KEY Propolis</h3>
-
-                <div class="product-trust-badges" aria-label="Status amanah KEY Propolis">
-                  <span class="warning">Perlu cek label</span>
-                  <span>Bukan obat</span>
-                </div>
-
-                <p>
-                  Katalog informasi reseller. Cek komposisi, aturan pakai, dan peringatan pada label resmi sebelum memutuskan.
-                </p>
-
-                <div class="product-card-actions">
-                  <button
-                    type="button"
-                    class="btn outline product-detail-trigger"
-                    data-open-product-modal="key-propolis"
-                    aria-haspopup="dialog"
-                    aria-controls="productDetailModal"
-                    aria-expanded="false"
-                  >Lihat Detail</button>
-                  <a href="https://wa.me/6288708862581?text=Assalamualaikum%20admin%20VitaNusa.%20Saya%20ingin%20bertanya%20tentang%20produk%20KEY%20Propolis.%20Mohon%20info%20label%20resmi%2C%20komposisi%2C%20aturan%20pakai%2C%20peringatan%2C%20harga%2C%20dan%20ketersediaannya." class="btn wa" target="_blank" rel="noopener">Tanya Admin</a>
-                </div>
-              </article>
-
-              <article class="marketplace-product-card vn-card"
-                data-product-card
-                data-product-name="langfit deto pro"
-                data-product-category="katalog reseller"
-                data-product-status="perlu cek label bukan obat tanya admin"
-                data-product-tags="info label belum lengkap perlu cek label bukan obat tanya admin">
-                <div class="product-image-box">
-                  <img src="../images/langfit-deto-pro.png" alt="Langfit Deto Pro" loading="lazy">
-                </div>
-
-                <span class="product-category vn-badge">Katalog reseller</span>
-                <h3>Langfit Deto Pro</h3>
-
-                <div class="product-trust-badges" aria-label="Status amanah Langfit Deto Pro">
-                  <span class="warning">Perlu cek label</span>
-                  <span>Bukan obat</span>
-                </div>
-
-                <p>
-                  Katalog informasi reseller. Baca label dan aturan penggunaan; jangan menilai produk hanya dari testimoni.
-                </p>
-
-                <div class="product-card-actions">
-                  <button
-                    type="button"
-                    class="btn outline product-detail-trigger"
-                    data-open-product-modal="langfit-deto-pro"
-                    aria-haspopup="dialog"
-                    aria-controls="productDetailModal"
-                    aria-expanded="false"
-                  >Lihat Detail</button>
-                  <a href="https://wa.me/6288708862581?text=Assalamualaikum%20admin%20VitaNusa.%20Saya%20ingin%20bertanya%20tentang%20produk%20Langfit%20Deto%20Pro.%20Mohon%20info%20label%20resmi%2C%20komposisi%2C%20aturan%20pakai%2C%20peringatan%2C%20harga%2C%20dan%20ketersediaannya." class="btn wa" target="_blank" rel="noopener">Tanya Admin</a>
-                </div>
-              </article>
+            <div class="error-state" data-product-error hidden>
+              <p>Gagal memuat produk. Periksa koneksi Anda.</p>
+              <button type="button" class="btn primary" data-retry-load="true">Coba Lagi</button>
             </div>
 
             <div class="empty-state vn-card" data-product-empty hidden>
@@ -1222,6 +2047,93 @@
               <h3>Konsultasi bila kondisi khusus</h3>
               <p>Untuk keluhan berat, hamil/menyusui, minum obat rutin, atau punya kondisi khusus, dahulukan tenaga kesehatan.</p>
             </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="product-section vn-section" aria-labelledby="reflectionsTitle">
+      <div class="wrap vn-container">
+        <div class="amanah-panel vn-card">
+          <div class="section-heading vn-section-heading">
+            <p class="eyebrow vn-eyebrow">Refleksi Perdagangan Amanah</p>
+            <h2 id="reflectionsTitle">Ayat Sebagai Pengingat Etika</h2>
+            <p class="section-lead">
+              Refleksi berbasis ayat, bukan tafsir final. Untuk pemahaman rinci, rujuk tafsir ulama.
+            </p>
+          </div>
+          <div id="amanah-reflections-container" aria-label="Refleksi perdagangan amanah">
+            <!-- Refleksi dirender secara dinamis dari products.json -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="product-section vn-section" aria-labelledby="paketTitle">
+      <div class="wrap vn-container">
+        <div class="paket-amanah">
+          <p class="eyebrow vn-eyebrow">Pilihan Terbatas, Dengan Sengaja</p>
+          <h2 id="paketTitle">Tidak Ada Promo, Tidak Ada Diskon, Tidak Ada Dorongan Buru-Buru</h2>
+          <p class="paket-penjelasan">
+            Katalog ini sengaja dijaga kecil. Produk yang ditampilkan bukan untuk dipush,
+            melainkan sebagai opsi pendukung bila Anda sudah membaca label dan mempertimbangkan kondisi diri.
+            Tidak ada harga diskon, tidak ada hitung mundur, dan tidak ada flood produk di sini.
+            Beli hanya bila benar-benar perlu, setelah tanya admin dan cek label resmi.
+          </p>
+
+          <div class="paket-grid" id="paketGrid">
+            <!-- Kartu paket dirender dari products.json -->
+          </div>
+
+          <div class="paket-akhirah">
+            <p>
+              Tidak semua yang bagus perlu dibeli sekarang. Pilih yang manfaatnya jelas,
+              hindari yang membuat Anda ragu, dan jangan biarkan dorongan komersial menentukan keputusan Anda.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="product-section vn-section" aria-labelledby="arusKasTitle">
+      <div class="wrap vn-container">
+        <div class="arus-kas-pengingat">
+          <h3 id="arusKasTitle">Pengingat: Arus Kas Pelanggan</h3>
+          <p>
+            Sebagai pelanggan, penting untuk mempertahankan arus kas pribadi yang sehat.
+            Belanja hanya dengan uang yang tersisa setelah kebutuhan pokok terpenuhi, dan hindari
+            pembelian impulsif yang mengganggu stabilitas keuangan Anda.
+          </p>
+          <div class="arus-kas-grid" id="arusKasGrid">
+            <!-- Tips arus kas dirender secara dinamis -->
+          </div>
+          <div class="arus-kas-link-pdf">
+            <p>Baca panduan manajemen keuangan:</p>
+            <a id="arusKasPdfLink" class="btn primary" href="#" target="_blank" rel="noopener">Buka PDF Management</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="product-section vn-section" aria-labelledby="compareInteractiveTitle">
+      <div class="wrap vn-container">
+        <div class="compare-selector">
+          <h3 id="compareInteractiveTitle">Bandingkan Dua Produk</h3>
+          <p>Pilih dua produk untuk melihat perbedaan status informasinya secara berdampingan. Ini bukan perbandingan manfaat medis.</p>
+          <div class="compare-chips" id="compareChips">
+            <!-- Chip produk dirender secara dinamis -->
+          </div>
+          <div class="compare-result" id="compareResult" aria-label="Hasil perbandingan produk">
+            <table class="compare-table-compact" id="compareTable">
+              <thead>
+                <tr>
+                  <th>Informasi</th>
+                  <th id="compareProduct1Name"></th>
+                  <th id="compareProduct2Name"></th>
+                </tr>
+              </thead>
+              <tbody id="compareTableBody"></tbody>
+            </table>
           </div>
         </div>
       </div>
@@ -1384,6 +2296,62 @@
 
         <p id="productModalNote" class="product-modal__note vn-note" data-product-modal-note></p>
 
+        <section class="related-products" data-related-products hidden aria-labelledby="relatedTitle">
+          <h3 id="relatedTitle">Produk Serupa yang Bisa Pertimbangkan</h3>
+          <div class="related-grid" id="relatedGrid"></div>
+        </section>
+
+        <section class="amanah-checklist" aria-labelledby="checklistTitle">
+          <h3 id="checklistTitle">Checklist Sebelum Bertanya ke Admin</h3>
+          <div class="checklist-item">
+            <input type="checkbox" id="ck-label">
+            <label for="ck-label">Saya sudah baca <strong>label resmi</strong> (komposisi, aturan pakai, peringatan).</label>
+          </div>
+          <div class="checklist-item">
+            <input type="checkbox" id="ck-testimoni">
+            <label for="ck-testimoni">Saya tidak menilai produk hanya dari <strong>testimoni</strong> orang lain.</label>
+          </div>
+          <div class="checklist-item">
+            <input type="checkbox" id="ck-kondisi">
+            <label for="ck-kondisi">Saya mempertimbangkan <strong>kondisi diri</strong> saya (hamil/menyusui, obat rutin, keluhan berat).</label>
+          </div>
+          <div class="checklist-item">
+            <input type="checkbox" id="ck-tenaga">
+            <label for="ck-tenaga">Untuk kondisi khusus, saya akan <strong>konsultasikan tenaga kesehatan</strong> terlebih dahulu.</label>
+          </div>
+          <div class="checklist-progress" id="checklistProgress">0 / 4 terselesaikan</div>
+        </section>
+
+        <div class="market-note">
+          Tidak ada data yang dikirim ke server. Simpan dan riwayat dilihat hanya tersimpan di browser Anda sendiri.
+        </div>
+
+        <section class="education-list-section" data-product-modal-education hidden>
+          <h3>Tentang Produk Ini</h3>
+          <ul class="education-list" id="productModalEducationList"></ul>
+        </section>
+
+        <section class="check-list-section" data-product-modal-whatToCheck hidden>
+          <h3>Apa yang Perlu Dicek pada Label Resmi</h3>
+          <ul class="check-list" id="productModalWhatToCheckList"></ul>
+        </section>
+
+        <section class="faq-accordion" data-product-modal-faq hidden>
+          <h3>Pertanyaan Umum</h3>
+          <div id="productModalFaqList"></div>
+        </section>
+
+        <section class="related-articles" data-product-modal-articles hidden>
+          <h3>Baca Juga</h3>
+          <ul id="productModalArticlesList"></ul>
+        </section>
+
+         <div class="product-modal-actions-row vn-actions" style="display:flex;gap:.5rem;flex-wrap:wrap;justify-content:center;margin-top:.7rem;">
+          <button type="button" class="btn outline" data-print-product="true" title="Cetak info produk">Cetak</button>
+          <a class="share-whatsapp" data-share-product-wa="true" target="_blank" rel="noopener">Bagikan via WhatsApp</a>
+          <button type="button" class="copy-link-btn" data-copy-link="true" title="Salin tautan produk">Salin Tautan</button>
+        </div>
+
         <div class="product-modal__actions vn-actions">
           <a data-product-modal-whatsapp class="btn wa" href="#" target="_blank" rel="noopener">Tanya Admin</a>
           <button type="button" class="btn outline" data-close-product-modal>Tutup</button>
@@ -1405,52 +2373,258 @@
     </div>
   </footer>
 
-  <script>
+  <script type="module">
+    import { Product, Catalog, Wishlist, Recent } from '../assets/js/modules/product-model.js?v=20261203-product-model-v1';
+
     (() => {
+      const escapeHtml = (value) => String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+      const safeRelativePath = (value, fallback = '') => {
+        const raw = String(value ?? '').trim();
+        if (!raw || /^(?:javascript|data|vbscript):/i.test(raw)) return fallback;
+        return escapeHtml(raw);
+      };
       const searchInput = document.querySelector('#productSearch');
       const filterButtons = Array.from(document.querySelectorAll('[data-product-filter]'));
-      const cards = Array.from(document.querySelectorAll('[data-product-card]'));
       const emptyState = document.querySelector('[data-product-empty]');
       const countPill = document.querySelector('[data-product-count]');
       const modal = document.querySelector('[data-product-modal]');
       const modalDialog = modal?.querySelector('.product-modal__dialog');
       const modalImage = modal?.querySelector('[data-product-modal-image]');
       const modalWhatsapp = modal?.querySelector('[data-product-modal-whatsapp]');
-      const productTriggers = Array.from(document.querySelectorAll('[data-open-product-modal]'));
+      const productGrid = document.querySelector('[data-product-grid]');
       let activeFilter = 'semua';
       let lastProductTrigger = null;
+      let catalog = null;
+      const wishlist = new Wishlist();
+      const recent = new Recent();
 
-      const productDetails = {
-        'key-propolis': {
-          name: 'KEY Propolis',
-          image: '../images/key-propolis.png',
-          category: 'Katalog reseller',
-          status: 'Perlu cek label',
-          composition: 'Belum tersedia di data website',
-          permit: 'Belum tersedia di data website',
-          halal: 'Belum tersedia di data website',
-          usage: 'Ikuti label resmi atau tanyakan admin',
-          price: 'Tanya admin',
-          stock: 'Tanya admin',
-          summary: 'KEY Propolis ditampilkan sebagai katalog informasi produk. Informasi penggunaan, komposisi, dan peringatan perlu mengikuti label resmi serta kanal produk terkait.',
-          note: 'Produk bukan pengganti konsultasi tenaga kesehatan. Tidak ada jaminan hasil tertentu. Jika memiliki kondisi khusus, sedang hamil/menyusui, minum obat rutin, atau mengalami keluhan berat, konsultasikan kepada tenaga kesehatan.',
-          whatsapp: 'https://wa.me/6288708862581?text=Assalamualaikum%20admin%20VitaNusa.%20Saya%20ingin%20bertanya%20tentang%20produk%20KEY%20Propolis.%20Mohon%20info%20label%20resmi%2C%20komposisi%2C%20aturan%20pakai%2C%20peringatan%2C%20harga%2C%20dan%20ketersediaannya.'
-        },
-        'langfit-deto-pro': {
-          name: 'Langfit Deto Pro',
-          image: '../images/langfit-deto-pro.png',
-          category: 'Katalog reseller',
-          status: 'Perlu cek label',
-          composition: 'Belum tersedia di data website',
-          permit: 'Belum tersedia di data website',
-          halal: 'Belum tersedia di data website',
-          usage: 'Ikuti label resmi atau tanyakan admin',
-          price: 'Tanya admin',
-          stock: 'Tanya admin',
-          summary: 'Langfit Deto Pro ditampilkan sebagai katalog informasi produk. Baca label, pahami aturan penggunaan, dan hindari menilai produk hanya dari testimoni.',
-          note: 'Produk bukan pengganti konsultasi tenaga kesehatan. Tidak ada jaminan hasil tertentu. Jika memiliki kondisi khusus, sedang hamil/menyusui, minum obat rutin, atau mengalami keluhan berat, konsultasikan kepada tenaga kesehatan.',
-          whatsapp: 'https://wa.me/6288708862581?text=Assalamualaikum%20admin%20VitaNusa.%20Saya%20ingin%20bertanya%20tentang%20produk%20Langfit%20Deto%20Pro.%20Mohon%20info%20label%20resmi%2C%20komposisi%2C%20aturan%20pakai%2C%20peringatan%2C%20harga%2C%20dan%20ketersediaannya.'
+      const wishCountEl = document.querySelector('#wishlistCount');
+      const recentCountEl = document.querySelector('#recentCount');
+
+      const renderWishlistCount = () => {
+        if (wishCountEl) wishCountEl.textContent = wishlist.count();
+      };
+
+      const renderRecentCount = () => {
+        if (recentCountEl) recentCountEl.textContent = recent.count();
+      };
+
+      /* --- Toast notification --- */
+      const toastContainer = document.querySelector('#toastContainer');
+      const showToast = (message) => {
+        if (!toastContainer) return;
+        const toast = document.createElement('div');
+        toast.className = 'toast';
+        toast.textContent = message;
+        toastContainer.appendChild(toast);
+        requestAnimationFrame(() => toast.classList.add('show'));
+        setTimeout(() => {
+          toast.classList.remove('show');
+          setTimeout(() => toast.remove(), 250);
+        }, 2200);
+      };
+
+      /* --- Back to top button --- */
+      const backToTopBtn = document.querySelector('#backToTop');
+      const updateBackToTop = () => {
+        if (!backToTopBtn) return;
+        if (window.scrollY > 400) backToTopBtn.classList.add('visible');
+        else backToTopBtn.classList.remove('visible');
+      };
+      if (backToTopBtn) {
+        backToTopBtn.addEventListener('click', () => {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      }
+      window.addEventListener('scroll', updateBackToTop, { passive: true });
+      updateBackToTop();
+
+      const updateWishlistButtons = () => {
+        document.querySelectorAll('[data-wishlist]').forEach((btn) => {
+          const id = btn.dataset.wishlist;
+          const active = wishlist.has(id);
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+          btn.textContent = active ? '♥' : '♡';
+        });
+      };
+
+      const buildWhatsAppUrl = (productName) => {
+        const number = catalog ? catalog.whatsappNumber : '6288708862581';
+        const text = `Assalamualaikum admin VitaNusa. Saya ingin bertanya tentang produk ${productName}. Mohon info label resmi, komposisi, aturan pakai, peringatan, harga, dan ketersediaannya.`;
+        return `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
+      };
+
+      const renderArusKas = () => {
+        const container = document.querySelector('#arusKasGrid');
+        const pdfLink = document.querySelector('#arusKasPdfLink');
+        if (!container) return;
+        const tips = [
+          'Prioritaskan kebutuhan pokok sebelum belanja produk pendukung.',
+          'Gunakan hanya uang sisa, bukan uang untuk tabungan darurat.',
+          'Hindari pembelian impulsif; tunda keputusan minimal 24 jam.',
+          'Cek label resmi dan perbandingan sebelum memutuskan.',
+          'Tanyakan admin bila ragu, jangan berkecil hati menunda.'
+        ];
+        container.innerHTML = '';
+        tips.forEach((tipsText) => {
+          const card = document.createElement('article');
+          card.className = 'arus-kas-card vn-card';
+          card.innerHTML = `<strong>Ingat:</strong> ${escapeHtml(tipsText)}`;
+          container.appendChild(card);
+        });
+        if (pdfLink) pdfLink.href = '#';
+      };
+
+      const renderPaket = () => {
+        const container = document.querySelector('#paketGrid');
+        if (!container || !catalog) return;
+        container.innerHTML = '';
+        catalog.all().forEach((p) => {
+          const card = document.createElement('article');
+          card.className = 'paket-card vn-card';
+          card.innerHTML = `
+            <div class="paket-eyek">
+              <img src="${safeRelativePath(p.image)}" alt="${escapeHtml(p.name)}" loading="lazy">
+            </div>
+            <h4>${escapeHtml(p.name)}</h4>
+            <p>${escapeHtml(p.category)}</p>
+            <a href="${escapeHtml(buildWhatsAppUrl(p.name))}" class="btn wa" target="_blank" rel="noopener">Tanya Admin</a>
+          `;
+          container.appendChild(card);
+        });
+      };
+
+      const getRelatedProducts = (currentId) => {
+        return catalog ? catalog.related(currentId) : [];
+      };
+
+      const renderRelated = (currentId) => {
+        const container = document.querySelector('[data-related-products]');
+        if (!container) return;
+        const related = getRelatedProducts(currentId);
+        container.innerHTML = '';
+        if (!related.length) {
+          container.hidden = true;
+          return;
         }
+        container.hidden = false;
+        related.forEach((p) => {
+          const card = document.createElement('article');
+          card.className = 'related-card vn-card';
+          card.innerHTML = `
+            <img src="${safeRelativePath(p.image)}" alt="${escapeHtml(p.name)}" loading="lazy">
+            <h4>${escapeHtml(p.name)}</h4>
+            <p>${escapeHtml(p.category)}</p>
+            <a href="${escapeHtml(buildWhatsAppUrl(p.name))}" class="btn wa" target="_blank" rel="noopener">Tanya Admin</a>
+          `;
+          container.appendChild(card);
+        });
+      };
+
+      const renderCard = (product) => {
+        const article = document.createElement('article');
+        article.className = 'marketplace-product-card vn-card';
+        article.dataset.productCard = 'true';
+        article.dataset.productName = normalize(product.name);
+        article.dataset.productCategory = normalize(product.category);
+        article.dataset.productStatus = normalize(product.status + ' ' + product.tags.join(' '));
+        article.dataset.productTags = normalize(product.tags.join(' '));
+        article.innerHTML = `
+          <div class="product-image-box">
+            <img src="${safeRelativePath(product.image)}" alt="${escapeHtml(product.name)}" loading="lazy">
+          </div>
+          <span class="product-category vn-badge">${escapeHtml(product.category)}</span>
+          <h3>${escapeHtml(product.name)}</h3>
+          <div class="product-trust-badges" aria-label="Status amanah ${escapeHtml(product.name)}">
+            <span class="${escapeHtml(product.statusVariant)}">${escapeHtml(product.status)}</span>
+            <span>Bukan obat</span>
+          </div>
+          <p>${escapeHtml(product.description)}</p>
+          <div class="product-card-actions">
+            <button type="button" class="wishlist-btn" data-wishlist="${escapeHtml(product.id)}" aria-label="Simpan ${escapeHtml(product.name)} untuk nanti" title="Simpan untuk nanti">♡</button>
+            <button type="button" class="btn outline product-detail-trigger" data-open-product-modal="${escapeHtml(product.id)}" aria-haspopup="dialog" aria-controls="productDetailModal" aria-expanded="false">Lihat Detail</button>
+            <a href="${escapeHtml(buildWhatsAppUrl(product.name))}" class="btn wa" target="_blank" rel="noopener">Tanya Admin</a>
+          </div>
+        `;
+        const trigger = article.querySelector('[data-open-product-modal]');
+        const wishBtn = article.querySelector('[data-wishlist]');
+        wishBtn.addEventListener('click', (event) => {
+          event.stopPropagation();
+          const nowActive = wishlist.toggle(product.id);
+          updateWishlistButtons();
+          renderWishlistCount();
+          showToast(nowActive ? `Disimpan: ${product.name}` : `Dihapus: ${product.name}`);
+        });
+        trigger.addEventListener('click', () => {
+          recent.add(product.id);
+          openProductModal(product.id, trigger);
+        });
+        return article;
+      };
+
+      const renderProducts = (list) => {
+        if (!productGrid) return;
+        productGrid.innerHTML = '';
+        list.forEach((product) => {
+          productGrid.appendChild(renderCard(product));
+        });
+      };
+
+      /* --- Render refleksi amanah dari products.json (data-driven) --- */
+      const renderAmanahReflections = (reflections) => {
+        const container = document.querySelector('#amanah-reflections-container');
+        if (!container || !Array.isArray(reflections) || !reflections.length) return;
+        const sorted = [...reflections].sort((a, b) => (a.priority || 0) - (b.priority || 0));
+        container.innerHTML = sorted.map((item) => `
+          <article class="reflection-card" data-id="${escapeHtml(item.id)}">
+            <header>
+              <span class="surah-badge">${escapeHtml(item.ayat.surah)} ${escapeHtml(item.ayat.ayatNumber)}</span>
+              <h3>${escapeHtml(item.prinsip)}</h3>
+            </header>
+            <blockquote class="ayat-text">
+              <p class="arab" dir="rtl">${escapeHtml(item.ayat.textArab)}</p>
+              <p class="terjemahan">${escapeHtml(item.ayat.textIndonesia)}</p>
+            </blockquote>
+            <p class="catatan-refleksi">${escapeHtml(item.catatan)}</p>
+          </article>
+        `).join('');
+      };
+
+      const loadProducts = async () => {
+        const skeleton = document.querySelector('[data-product-skeleton]');
+        const errorState = document.querySelector('[data-product-error]');
+        const retryBtn = document.querySelector('[data-retry-load]');
+        let data = null;
+        try {
+          if (skeleton) skeleton.hidden = false;
+          if (errorState) errorState.hidden = true;
+          const response = await fetch('products.json');
+          if (!response.ok) throw new Error('Gagal memuat produk');
+          data = await response.json();
+          catalog = Catalog.fromJson(data);
+          if (skeleton) skeleton.hidden = true;
+          if (errorState) errorState.hidden = true;
+        } catch (error) {
+          console.error('Gagal memuat data produk:', error);
+          if (skeleton) skeleton.hidden = true;
+          if (errorState) errorState.hidden = false;
+          return;
+        }
+        renderProducts(catalog ? catalog.all() : []);
+        renderWishlistCount();
+        renderRecentCount();
+        updateWishlistButtons();
+        updateProducts();
+        renderPaket();
+        renderArusKas();
+        renderAmanahReflections(data.reflections);
+        if (retryBtn) retryBtn.onclick = () => loadProducts();
       };
 
       const modalTextFields = {
@@ -1480,6 +2654,153 @@
         }
       };
 
+      /* --- Checklist amanah per produk (persisten di localStorage) --- */
+      const CHECKLIST_KEY = (id) => `vitanusa:checklist:${id}`;
+      const checklistCheckboxIds = ['ck-label', 'ck-testimoni', 'ck-kondisi', 'ck-tenaga'];
+      const checklistProgressEl = document.querySelector('#checklistProgress');
+
+      const loadChecklist = (productId) => {
+        try {
+          const raw = localStorage.getItem(CHECKLIST_KEY(productId));
+          return raw ? new Set(JSON.parse(raw)) : new Set();
+        } catch { return new Set(); }
+      };
+
+      const saveChecklist = (productId, checked) => {
+        try { localStorage.setItem(CHECKLIST_KEY(productId), JSON.stringify([...checked])); } catch {}
+      };
+
+      const renderChecklist = (productId) => {
+        if (!checklistProgressEl) return;
+        const checked = loadChecklist(productId);
+        checklistCheckboxIds.forEach((cbId) => {
+          const el = document.getElementById(cbId);
+          if (el) {
+            el.checked = checked.has(cbId);
+            el.onchange = () => {
+              const next = new Set(checked);
+              if (el.checked) next.add(cbId); else next.delete(cbId);
+              saveChecklist(productId, next);
+              renderChecklist(productId);
+            };
+          }
+        });
+        checklistProgressEl.textContent = `${checked.size} / ${checklistCheckboxIds.length} terselesaikan`;
+      };
+
+      /* --- Render edukasi produk --- */
+      const renderEducation = (product) => {
+        const section = document.querySelector('[data-product-modal-education]');
+        const list = document.querySelector('#productModalEducationList');
+        if (!section || !list) return;
+        if (!product.education.length) {
+          section.hidden = true;
+          return;
+        }
+        section.hidden = false;
+        list.innerHTML = product.education.map((t) => `<li>${escapeHtml(t)}</li>`).join('');
+      };
+
+      /* --- Render apa yang perlu dicek --- */
+      const renderWhatToCheck = (product) => {
+        const section = document.querySelector('[data-product-modal-whatToCheck]');
+        const list = document.querySelector('#productModalWhatToCheckList');
+        if (!section || !list) return;
+        if (!product.whatToCheck.length) {
+          section.hidden = true;
+          return;
+        }
+        section.hidden = false;
+        list.innerHTML = product.whatToCheck.map((t) => `<li>${escapeHtml(t)}</li>`).join('');
+      };
+
+      /* --- Render FAQ accordion --- */
+      const renderFaq = (product) => {
+        const section = document.querySelector('[data-product-modal-faq]');
+        const container = document.querySelector('#productModalFaqList');
+        if (!section || !container) return;
+        if (!product.faq.length) {
+          section.hidden = true;
+          return;
+        }
+        section.hidden = false;
+        container.innerHTML = product.faq.map((item, i) => `
+          <div class="faq-item">
+            <button type="button" class="faq-question" aria-expanded="false" aria-controls="faq-answer-${i}">
+              ${escapeHtml(item.q)}
+            </button>
+            <div id="faq-answer-${i}" class="faq-answer">${escapeHtml(item.a)}</div>
+          </div>
+        `).join('');
+        container.querySelectorAll('.faq-question').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const expanded = btn.getAttribute('aria-expanded') === 'true';
+            btn.setAttribute('aria-expanded', !expanded);
+            btn.closest('.faq-item').classList.toggle('open', !expanded);
+          });
+        });
+      };
+
+      /* --- Render artikel terkait --- */
+      const renderRelatedArticles = (product) => {
+        const section = document.querySelector('[data-product-modal-articles]');
+        const list = document.querySelector('#productModalArticlesList');
+        if (!section || !list) return;
+        if (!product.relatedArticles.length) {
+          section.hidden = true;
+          return;
+        }
+        section.hidden = false;
+        list.innerHTML = product.relatedArticles.map((slug) => {
+          const safeHref = safeRelativePath(`../articles/${slug}`, '../articles/index.html');
+          const label = escapeHtml(String(slug ?? '').replace(/\.html$/i, ''));
+          return `<li><a href="${safeHref}">${label}</a></li>`;
+        }).join('');
+      };
+
+      /* --- Cetak info produk --- */
+      const printProduct = (product) => {
+        const win = window.open('', '', 'width=600,height=800');
+        if (!win) {
+          showToast('Popup cetak diblokir browser.');
+          return;
+        }
+        win.document.write(`
+          <html><head><title>${escapeHtml(product.name)} - VitaNusa AI</title>
+          <style>body{font-family:sans-serif;line-height:1.5;color:#111;padding:2rem;}h1{font-size:1.5rem;color:#0f3d2e;}h2{font-size:1.1rem;color:#0f3d2e;}ul{padding-left:1.2rem;}.note{border:1px dashed #0f3d2e;padding:.8rem;border-radius:8px;background:#f8fff9;font-size:.9rem;}</style></head>
+          <body>
+            <h1>${escapeHtml(product.name)}</h1>
+            <p>${escapeHtml(product.summary)}</p>
+            <h2>Detail</h2>
+            <ul>
+              <li><strong>Kategori:</strong> ${escapeHtml(product.category)}</li>
+              <li><strong>Status data:</strong> ${escapeHtml(product.status)}</li>
+              <li><strong>Komposisi:</strong> ${escapeHtml(product.composition)}</li>
+              <li><strong>Izin edar:</strong> ${escapeHtml(product.permit)}</li>
+              <li><strong>Halal:</strong> ${escapeHtml(product.halal)}</li>
+              <li><strong>Aturan pakai:</strong> ${escapeHtml(product.usage)}</li>
+              <li><strong>Harga:</strong> ${escapeHtml(product.price)}</li>
+              <li><strong>Stok:</strong> ${escapeHtml(product.stock)}</li>
+            </ul>
+            <h2>Tentang Produk</h2>
+            <ul>${product.education.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}</ul>
+            <h2>Apa yang Perlu Dicek</h2>
+            <ul>${product.whatToCheck.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}</ul>
+            <div class="note">${escapeHtml(product.note)}</div>
+          </body></html>
+        `);
+        win.document.close();
+        win.focus();
+        setTimeout(() => win.print(), 250);
+      };
+
+      /* --- Bagikan ringkasan produk via WhatsApp --- */
+      const shareProductWhatsApp = (product) => {
+        const text = `*${product.name}* — VitaNusa AI Katalog\n${product.summary}\n\nDetail: ${product.category} | ${product.status}\nKomposisi: ${product.composition}\nAturan pakai: ${product.usage}\nHarga: ${product.price} | Stok: ${product.stock}\n\n${product.note}\n\nTanya admin untuk info lebih lanjut.`;
+        const url = `https://wa.me/${catalog ? catalog.whatsappNumber : '6288708862581'}?text=${encodeURIComponent(text)}`;
+        window.open(url, '_blank');
+      };
+
       const renderProductModal = (product) => {
         const textValues = {
           ...product,
@@ -1496,16 +2817,38 @@
         }
 
         if (modalWhatsapp) {
-          modalWhatsapp.href = product.whatsapp;
+          modalWhatsapp.href = buildWhatsAppUrl(product.name);
           modalWhatsapp.setAttribute(
             'aria-label',
             `Tanya admin tentang ${product.name} melalui WhatsApp`
           );
         }
+
+        renderRelated(product.id);
+        renderChecklist(product.id);
+        renderEducation(product);
+        renderWhatToCheck(product);
+        renderFaq(product);
+        renderRelatedArticles(product);
+
+        const printBtn = document.querySelector('[data-print-product]');
+        const shareBtn = document.querySelector('[data-share-product-wa]');
+        if (printBtn) {
+          printBtn.onclick = (e) => { e.preventDefault(); printProduct(product); };
+        }
+        if (shareBtn) {
+          shareBtn.href = buildWhatsAppShareUrl(product);
+          shareBtn.setAttribute('aria-label', `Bagikan ${product.name} via WhatsApp`);
+        }
+      };
+
+      const buildWhatsAppShareUrl = (product) => {
+        const text = `${product.name} — ${product.summary}\n\n${buildWhatsAppUrl(product.name)}`;
+        return `https://wa.me/?text=${encodeURIComponent(text)}`;
       };
 
       const openProductModal = (productId, trigger) => {
-        const product = productDetails[productId];
+        const product = catalog ? catalog.get(productId) : null;
         if (!product || !modal || !modalDialog) return;
 
         if (lastProductTrigger && lastProductTrigger !== trigger) {
@@ -1566,6 +2909,7 @@
 
       const updateProducts = () => {
         const query = normalize(searchInput && searchInput.value);
+        const cards = Array.from(document.querySelectorAll('[data-product-card]'));
         let visibleCount = 0;
 
         cards.forEach((card) => {
@@ -1581,22 +2925,104 @@
         if (emptyState) emptyState.hidden = visibleCount > 0;
         if (countPill) countPill.textContent = `${visibleCount} produk`;
         setActiveButtons();
+        renderCompareChips();
       };
+
+      /* --- Bandingkan dua produk (interaktif, tanpa dorongan buru-buru) --- */
+      let compareSelection = [];
+      const COMPARE_MAX = 2;
+      const compareChipsEl = document.querySelector('#compareChips');
+      const compareResultEl = document.querySelector('#compareResult');
+      const compareTableBodyEl = document.querySelector('#compareTableBody');
+      const compareP1NameEl = document.querySelector('#compareProduct1Name');
+      const compareP2NameEl = document.querySelector('#compareProduct2Name');
+
+      const renderCompareChips = () => {
+        if (!compareChipsEl || !catalog) return;
+        compareChipsEl.innerHTML = '';
+        catalog.all().forEach((p) => {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = `compare-chip ${compareSelection.includes(p.id) ? 'selected' : ''}`;
+          chip.dataset.compareId = p.id;
+          chip.innerHTML = `${escapeHtml(p.name)} <span class="remove" aria-label="Hapus ${escapeHtml(p.id)} dari bandingkan">×</span>`;
+          chip.addEventListener('click', (event) => {
+            event.stopPropagation();
+            toggleCompare(p.id);
+          });
+          compareChipsEl.appendChild(chip);
+        });
+        renderCompareResult();
+      };
+
+      const toggleCompare = (id) => {
+        if (compareSelection.includes(id)) {
+          compareSelection = compareSelection.filter((x) => x !== id);
+        } else if (compareSelection.length < COMPARE_MAX) {
+          compareSelection.push(id);
+        }
+        renderCompareChips();
+      };
+
+      const renderCompareResult = () => {
+        if (!compareResultEl || !compareTableBodyEl || !compareP1NameEl || !compareP2NameEl) return;
+        if (compareSelection.length < 2) {
+          compareResultEl.classList.remove('visible');
+          return;
+        }
+        compareResultEl.classList.add('visible');
+        const p1 = catalog.get(compareSelection[0]);
+        const p2 = catalog.get(compareSelection[1]);
+        if (!p1 || !p2) return;
+        compareP1NameEl.textContent = p1.name;
+        compareP2NameEl.textContent = p2.name;
+        const rows = [
+          ['Kategori', p1.category, p2.category],
+          ['Status data', p1.status, p2.status],
+          ['Komposisi resmi', p1.composition, p2.composition],
+          ['Izin edar', p1.permit, p2.permit],
+          ['Halal', p1.halal, p2.halal],
+          ['Aturan pakai', p1.usage, p2.usage],
+          ['Harga', p1.price, p2.price],
+          ['Stok', p1.stock, p2.stock]
+        ];
+        compareTableBodyEl.innerHTML = rows.map(([label, v1, v2]) => `
+          <tr>
+            <th scope="row">${escapeHtml(label)}</th>
+            <td>${escapeHtml(v1)}</td>
+            <td>${escapeHtml(v2)}</td>
+          </tr>
+        `).join('');
+      };
+
+      /* --- Persistensi filter di URL --- */
+      const syncUrlState = () => {
+        const params = new URLSearchParams();
+        const query = searchInput ? searchInput.value.trim() : '';
+        if (query) params.set('q', query);
+        if (activeFilter && activeFilter !== 'semua') params.set('filter', activeFilter);
+        const newUrl = `${window.location.pathname}${params.toString() ? '?' + params.toString() : ''}${window.location.hash}`;
+        window.history.replaceState(null, '', newUrl);
+      };
+
+      const patchedUpdateProducts = () => {
+        updateProducts();
+        syncUrlState();
+      };
+
+      /* --- Pencarian dengan debounce --- */
+      let searchDebounceTimer = null;
+      if (searchInput) {
+        searchInput.addEventListener('input', () => {
+          clearTimeout(searchDebounceTimer);
+          searchDebounceTimer = setTimeout(patchedUpdateProducts, 150);
+        });
+      }
 
       filterButtons.forEach((button) => {
         button.addEventListener('click', () => {
           activeFilter = normalize(button.dataset.productFilter) || 'semua';
-          updateProducts();
-        });
-      });
-
-      if (searchInput) {
-        searchInput.addEventListener('input', updateProducts);
-      }
-
-      productTriggers.forEach((trigger) => {
-        trigger.addEventListener('click', () => {
-          openProductModal(trigger.dataset.openProductModal, trigger);
+          patchedUpdateProducts();
         });
       });
 
@@ -1611,6 +3037,25 @@
       });
 
       document.addEventListener('keydown', (event) => {
+        /* Pintasan global (abaikan saat sedang mengetik atau memakai modifier) */
+        const isTypingTarget = event.target instanceof Element
+          && event.target.closest('input, textarea, select, [contenteditable="true"]') !== null;
+        const hasModifier = event.ctrlKey || event.metaKey || event.altKey;
+        if (!isTypingTarget && !hasModifier && (event.key === 'f' || event.key === 'F')) {
+          if (searchInput) {
+            event.preventDefault();
+            searchInput.focus();
+          }
+          return;
+        }
+        if (!isTypingTarget && !hasModifier && (event.key === 'c' || event.key === 'C')) {
+          if (compareResultEl) {
+            event.preventDefault();
+            compareResultEl.classList.toggle('visible');
+          }
+          return;
+        }
+
         if (!modal || modal.hidden) return;
 
         if (event.key === 'Escape') {
@@ -1643,7 +3088,135 @@
         }
       });
 
-      updateProducts();
+      /* --- Lightbox gambar produk --- */
+      const lightbox = document.querySelector('#lightbox');
+      const lightboxImage = document.querySelector('#lightboxImage');
+      const lightboxClose = document.querySelector('#lightboxClose');
+
+      const openLightbox = (src, alt) => {
+        if (!lightbox || !lightboxImage) return;
+        lightboxImage.src = src;
+        lightboxImage.alt = alt || '';
+        lightbox.classList.add('visible');
+        document.body.style.overflow = 'hidden';
+      };
+
+      const closeLightbox = () => {
+        if (!lightbox) return;
+        lightbox.classList.remove('visible');
+        document.body.style.overflow = '';
+      };
+
+      if (lightbox) {
+        lightbox.addEventListener('click', (e) => {
+          if (e.target === lightbox) closeLightbox();
+        });
+      }
+      if (lightboxClose) {
+        lightboxClose.addEventListener('click', closeLightbox);
+      }
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && lightbox && lightbox.classList.contains('visible')) {
+          closeLightbox();
+        }
+      });
+
+      /* --- Salin tautan produk --- */
+      const setupCopyLink = (product) => {
+        const btn = document.querySelector('[data-copy-link]');
+        if (!btn) return;
+        btn.onclick = async (e) => {
+          e.preventDefault();
+          const url = `${window.location.origin}${window.location.pathname}#product=${product.id}`;
+          try {
+            await navigator.clipboard.writeText(url);
+            btn.classList.add('copied');
+            btn.textContent = 'Disalin!';
+            showToast('Tautan disalin ke clipboard');
+            setTimeout(() => {
+              btn.classList.remove('copied');
+              btn.textContent = 'Salin Tautan';
+            }, 2000);
+          } catch {
+            showToast('Gagal menyalin tautan');
+          }
+        };
+      };
+
+      /* --- Hash routing: buka produk dari URL --- */
+      const openProductFromHash = () => {
+        const hash = window.location.hash;
+        const match = hash.match(/#product=([^&]+)/);
+        if (match && catalog) {
+          const productId = match[1];
+          const product = catalog.get(productId);
+          if (product) {
+            const trigger = document.querySelector(`[data-open-product-modal="${productId}"]`);
+            if (trigger) {
+              openProductModal(productId, trigger);
+            }
+          }
+        }
+      };
+
+      const restoreUrlState = () => {
+        const params = new URLSearchParams(window.location.search);
+        const q = params.get('q');
+        const filter = params.get('filter');
+        if (q && searchInput) searchInput.value = q;
+        if (filter) activeFilter = filter;
+      };
+
+      /* --- Wire up lightbox click on product images --- */
+      const enableImageZoom = () => {
+        document.querySelectorAll('.product-image-box img, .related-card img, .paket-card img').forEach((img) => {
+          img.style.cursor = 'zoom-in';
+          img.addEventListener('click', () => {
+            openLightbox(img.src, img.alt);
+          });
+        });
+      };
+
+      /* --- Wire up copy link and image zoom in modal --- */
+      const wireModalExtras = (product) => {
+        setupCopyLink(product);
+        const img = document.querySelector('[data-product-modal-image]');
+        if (img) {
+          img.style.cursor = 'zoom-in';
+          img.onclick = () => openLightbox(img.src, img.alt);
+        }
+      };
+
+      /* --- Handle hash change (browser back/forward) --- */
+      window.addEventListener('hashchange', openProductFromHash);
+
+      /* --- Restore URL state on load --- */
+      restoreUrlState();
+
+      loadProducts().then(() => {
+        // Apply restored filter state
+        patchedUpdateProducts();
+        // Enable image zoom on all product images
+        enableImageZoom();
+        // Open product from URL hash if present
+        openProductFromHash();
+      });
+
+      /* --- Wire up modal extras when product modal opens --- */
+      const modalVisibilityObserver = new MutationObserver(() => {
+        if (modal && !modal.hidden) {
+          const titleEl = document.querySelector('[data-product-modal-title]');
+          if (titleEl && titleEl.textContent && catalog) {
+            const found = catalog.all().find((p) => p.name === titleEl.textContent);
+            if (found) {
+              wireModalExtras(found);
+            }
+          }
+        }
+      });
+      if (modal) {
+        modalVisibilityObserver.observe(modal, { attributes: true, attributeFilter: ['hidden'] });
+      }
     })();
   </script>
 
@@ -1651,5 +3224,13 @@
     import { initNusaUiShell } from '../assets/js/modules/nusa-ui-shell.js?v=20260704-vitanusa-master-map-v1';
     initNusaUiShell();
   </script>
+
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+  <button type="button" class="back-to-top" id="backToTop" aria-label="Kembali ke atas">↑</button>
+
+  <div class="lightbox" id="lightbox" aria-label="Perbesar gambar produk">
+    <button type="button" class="lightbox-close" id="lightboxClose" aria-label="Tutup perbesar gambar">✕</button>
+    <img id="lightboxImage" src="" alt="">
+  </div>
 </body>
 </html>

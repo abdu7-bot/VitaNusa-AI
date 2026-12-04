@@ -1,4 +1,4 @@
-# T050 — Review T049 NO-GO fixes: nested check-in model, atomic reactions, sync reconciliation, structured impl SHA
+# T059 — Review T049 NO-GO fixes: nested check-in model, atomic reactions, sync reconciliation, structured impl SHA
 
 **Priority:** P0
 **Class:** `CODE + TEST + CONFIG`
@@ -6,7 +6,7 @@
 **Dependency:** T049
 **Owner:** Kilo
 **Claimed at:** 2026-12-02T17:27:00Z
-**Claimed files:** `tasks/active/T050-review-t049-fixes.md`, `assets/js/modules/halaqah.js`, `assets/js/modules/vitapath.js`, `assets/js/modules/multiplayer-sync.js`, `firestore.rules`, `scripts/task_audit_log.py`, `tests/governance/test_task_audit_and_enforcement.py`, `tasks/audit/T047.jsonl`, `tasks/audit/T050.jsonl`, `tasks/TODO.md`
+**Claimed files:** `tasks/active/T059-review-t049-fixes.md`, `assets/js/modules/halaqah.js`, `assets/js/modules/vitapath.js`, `assets/js/modules/multiplayer-sync.js`, `firestore.rules`, `scripts/task_audit_log.py`, `tests/governance/test_task_audit_and_enforcement.py`, `tasks/audit/T047.jsonl`, `tasks/audit/T059.jsonl`, `tasks/TODO.md`
 **Branch:** `main`
 **Workspace:** canonical
 
@@ -50,4 +50,4 @@ Memperbaiki tiga temuan NO-GO review T049:
 ## Review checklist
 
 - [x] Independent review PASS.
-- [x] Audit `tasks/audit/T050.jsonl` terverifikasi + terikat git.
+- [x] Audit `tasks/audit/T059.jsonl` terverifikasi + terikat git.

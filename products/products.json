@@ -1,0 +1,190 @@
+{
+  "whatsappNumber": "6288708862581",
+  "products": [
+    {
+      "id": "key-propolis",
+      "name": "KEY Propolis",
+      "image": "../images/key-propolis.png",
+      "category": "Katalog reseller",
+      "status": "Perlu cek label",
+      "statusVariant": "warning",
+      "tags": ["info label belum lengkap", "perlu cek label", "bukan obat", "tanya admin"],
+      "composition": "Belum tersedia di data website",
+      "permit": "Belum tersedia di data website",
+      "halal": "Belum tersedia di data website",
+      "usage": "Ikuti label resmi atau tanyakan admin",
+      "price": "Tanya admin",
+      "stock": "Tanya admin",
+      "summary": "KEY Propolis ditampilkan sebagai katalog informasi produk. Informasi penggunaan, komposisi, dan peringatan perlu mengikuti label resmi serta kanal produk terkait.",
+      "note": "Produk bukan pengganti konsultasi tenaga kesehatan. Tidak ada jaminan hasil tertentu. Jika memiliki kondisi khusus, sedang hamil/menyusui, minum obat rutin, atau mengalami keluhan berat, konsultasikan kepada tenaga kesehatan.",
+      "description": "Katalog informasi reseller. Cek komposisi, aturan pakai, dan peringatan pada label resmi sebelum memutuskan.",
+      "education": [
+        "Propolis adalah hasil madu lebah yang sering digunakan sebagai suplemen pendukung.",
+        "Kandungan aktifnya dapat berbeda-beda tergantung sumber dan cara pengolahan.",
+        "Pastikan label resmi mencantumkan komposisi lengkap dan aturan pakai sebelum konsumsi."
+      ],
+      "whatToCheck": ["Komposisi pada label resmi", "Izin edar (BPOM / setara)", "Status halal jika relevan", "Tanggal kadaluarsa dan cara penyimpanan"],
+      "faq": [
+        {
+          "q": "Apakah KEY Propolis adalah obat?",
+          "a": "Bukan. Produk ini ditampilkan sebagai katalog informasi reseller, bukan obat, dan tidak menjanjikan penyembuhan."
+        },
+        {
+          "q": "Di mana saya bisa lihat komposisi lengkap?",
+          "a": "Komposisi lengkap ada pada label resmi produk atau dapat ditanyakan langsung kepada admin."
+        },
+        {
+          "q": "Apakah aman untuk hamil atau menyusui?",
+          "a": "Konsultasikan terlebih dahulu dengan tenaga kesehatan sebelum mengonsumsi saat hamil atau menyusui."
+        }
+      ],
+      "relatedArticles": ["produk-bukan-jalan-pintas.html", "sehat-itu-amanah.html"]
+    },
+    {
+      "id": "langfit-deto-pro",
+      "name": "Langfit Deto Pro",
+      "image": "../images/langfit-deto-pro.png",
+      "category": "Katalog reseller",
+      "status": "Perlu cek label",
+      "statusVariant": "warning",
+      "tags": ["info label belum lengkap", "perlu cek label", "bukan obat", "tanya admin"],
+      "composition": "Belum tersedia di data website",
+      "permit": "Belum tersedia di data website",
+      "halal": "Belum tersedia di data website",
+      "usage": "Ikuti label resmi atau tanyakan admin",
+      "price": "Tanya admin",
+      "stock": "Tanya admin",
+      "summary": "Langfit Deto Pro ditampilkan sebagai katalog informasi produk. Baca label, pahami aturan penggunaan, dan hindari menilai produk hanya dari testimoni.",
+      "note": "Produk bukan pengganti konsultasi tenaga kesehatan. Tidak ada jaminan hasil tertentu. Jika memiliki kondisi khusus, sedang hamil/menyusui, minum obat rutin, atau mengalami keluhan berat, konsultasikan kepada tenaga kesehatan.",
+      "description": "Katalog informasi reseller. Baca label dan aturan penggunaan; jangan menilai produk hanya dari testimoni.",
+      "education": [
+        "Produk detoksifikasi sering dipasarkan dengan klaim kebugaran, tetapi tidak semua klaim teruji klinis.",
+        "Penting untuk membaca aturan penggunaan dan peringatan pada label resmi sebelum konsumsi.",
+        "Pengalaman orang lain (testimoni) bukan jaminan hasil yang sama akan terjadi pada Anda."
+      ],
+      "whatToCheck": ["Komposisi pada label resmi", "Izin edar (BPOM / setara)", "Status halal jika relevan", "Peringatan penggunaan dan kontraindikasi"],
+      "faq": [
+        {
+          "q": "Apakah Langfit Deto Pro adalah obat?",
+          "a": "Bukan. Produk ini ditampilkan sebagai katalog informasi reseller, bukan obat, dan tidak menjanjikan penyembuhan."
+        },
+        {
+          "q": "Apakah produk ini aman dikonsumsi setiap hari?",
+          "a": "Ikuti aturan pakai pada label resmi dan konsultasikan dengan tenaga kesehatan bila ragu."
+        },
+        {
+          "q": "Di mana saya bisa konfirmasi izin edarnya?",
+          "a": "Tanyakan langsung kepada admin atau cek database izin edar resmi terkait."
+        }
+      ],
+      "relatedArticles": ["produk-bukan-jalan-pintas.html", "kapan-harus-ke-tenaga-kesehatan.html"]
+    }
+  ],
+  "reflections": [
+    {
+      "id": "jual-beli-halal",
+      "priority": 1,
+      "ayat": {
+        "surah": "Al-Baqarah",
+        "ayatNumber": "2:275",
+        "textArab": "وَأَحَلَّ اللَّهُ الْبَيْعَ وَحَرَّمَ الرِّبَا",
+        "textLatin": "Wa aḥallallāhu al-bay‘a wa ḥarrama ar-ribā",
+        "textIndonesia": "Allah telah menghalalkan jual beli dan mengharamkan riba."
+      },
+      "prinsip": "Jual beli yang halal",
+      "implementasiUI": "Badge 'Jual beli halal' + penjelasan singkat bahwa harga jujur tanpa bunga/riba",
+      "kaitanDenganFitur": ["tanpa-promo", "harga-tetap"],
+      "catatan": "Cuplikan ayat sebagai refleksi etika perdagangan, bukan tafsir atau fatwa."
+    },
+    {
+      "id": "suka-sama-suka",
+      "priority": 2,
+      "ayat": {
+        "surah": "An-Nisa",
+        "ayatNumber": "4:29",
+        "textArab": "وَلَا تَأْكُلُوا أَمْوَالَكُم بَيْنَكُم بِالْبَاطِلِ إِلَّا أَن تَكُونَ تِجَارَةً عَن تَرَاضٍ مِّنكُمْ",
+        "textLatin": "Wa lā ta'kulū amwālakum baynakum bil-bāṭili illā an takūna tijāratan 'an tarāḍin minkum",
+        "textIndonesia": "Janganlah kamu makan harta sesamamu dengan jalan yang batil, kecuali dengan jalan perniagaan yang berlaku dengan suka sama suka di antara kamu."
+      },
+      "prinsip": "Transaksi hanya dengan suka sama suka",
+      "implementasiUI": "Pernyataan di modal produk + tombol 'Tunda dulu' yang jelas",
+      "kaitanDenganFitur": ["pilihan-terbatas", "tidak-memaksa"],
+      "catatan": "Cuplikan ayat sebagai refleksi etika perdagangan, bukan tafsir atau fatwa. Pengguna bebas menunda atau tidak membeli."
+    },
+    {
+      "id": "takaran-penuh",
+      "priority": 3,
+      "ayat": {
+        "surah": "Al-An'am",
+        "ayatNumber": "6:152",
+        "textArab": "وَأَوْفُوا الْكَيْلَ وَالْمِيزَانَ بِالْقِسْطِ",
+        "textLatin": "Wa awfū al-kayla wal-mīzāna bil-qisṭ",
+        "textIndonesia": "Dan sempurnakanlah takaran dan timbangan dengan adil."
+      },
+      "prinsip": "Transparansi & takaran penuh",
+      "implementasiUI": "Tampilkan apa yang diketahui dan apa yang belum diketahui secara jujur",
+      "kaitanDenganFitur": ["transparansi-data", "belum-tersedia"],
+      "catatan": "Cuplikan ayat sebagai refleksi etika perdagangan, bukan tafsir atau fatwa. Informasi yang belum diketahui disebutkan secara jujur."
+    },
+    {
+      "id": "tidak-menimbun",
+      "priority": 4,
+      "ayat": {
+        "surah": "At-Tawbah",
+        "ayatNumber": "9:34",
+        "textArab": "وَالَّذِينَ يَكْنِزُونَ الذَّهَبَ وَالْفِضَّةَ وَلَا يُنفِقُونَهَا فِي سَبِيلِ اللَّهِ فَبَشِّرْهُم بِعَذَابٍ أَلِيمٍ",
+        "textLatin": "Walladhīna yaknizūna adh-dhahaba wal-fiḍḍata wa lā yunfiqūnahā fī sabīlillāhi fabashshirhum bi‘adhābin alīm",
+        "textIndonesia": "Dan orang-orang yang menimbun emas dan perak dan tidak menafkahkannya di jalan Allah, maka beritahukanlah kepada mereka (bahwa mereka akan mendapat) azab yang pedih."
+      },
+      "prinsip": "Tidak menimbun stok",
+      "implementasiUI": "Pilihan terbatas, produk dijual sesuai kebutuhan",
+      "kaitanDenganFitur": ["pilihan-terbatas", "tidak-menimbun"],
+      "catatan": "Cuplikan ayat sebagai refleksi etika perdagangan, bukan tafsir atau fatwa. Produk disediakan sesuai kebutuhan."
+    },
+    {
+      "id": "perniagaan-terbaik",
+      "priority": 5,
+      "ayat": {
+        "surah": "As-Saff",
+        "ayatNumber": "61:10",
+        "textArab": "يَا أَيُّهَا الَّذِينَ آمَنُوا هَلْ أَدُلُّكُمْ عَلَىٰ تِجَارَةٍ تُنجِيكُم مِّنْ عَذَابٍ أَلِيمٍ",
+        "textLatin": "Yā ayyuhal-ladhīna āmanū hal adullukum ‘alā tijāratin tunjīkum min ‘adhābin alīm",
+        "textIndonesia": "Hai orang-orang yang beriman, sukakah kamu Aku tunjukkan suatu perniagaan yang dapat menyelamatkanmu dari azab yang pedih?"
+      },
+      "prinsip": "Perniagaan terbaik adalah iman",
+      "implementasiUI": "Frame produk sebagai opsi pendukung, bukan tujuan utama",
+      "kaitanDenganFitur": ["produk-pendukung", "bukan-jalan-pintas"],
+      "catatan": "Cuplikan ayat sebagai refleksi etika perdagangan, bukan tafsir atau fatwa. Produk adalah opsi pendukung, bukan tujuan utama."
+    },
+    {
+      "id": "husnuzon",
+      "priority": 6,
+      "ayat": {
+        "surah": "Al-Hujurat",
+        "ayatNumber": "49:6",
+        "textArab": "يَا أَيُّهَا الَّذِينَ آمَنُوا إِن جَاءَكُمْ فَاسِقٌ بِنَبَإٍ فَتَبَيَّنُوا",
+        "textLatin": "Yā ayyuhal-ladhīna āmanū in jā'akum fāsiqun binaba'in fatabayyanū",
+        "textIndonesia": "Hai orang-orang yang beriman, jika datang kepadamu orang fasik membawa suatu berita, maka periksalah dengan teliti."
+      },
+      "prinsip": "Husnuzon & verifikasi",
+      "implementasiUI": "Prinsip verifikasi sebelum membeli, berbaik sangka kepada sesama",
+      "kaitanDenganFitur": ["verifikasi", "tanya-admin"],
+      "catatan": "Cuplikan ayat sebagai refleksi etika perdagangan, bukan tafsir atau fatwa. Berbaik sangka dan verifikasi sebelum bertindak."
+    },
+    {
+      "id": "perdagangan-tidak-melalaikan",
+      "priority": 7,
+      "ayat": {
+        "surah": "An-Nur",
+        "ayatNumber": "24:37",
+        "textArab": "رِجَالٌ لَا تُلْهِيهِمْ تِجَارَةٌ وَلَا بَيْعٌ عَن ذِكْرِ اللَّهِ وَإِقَامِ الصَّلَاةِ وَإِيتَاءِ الزَّكَاةِ",
+        "textLatin": "Rijālun lā tulhīhim tijāratun wa lā bay‘un ‘an dhikrillāhi wa iqāmiṣ-ṣalāti wa ītā’iz-zakāh",
+        "textIndonesia": "Laki-laki yang tidak dilalaikan oleh perniagaan dan jual beli dari mengingat Allah, mendirikan shalat, dan menunaikan zakat."
+      },
+      "prinsip": "Perdagangan tidak melalaikan",
+      "implementasiUI": "Pengingat spiritual: perdagangan tidak boleh melalaikan dari mengingat Allah",
+      "kaitanDenganFitur": ["pengingat-spiritual", "amanah"],
+      "catatan": "Cuplikan ayat sebagai refleksi etika perdagangan, bukan tafsir atau fatwa. Perdagangan adalah sarana, bukan tujuan."
+    }
+  ]
+}
