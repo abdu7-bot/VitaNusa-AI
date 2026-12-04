@@ -3,13 +3,14 @@
  *
  * Self-contained, dependency-free ES module. Handles state, scoring,
  * streak, achievements, timer, persistence with schema versioning,
- * and export/import of progress. Emits custom DOM events so any UI
- * layer (HTML page, component, etc.) can drive it without touching
- * internal logic.
+ * export/import of progress, and sound (Web Audio API, no external files).
+ * Emits custom DOM events so any UI layer (HTML page, component, etc.)
+ * can drive it without touching internal logic.
  */
 
-const STORAGE_KEY = 'vitanusa:jejak-amanah:v2';
-const STORAGE_VERSION = 2;
+const STORAGE_KEY = 'vitanusa:jejak-amanah:v3';
+const STORAGE_VERSION = 3;
+const SAVE_SLOTS = 3;
 
 const DIFFICULTY = {
   easy:   { label: 'Mudah',   timeLimit: 9999, multiplier: 1.0,   streakBonus: 2 },
@@ -36,10 +37,46 @@ function shallowClone(obj) {
   return out;
 }
 
+/* ---------- Sound (Web Audio API, no external files) ---------- */
+const AudioCtx = typeof window !== 'undefined' ? (window.AudioContext || window.webkitAudioContext) : null;
+let audioCtx = null;
+let soundOn = true;
+
+function ensureAudio() {
+  if (!audioCtx && AudioCtx) {
+    try { audioCtx = new AudioCtx(); } catch (e) { audioCtx = null; }
+  }
+  return audioCtx;
+}
+
+function playTone(type, freq, dur, vol = 0.06) {
+  if (!soundOn || !ensureAudio()) return;
+  const t = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t);
+  gain.gain.setValueAtTime(vol, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(t); osc.stop(t + dur);
+}
+
+const sfx = {
+  click: () => playTone('square', 660, .06, .04),
+  correct: () => { playTone('sine', 880, .12, .07); playTone('sine', 1046, .12, .06); },
+  wrong: () => playTone('sawtooth', 220, .25, .05),
+  neutral: () => playTone('sine', 520, .1, .05),
+  level: () => { playTone('sine', 660, .1, .06); playTone('sine', 990, .12, .06); },
+  confetti: () => { for (let i = 0; i < 4; i++) setTimeout(() => playTone('sine', 700 + i * 120, .08, .05), i * 60); },
+  button: () => playTone('square', 500, .05, .03),
+};
+
 class GameEngine {
-  constructor({ chapters = [], storageKey = STORAGE_KEY, onEvent } = {}) {
+  constructor({ chapters = [], storageKey = STORAGE_KEY, saveSlot = 1, onEvent } = {}) {
     this.chapters = chapters;
-    this.storageKey = storageKey;
+    this.storageKey = `${storageKey}:slot${clamp(saveSlot, 1, SAVE_SLOTS)}`;
+    this.saveSlot = clamp(saveSlot, 1, SAVE_SLOTS);
     this.onEvent = onEvent || (() => {});
 
     this.state = this._initialState();
@@ -55,10 +92,14 @@ class GameEngine {
     this.answer = this.answer.bind(this);
     this.exportProgress = this.exportProgress.bind(this);
     this.importProgress = this.importProgress.bind(this);
+    this.importState = this.importState.bind(this);
     this.setDifficulty = this.setDifficulty.bind(this);
     this.setSound = this.setSound.bind(this);
     this.setSave = this.setSave.bind(this);
+    this.setSaveSlot = this.setSaveSlot.bind(this);
     this.getState = this.getState.bind(this);
+    this.playSfx = this.playSfx.bind(this);
+    this.getSaveSlots = this.getSaveSlots.bind(this);
   }
 
   /* ---------- State ---------- */
@@ -87,6 +128,8 @@ class GameEngine {
       emergencyCorrect: 0,
       finished: false,
       achievementsDone: [],
+      sessions: 0,
+      lastPlayedAt: null,
     };
   }
 
@@ -95,6 +138,43 @@ class GameEngine {
     try {
       window.dispatchEvent(new CustomEvent(`jejak:${type}`, { detail }));
     } catch (e) { /* DOM may not be available in tests */ }
+  }
+
+  /* ---------- Sound control ---------- */
+  setSound(on) {
+    soundOn = Boolean(on);
+    this.state.soundOn = soundOn;
+    this.saveState();
+    this._emit('sound-changed', { soundOn: this.state.soundOn });
+  }
+
+  playSfx(name) {
+    if (sfx[name]) sfx[name]();
+  }
+
+  /* ---------- Save slots ---------- */
+  setSaveSlot(slot) {
+    const s = clamp(slot, 1, SAVE_SLOTS);
+    if (s === this.saveSlot) return false;
+    this.saveSlot = s;
+    this.storageKey = `${STORAGE_KEY.split(':slot')[0]}:slot${s}`;
+    this.loadState();
+    this._emit('save-slot-changed', { saveSlot: this.saveSlot });
+    return true;
+  }
+
+  getSaveSlots() {
+    const slots = [];
+    for (let i = 1; i <= SAVE_SLOTS; i += 1) {
+      const key = `${STORAGE_KEY.split(':slot')[0]}:slot${i}`;
+      try {
+        const raw = localStorage.getItem(key);
+        slots.push({ slot: i, hasSave: !!raw, version: raw ? JSON.parse(raw).version : null });
+      } catch (e) {
+        slots.push({ slot: i, hasSave: false, version: null });
+      }
+    }
+    return slots;
   }
 
   /* ---------- Persistence (versioned + schema-safe) ---------- */
@@ -110,6 +190,8 @@ class GameEngine {
       soundOn: this.state.soundOn,
       difficulty: this.state.difficulty,
       achievementsDone: this.state.achievementsDone || [],
+      sessions: this.state.sessions,
+      lastPlayedAt: this.state.lastPlayedAt,
     };
   }
 
@@ -137,6 +219,8 @@ class GameEngine {
       this.state.soundOn = parsed.soundOn !== false;
       this.state.difficulty = DIFFICULTY[parsed.difficulty] ? parsed.difficulty : 'medium';
       this.state.achievementsDone = Array.isArray(parsed.achievementsDone) ? parsed.achievementsDone : [];
+      this.state.sessions = Number.isFinite(parsed.sessions) ? parsed.sessions : 0;
+      this.state.lastPlayedAt = parsed.lastPlayedAt || null;
       return true;
     } catch (e) { return false; }
   }
@@ -161,6 +245,8 @@ class GameEngine {
         soundOn: parsed.soundOn !== false,
         difficulty: DIFFICULTY[parsed.difficulty] ? parsed.difficulty : 'medium',
         achievementsDone: Array.isArray(parsed.achievementsDone) ? parsed.achievementsDone : [],
+        sessions: Number.isFinite(parsed.sessions) ? parsed.sessions : 0,
+        lastPlayedAt: parsed.lastPlayedAt || null,
       });
       this.saveState();
       this._emit('progress-imported');
@@ -198,6 +284,9 @@ class GameEngine {
       this.state.started = true;
       this.state.startTime = Date.now();
     }
+    this.state.sessions = (this.state.sessions || 0) + 1;
+    this.state.lastPlayedAt = Date.now();
+    this.saveState();
     this._emit('game-started', { chapterIndex: this.state.chapterIndex });
     return this.getState();
   }
@@ -330,12 +419,6 @@ class GameEngine {
     return true;
   }
 
-  setSound(on) {
-    this.state.soundOn = Boolean(on);
-    this.saveState();
-    this._emit('sound-changed', { soundOn: this.state.soundOn });
-  }
-
   setSave(on) {
     this.state.saveOn = Boolean(on);
     this.saveState();
@@ -414,6 +497,8 @@ class GameEngine {
       { id: 'survivor',test: (g) => g.emergencyCorrect >= 2 },
       { id: 'master5', test: (g) => (g.chapterScores['bab5']||0) === (g.chapterTotal['bab5']||0) && (g.chapterTotal['bab5']||0) > 0 },
       { id: 'master6', test: (g) => (g.chapterScores['bab6']||0) === (g.chapterTotal['bab6']||0) && (g.chapterTotal['bab6']||0) > 0 },
+      { id: 'master7', test: (g) => (g.chapterScores['bab7']||0) === (g.chapterTotal['bab7']||0) && (g.chapterTotal['bab7']||0) > 0 },
+      { id: 'master8', test: (g) => (g.chapterScores['bab8']||0) === (g.chapterTotal['bab8']||0) && (g.chapterTotal['bab8']||0) > 0 },
     ];
   }
 
@@ -430,4 +515,4 @@ if (typeof window !== 'undefined') {
   window.VitaGameJekakAmanahEngine = GameEngine;
 }
 
-export { GameEngine, DIFFICULTY, TYPE_LABELS, STORAGE_KEY, STORAGE_VERSION };
+export { GameEngine, DIFFICULTY, TYPE_LABELS, STORAGE_KEY, STORAGE_VERSION, SAVE_SLOTS };

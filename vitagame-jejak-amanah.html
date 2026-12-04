@@ -742,6 +742,14 @@
         </div>
         <button class="jejak-button" type="button" data-reset-progress style="width:100%; background:#fff4f4; border-color:#e3aaa0; color:#9f2f2f">🗑 Hapus semua progres tersimpan</button>
         <div class="jejak-setting" style="margin-top:8px">
+          <label>Slot penyimpanan (1–3)</label>
+          <select data-setting-slot style="width:100%; margin-top:4px; padding:6px; border:1px solid var(--vn-line); border-radius:10px; background:#fff; font:inherit;">
+            <option value="1">Slot 1</option>
+            <option value="2">Slot 2</option>
+            <option value="3">Slot 3</option>
+          </select>
+        </div>
+        <div class="jejak-setting" style="margin-top:8px">
           <label>Ekspor progres ke berkas</label>
           <button class="jejak-button" type="button" data-export-progress style="width:100%; background:#f0fdf4; border-color:#45a86d; color:#14532d">⬇ Ekspor</button>
         </div>
@@ -816,8 +824,8 @@
       };
 
       /* ---------- Engine (foundation layer) ---------- */
-      import { GameEngine } from './assets/js/modules/jejak-game-engine.js?v=20260704-vitanusa-master-map-v1';
-      const engine = new GameEngine({ chapters });
+      import { GameEngine } from './assets/js/modules/jejak-game-engine.js?v=20260704-vitanusa-master-map-v2';
+      const engine = new GameEngine({ chapters, saveSlot: 1 });
 
       const chapters = [
         {
@@ -1021,6 +1029,100 @@
               ]
             }
           ]
+        },
+        {
+          id: 'bab7',
+          title: 'Bab 7 — Kuliner Tradisional & Fermentasi',
+          lockReason: 'Selesaikan Bab 6.',
+          scenes: [
+            {
+              id: 's17', category: 'Kuliner Tradisional',
+              situation: 'Anda tertarik mencoba tempe homemade yang fermentasi-nya tidak sempurna dan berbau aneh, tetapi teman mengatakan masih aman dikonsumsi.',
+              text: 'Apa keputusan amanah bagi Anda?',
+              choices: [
+                { value: 'amanah', label: 'Jangan mengonsumsi tempe yang fermentasi-nya tidak sempurna atau berbau aneh.', points: 12, consequence: 'Tepat. Fermentasi tidak terkontrol bisa berkembang bercak dan mikroba berbahaya.' },
+                { value: 'hati-hati', label: 'Memasak tempe tersebut hingga matang sempurna sebelum mengonsumsi.', points: 4, consequence: 'Hati-hati. Memasak bisa mengurangi beberapa risiko, tetapi tidak semua toksin mikroba hilang dengan panas.' },
+                { value: 'beresiko', label: 'Mengonsumsi tempe tersebut langsung karena terasa masih layak pakai.', points: 0, consequence: 'Beresiko. Makanan fermentasi yang tidak sempurna bisa menyebabkan gangguan pencernaan.' },
+              ]
+            },
+            {
+              id: 's18', category: 'Kuliner Tradisional',
+              situation: 'Sayur asin buatan rumah yang sudah disimpan beberapa minggu dalam lemari es mulai muncul lapisan putih di permukaan.',
+              text: 'Apa keputusan amanah bagi Anda?',
+              choices: [
+                { value: 'amanah', label: 'Mengbuang sayur asin tersebut dan tidak mencoba mencuci lalu mengonsumsinya kembali.', points: 12, consequence: 'Tepat. Lapisan putih bisa berupa jamur atau mikroba berbahaya yang tidak hilang hanya dengan dicuci.' },
+                { value: 'hati-hati', label: 'Mengiris bagian yang berjamur dan mengonsumsi sisa sayur asin.', points: 4, consequence: 'Hati-hati. Mikroba berbahaya bisa sudah meresap ke seluruh makanan, bukan hanya di permukaan.' },
+                { value: 'beresiko', label: 'Mengonsumsi sayur asin setelah dicuci karena masih terasa enak.', points: 0, consequence: 'Beresiko. Makanan yang menunjukkan tanda kerusakan tidak boleh dikonsumsi.' },
+              ]
+            },
+            {
+              id: 's19', category: 'Kuliner Tradisional',
+              situation: 'Tape singkong yang Anda beli terlalu matang dan berbau alkohol yang kuat.',
+              text: 'Apa keputusan amanah bagi Anda?',
+              choices: [
+                { value: 'amanah', label: 'Jangan mengonsumsi tape yang sudah berbau alkohol kuat dan terlalu matang.', points: 12, consequence: 'Tepat. Tape yang terlalu matang bisa mengandung alkohol dan mikroba yang tidak diinginkan.' },
+                { value: 'hati-hati', label: 'Mengonsumsi secukupnya karena masih terasa manis dan enak.', points: 4, consequence: 'Hati-hati. Bau alkohol yang kuat adalah tanda fermentasi telah melewati batas aman.' },
+                { value: 'beresiko', label: 'Mengonsumsi tape tersebut sebagai snack harian.', points: 0, consequence: 'Beresiko. Makanan fermentasi yang tidak terkontrol risiko tinggi bagi pencernaan.' },
+              ]
+            }
+          ]
+        },
+        {
+          id: 'bab8',
+          title: 'Bab 8 — Rutinitas Pagi & Malam',
+          lockReason: 'Selesaikan Bab 7.',
+          scenes: [
+            {
+              id: 's20', category: 'Rutinitas Pagi',
+              situation: 'Anda terlambat bekerja dan melewatkan sarapan, hanya meminum kopi pada pagi hari.',
+              text: 'Apa keputusan amanah bagi Anda?',
+              choices: [
+                { value: 'amanah', label: 'Mengonsumsi sarapan ringan yang mengandung serat dan protein meski dalam waktu singkat.', points: 12, consequence: 'Tepat. Sarapan membantu stabilisasi gula darah dan perut pada awal hari.' },
+                { value: 'hati-hati', label: 'Hanya meminum kopi dan menunda makan hingga waktu siang.', points: 4, consequence: 'Hati-hati. Melewatkan sarapan berlebihan bisa menyebabkan asam ma naik dan lemah konsentrasi.' },
+                { value: 'beresiko', label: 'Minum banyak kopi kosong perut untuk menggantikan sarapan.', points: 0, consequence: 'Beresiko. Kopi pada perut kosong bisa memicu iritasi lambung dan gangguan pencernaan.' },
+              ]
+            },
+            {
+              id: 's21', category: 'Rutinitas Malam',
+              situation: 'Anda selalu menonton layar ponsel hingga jam 2 dini hari sebelum tidur, sehingga jam tidur tidak teratur.',
+              text: 'Apa keputusan amanah bagi Anda?',
+              choices: [
+                { value: 'amanah', label: 'Menghentikan penggunaan layar setidaknya 30 menit sebelum tidur danaturasi tidur yang teratur.', points: 12, consequence: 'Tepat. Tidur yang cukup dan teratur mendukung regenerasi mikroba usus.' },
+                { value: 'hati-hati', label: 'Mengurangi kecerahan layar tetapi tetap menggunakan ponsel hingga waktu tidur.', points: 4, consequence: 'Hati-hati. Cahaya biru dari layar masih bisa mengganggu kualitas tidur meskipun dikurangi.' },
+                { value: 'beresiko', label: 'Tetap menonton ponsel hingga terlelap tanpa jadwal tidur yang pasti.', points: 0, consequence: 'Beresiko. Tidur tidak teratur berulang kali merusak keseimbangan mikroba dan imunitas.' },
+              ]
+            },
+            {
+              id: 's22', category: 'Rutinitas Malam',
+              situation: 'Anda sering makan malam malam hari dengan porsi besar dan langsung tidur setelah makan.',
+              text: 'Apa keputusan amanah bagi Anda?',
+              choices: [
+                { value: 'amanah', label: 'Mengatur makan malam minimal 3 jam sebelum tidur dengan porsi yang tidak berlebihan.', points: 12, consequence: 'Tepat. Memberi waktu pencernaan sebelum tidur mencegah refluks dan gangguan tidur.' },
+                { value: 'hati-hati', label: 'Makan malam malam hari tetapi tidur segera setelah makan sedikit.', points: 4, consequence: 'Hati-hati. Makanan berat sebelum tidur masih bisa mengganggu kualitas tidur dan pencernaan.' },
+                { value: 'beresiko', label: 'Makan malam besar dan langsung tidur segera setelahnya.', points: 0, consequence: 'Beresiko. Pola ini meningkatkan risiko reflux asam dan gangguan pencernaan malam hari.' },
+              ]
+            },
+            {
+              id: 's23', category: 'Rutinitas Pagi',
+              situation: 'Anda rutin minum air putih segera setelah bangun, sebelum sarapan dan kafein.',
+              text: 'Apa keputusan amanah bagi Anda?',
+              choices: [
+                { value: 'amanah', label: 'Teruskan minum air putih setelah bangun untuk membantu pencernaan dan hidrasi.', points: 12, consequence: 'Tepat. Air putih setelah bangun membantu melancarkan pencernaan dan mengganti cairan yang hilang selama tidur.' },
+                { value: 'hati-hati', label: 'Minum air putih sesekali, tidak konsisten setiap hari.', points: 4, consequence: 'Hati-hati. Konsistensi asupan air lebih baik daripada minum hanya kadang-kadang.' },
+                { value: 'beresiko', label: 'Tidak minum air sama sekali pada pagi hari, langsung kafein.', points: 0, consequence: 'Beresiko. Kehilangan cairan berlebihan pada pagi hari bisa menyebabkan dehidrasi ringan dan gangguan pencernaan.' },
+              ]
+            },
+            {
+              id: 's24', category: 'Rutinitas Malam',
+              situation: 'Anda sering melakukan olahraga intensif pada jam malam hingga menunda waktu tidur.',
+              text: 'Apa keputusan amanah bagi Anda?',
+              choices: [
+                { value: 'amanah', label: 'Atur olahrama intensif pada sore hari dan beri waktu istirahat minimal 2 jam sebelum tidur.', points: 12, consequence: 'Tepat. Olahraga terlalu dekat waktu tidur bisa mengganggu hormon tidur dan kualitas tidur.' },
+                { value: 'hati-hati', label: 'Olahraga malam tetapi kurangi intensitas agar tidak terlalu memanas.', points: 4, consequence: 'Hati-hati. Olahraga ringan malam lebih baik daripada intensif, tetapi tetap dekat waktu tidur.' },
+                { value: 'beresiko', label: 'Teruskan olahraga intensif hingga larut malam dan tidur terlambat.', points: 0, consequence: 'Beresiko. Pola ini mengganggu sirkadian rhythm dan regenerasi mikroba usus.' },
+              ]
+            }
+          ]
         }
       ];
 
@@ -1032,6 +1134,8 @@
         { id: 'survivor',icon: '🆘', title: 'Penanggung Darurat',desc: 'Pilih keputusan amanah pada semua skenario darurat.', test: (g) => g.emergencyCorrect >= 2 },
         { id: 'master5', icon: '💊', title: 'Jaga Obat',        desc: 'Selesaikan Bab 5 Obat & Suplemen dengan semua benar.', test: (g) => (g.chapterScores['bab5']||0) === (g.chapterTotal['bab5']||0) && (g.chapterTotal['bab5']||0) > 0 },
         { id: 'master6', icon: '🧠', title: 'Jaga Pikiran',     desc: 'Selesaikan Bab 6 Kesehatan Mental dengan semua benar.', test: (g) => (g.chapterScores['bab6']||0) === (g.chapterTotal['bab6']||0) && (g.chapterTotal['bab6']||0) > 0 },
+        { id: 'master7', icon: '🍢', title: 'Jaga Fermentasi',  desc: 'Selesaikan Bab 7 Kuliner Tradisional dengan semua benar.', test: (g) => (g.chapterScores['bab7']||0) === (g.chapterTotal['bab7']||0) && (g.chapterTotal['bab7']||0) > 0 },
+        { id: 'master8', icon: '🌙', title: 'Jaga Rutinitas',   desc: 'Selesaikan Bab 8 Rutinitas Pagi & Malam dengan semua benar.', test: (g) => (g.chapterScores['bab8']||0) === (g.chapterTotal['bab8']||0) && (g.chapterTotal['bab8']||0) > 0 },
       ];
 
       /* ---------- State ---------- */
@@ -1110,6 +1214,7 @@
         resetProgressBtn: document.querySelector('[data-reset-progress]'),
         exportProgressBtn: document.querySelector('[data-export-progress]'),
         importProgressEl: document.querySelector('[data-import-progress]'),
+        settingSlotSel: document.querySelector('[data-setting-slot]'),
         toastEl: document.querySelector('[data-toast]'),
       };
 
@@ -1611,6 +1716,17 @@
         state.difficulty = s3.difficulty;
         sfx.click();
       });
+      nodes.settingSlotSel.value = String(engine.saveSlot);
+      nodes.settingSlotSel.addEventListener('change', (e) => {
+        const slot = parseInt(e.target.value, 10) || 1;
+        engine.setSaveSlot(slot);
+        loadState();
+        renderChapterBar();
+        renderHUD();
+        renderAchievements();
+        sfx.click();
+        showToast(`Slot ${slot} aktif.`);
+      });
       nodes.resetProgressBtn.addEventListener('click', () => {
         if (confirm('Hapus semua progres tersimpan? Tindakan tidak dapat diurungkan.')) {
           resetProgress();
@@ -1709,6 +1825,7 @@
 
       /* ---------- Init ---------- */
       loadState();
+      nodes.settingSlotSel.value = String(engine.saveSlot);
       renderChapterBar();
       renderHUD();
       renderAchievements();
