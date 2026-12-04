@@ -28,6 +28,10 @@ from .normalizer import (
     ArabicNormalizationResult,
     normalize_arabic_script,
 )
+from .pipeline import (
+    ArabicVerificationPipelineResult,
+    run_arabic_verification_pipeline,
+)
 from .semantics import (
     SemanticVerificationResult,
     verify_contextual_semantics,
@@ -47,6 +51,7 @@ __all__ = [
     "ArabicLexiconEntry",
     "ArabicNormalizationResult",
     "ArabicToken",
+    "ArabicVerificationPipelineResult",
     "CASE_ROLE_LABELS_ID",
     "ExactArabicVerificationResult",
     "LEXICON_SOURCE_ID",
@@ -63,6 +68,7 @@ __all__ = [
     "lookup_word_lemma_root",
     "normalize_arabic_script",
     "normalize_nahwu_case",
+    "run_arabic_verification_pipeline",
     "tokenize_arabic",
     "verify_against_quran_corpus",
     "verify_case_claim",

@@ -100,7 +100,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 - [x] T055 Syntax/nahwu verification. (DONE; `backend/app/arabic/syntax.py` + `backend/tests/test_arabic_syntax.py`, detail di `tasks/active/T055-arabic-syntax-nahwu.md`)
 - [x] T056 Arabic dictionary lookup. (DONE; `backend/app/arabic/dictionary.py` + `backend/tests/test_arabic_dictionary.py`, detail di `tasks/active/T056-arabic-dictionary-lookup.md`)
 - [x] T057 Contextual semantic verification. (DONE; `backend/app/arabic/semantics.py` + `backend/tests/test_arabic_semantics.py`, detail di `tasks/active/T057-arabic-contextual-semantics.md`)
-- [ ] T058 Confidence + provenance result.
+- [x] T058 Confidence + provenance result. (DONE; `backend/app/arabic/pipeline.py` + `backend/tests/test_arabic_pipeline.py`, detail di `tasks/active/T058-arabic-confidence-provenance.md`)
 
 ## P6 — Answer Verification
 
