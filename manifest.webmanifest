@@ -39,6 +39,12 @@
       "url": "./vitacheck.html"
     },
     {
+      "name": "Main VitaGame Jejak Amanah",
+      "short_name": "Jejak Amanah",
+      "description": "Main skenario pilihan & konsekuensi amanah.",
+      "url": "./vitagame-jejak-amanah.html"
+    },
+    {
       "name": "Buka Akun",
       "short_name": "Akun",
       "description": "Buka akun dan riwayat privat.",

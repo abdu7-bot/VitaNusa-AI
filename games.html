@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>VitaGame | VitaNusa AI</title>
+  <meta name="description" content="VitaGame — game edukasi kesehatan amanah. Pilih Mitos vs Fakta atau Jejak Amanah skenario pilihan & konsekuensi. Edukasi umum, bukan diagnosis.">
+  <meta name="theme-color" content="#14532d">
+  <link rel="icon" href="images/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="images/icon-192.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="style.css?v=20260704-vitanusa-master-map-v1">
+  <link rel="stylesheet" href="assets/css/vitanusa-upgrade.css?v=20260704-vitanusa-master-map-v1">
+  <link rel="stylesheet" href="assets/css/vitanusa-public.css?v=20260709-vitagame-unify-v2">
+  <style>
+    .games-hero .wrap {
+      grid-template-columns: minmax(0, 1fr) minmax(260px, 360px);
+      gap: clamp(20px, 4vw, 44px);
+      align-items: start;
+    }
+
+    .games-mark {
+      display: grid;
+      place-items: center;
+      aspect-ratio: 1;
+      border: 1px solid rgba(255, 255, 255, .32);
+      border-radius: 24px;
+      background: rgba(255, 255, 255, .12);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14);
+    }
+
+    .games-mark img {
+      width: min(118px, 72%);
+      height: auto;
+      filter: drop-shadow(0 8px 18px rgba(0, 0, 0, .18));
+    }
+
+    .games-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      margin-top: 10px;
+    }
+
+    .games-card {
+      border: 1px solid var(--vn-line);
+      border-radius: 20px;
+      background: #ffffff;
+      padding: clamp(16px, 3vw, 24px);
+      box-shadow: 0 10px 26px rgba(20, 83, 45, .08);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      text-decoration: none;
+      color: inherit;
+      transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease;
+    }
+
+    .games-card:hover,
+    .games-card:focus-visible {
+      border-color: var(--vn-green-700);
+      box-shadow: 0 16px 40px rgba(20, 83, 45, .14);
+      outline: none;
+    }
+
+    .games-card strong {
+      display: block;
+      color: var(--vn-green-900);
+      font-size: 1.25rem;
+      line-height: 1.2;
+    }
+
+    .games-card p {
+      margin: 0;
+      color: var(--vn-muted);
+      font-size: .95rem;
+      line-height: 1.5;
+    }
+
+    .games-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border: 1px solid var(--vn-line);
+      border-radius: 999px;
+      background: #f8fbfa;
+      color: #18734f;
+      font-size: .8rem;
+      font-weight: 850;
+      align-self: start;
+    }
+
+    .games-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+
+    .games-note {
+      margin-top: 10px;
+      border-top: 1px solid var(--vn-line);
+      padding-top: 10px;
+      color: var(--vn-muted);
+      font-size: .9rem;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 640px) {
+      .games-hero .wrap { grid-template-columns: 1fr; }
+      .games-mark { display: none; }
+      .games-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body class="vn-page games-page">
+  <a class="skip" href="#main">Lewati ke konten</a>
+
+  <main id="main">
+    <section class="games-hero vn-page-hero" aria-labelledby="gamesTitle">
+      <div class="wrap vn-container">
+        <div>
+          <p class="eyebrow vn-eyebrow">VitaGame</p>
+          <h1 id="gamesTitle">VitaGame</h1>
+          <p>Main game edukasi kesehatan amanah. Pilih game yangmu, latihlah keputusan amanah, dan ingat: edukasi umum bukan diagnosis.</p>
+          <div class="games-actions vn-actions">
+            <a class="btn primary" href="vitagame-jejak-amanah.html">Main Jejak Amanah</a>
+            <a class="btn" href="vitagame.html">Main Mitos vs Fakta</a>
+            <a class="btn outline" href="prinsip-amanah.html">Baca Prinsip Amanah</a>
+          </div>
+        </div>
+
+        <div class="games-mark" aria-hidden="true">
+          <img src="images/logo-vitanusa-Ai.png" alt="">
+        </div>
+      </div>
+    </section>
+
+    <section class="games-section vn-section" aria-label="Daftar game VitaGame">
+      <div class="wrap vn-container">
+        <h2>Pilih Game</h2>
+        <div class="games-grid">
+          <a class="games-card" href="vitagame-jejak-amanah.html" aria-label="Buka VitaGame Jejak Amanah">
+            <span class="games-chip">Jejak Amanah</span>
+            <strong>Jejak Amanah</strong>
+            <p>Skenario naratif pilihan &amp; konsekuensi untuk kesehatan, produk, refleksi, dan literasi media. 4 bab, 10 skenario, pencapaian, dan skor.</p>
+          </a>
+          <a class="games-card" href="vitagame.html" aria-label="Buka VitaGame Mitos vs Fakta">
+            <span class="games-chip">Mitos vs Fakta</span>
+            <strong>Mitos vs Fakta: Klaim Sehat</strong>
+            <p>Klasifikasi klaim kesehatan ke Fakta, Perlu Dicek, atau Klaim Berlebihan. 12 kartu per ronde, 10 dipilih secara acak.</p>
+          </a>
+        </div>
+        <p class="games-note"><strong>Catatan Amanah:</strong> Semua game VitaGame bersifat edukatif dan bukan diagnosis, resep, atau pengganti konsultasi tenaga kesehatan profesional. Untuk keluhan serius, segera hubungi fasilitas kesehatan atau layanan darurat terdekat.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="vn-footer">
+    <div class="wrap vn-container">
+      <h2>VitaNusa AI</h2>
+      <p>Disclaimer: informasi di halaman ini bersifat edukatif dan bukan pengganti konsultasi tenaga kesehatan profesional.</p>
+    </div>
+  </footer>
+
+  <script type="module">
+    import { initNusaUiShell } from './assets/js/modules/nusa-ui-shell.js?v=20260704-vitanusa-master-map-v1';
+    initNusaUiShell();
+  </script>
+</body>
+</html>

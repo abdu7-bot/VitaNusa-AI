@@ -41,6 +41,7 @@ Tidak menyentuh: `vitagame.html`, halaman publik/layout utama, chat UI Nusa AI, 
 - Animasi (confetti, reveal pilihan, fade), suara toggleable via Web Audio API (tanpa file eksternal), achievement, timer, jeda, keyboard (panah/Enter/Space/Esc).
 - Aksesibilitas: skip link, aria-label, role, tombol berlabel, fokus terlihat, prefers-reduced-motion.
 - Tidak ada klaim diagnosis, produk/jaminan penyembuhan, atau status halal tersirat (kata tersebut hanya muncul dalam penegasan bahwa konten bukan diagnosis/jaminan).
+- Integrasi ekosistem: terdaftar di `nusa-ui-shell.js` CORE_FEATURES, shortcut PWA di `manifest.webmanifest`, halaman portal `games.html`, dan navigasi saling menunjuk antar game.
 - Test baru lulus; tidak ada regresi pada test lama yang relevan.
 
 ## Validasi
@@ -71,10 +72,20 @@ Audit terhadap commit `048e012` (HEAD):
 - Simpanan: `localStorage` untuk skor, bab terbuka, achievement, pengaturan; tidak bocorkan data ke luar. LULUS.
 - Regresi VG001 (`vitagame.html`): `innerHTML`→DOM API, Fisher-Yates, `tests/vitagame.test.mjs` (11 tes). LULUS.
 - Build produksi: `npm run build` ✓ built.
+- Integrasi: `nusa-ui-shell.js` CORE_FEATURES + `getCurrentKey`, `manifest.webmanifest` shortcut, `games.html` portal, navigasi saling menunjuk antar game. `node --check nusa-ui-shell.js` OK; manifest JSON valid.
 - Karakter berbahaya: `check_suspicious_unicode.py` lulus (821 file).
 - Whitespace/diff: `git diff --check` exit 0.
-- Working tree: bersih setelah commit `048e012`.
+- Working tree: bersih setelah commit integrasi.
+- Test integrasi: `node --test tests/vitagame-jejak-amanah.test.mjs tests/vitagame.test.mjs` → 25/25 PASS.
 
 Catatan governance: 65 kegagalan di `tests/firestore-rules.test.mjs` adalah kegagalan **pre-existing** (Firestore rules backend admin/VitaCheck), tidak terkait dan tidak disebabkan oleh perubahan Vita game (hanya frontend HTML/test). Vita game tests: 25/25 lulus.
 
 Formal PASS kelas CODE tertunda reviewer independen per `.agents/AGENTS.md` §2 dan §9.4.
+
+## Outcome log integrasi (2026-12-04)
+
+- `assets/js/modules/nusa-ui-shell.js`: tambah entri `VitaGame Jejak Amanah` ke `CORE_FEATURES` (arah ke `vitagame-jejak-amanah.html`, ikon `JE`) dan `getCurrentKey` mengenali path `/vitagame-jejak-amanah`.
+- `manifest.webmanifest`: tambah shortcut PWA "Main VitaGame Jejak Amanah" (url `./vitagame-jejak-amanah.html`).
+- `games.html` (baru): halaman portal VitaGame menampilkan kedua game (Jejak Amanah + Mitos vs Fakta) dan Prinsip Amanah, memuat `nusa-ui-shell.js`.
+- `vitagame-jejak-amanah.html` & `vitagame.html`: tambah tautan "Lihat semua game" → `games.html` di panel aksi.
+- Validasi integrasi: 25/25 test PASS, build ✓ built, unicode lulus, diff-check exit 0, shell syntax OK, manifest JSON valid.

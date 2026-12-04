@@ -17,6 +17,7 @@ const CORE_FEATURES = [
   ['Nusa Chat', 'Tanya edukasi amanah', 'index.html', 'AI'],
   ['VitaCheck', 'Refleksi kebiasaan', 'vitacheck.html', 'VC'],
   ['VitaGame', 'Game klaim sehat', 'vitagame.html', 'VG'],
+  ['VitaGame Jejak Amanah', 'Skenario pilihan amanah', 'vitagame-jejak-amanah.html', 'JE'],
   ['Komik', 'Cerita visual edukatif', 'komik/', 'KS'],
   ['Artikel', 'Bacaan edukatif', 'articles/index.html', 'AR'],
   ['Produk Amanah', 'Katalog reseller', 'products/index.html', 'PA'],
@@ -57,6 +58,7 @@ function getCurrentKey() {
   if (path.includes('/articles/')) return 'Artikel';
   if (path.includes('/products/')) return 'Produk Amanah';
   if (path.includes('/komik')) return 'Komik';
+  if (path.includes('/vitagame-jejak-amanah')) return 'VitaGame Jejak Amanah';
   if (path.includes('/vitagame')) return 'VitaGame';
   if (path.endsWith('/vitacheck.html')) return 'VitaCheck';
   if (path.endsWith('/prinsip-amanah.html')) return 'Prinsip Amanah';
