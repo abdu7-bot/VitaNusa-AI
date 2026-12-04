@@ -107,7 +107,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 - [x] T060 Intent classification. (DONE; `backend/app/verification/intent_classifier.py` + `backend/tests/test_verification_intent.py`, detail di `tasks/active/T060-verification-intent-classification.md`)
 - [x] T061 Evidence retrieval. (DONE; `backend/app/verification/evidence_retriever.py` + `backend/tests/test_verification_retrieval.py`, detail di `tasks/active/T061-verification-evidence-retrieval.md`)
 - [x] T062 Claim-to-source mapping. (DONE; `backend/app/verification/claim_mapper.py` + `backend/tests/test_verification_claim_mapper.py`, detail di `tasks/active/T062-verification-claim-mapper.md`)
-- [ ] T063 Citation-first answer generation.
+- [x] T063 Citation-first answer generation. (DONE; `backend/app/verification/citation_generator.py` + `backend/tests/test_verification_citation_generator.py`, detail di `tasks/active/T063-verification-citation-generator.md`)
 - [ ] T064 Distinguish dalil, scholarly opinion, analysis, and inference.
 - [ ] T065 Uncertainty handling.
 - [ ] T066 Safety review before answer.

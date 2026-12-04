@@ -1,5 +1,9 @@
 """VitaNusa Answer Verification Pipeline package (P6: T060+)."""
 
+from .citation_generator import (
+    CitationFirstAnswer,
+    generate_citation_first_answer,
+)
 from .claim_mapper import (
     ClaimMappingReport,
     MappedClaim,
@@ -17,6 +21,7 @@ from .intent_classifier import (
 )
 
 __all__ = [
+    "CitationFirstAnswer",
     "ClaimMappingReport",
     "EvidenceBundle",
     "MappedClaim",
@@ -24,6 +29,7 @@ __all__ = [
     "VerifiedEvidenceItem",
     "VerifiedIntentClassification",
     "classify_verified_intent",
+    "generate_citation_first_answer",
     "map_claims_to_evidence",
     "retrieve_verified_evidence",
 ]
