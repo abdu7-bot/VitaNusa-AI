@@ -126,6 +126,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 - [x] T083 Integrasi live P5 Arabic Verification & P6 Answer Safety Gate ke `/ask` serta endpoint `POST /arabic/verify` dan proxy Vite `/arabic`, `/search`. (DONE; `backend/app/schemas.py`, `backend/app/main.py`, `vite.config.js`, `backend/tests/test_live_verification_integration.py`, detail di `tasks/active/T083-live-p5-p6-ask-integration.md`)
 - [x] T084 Dense local semantic embeddings via Ollama (`/api/embeddings`) dengan SQLite vector cache pada `HybridKnowledgeIndex`. (DONE; `backend/app/knowledge/embeddings.py`, `backend/app/knowledge/retrieval.py`, `backend/app/knowledge/__init__.py`, `backend/tests/test_knowledge_embeddings.py`, detail di `tasks/active/T084-local-semantic-embeddings.md`)
 - [x] T085 Real-time SSE streaming (`/ask/stream`), lencana verifikasi aman, dan Voice AI lokal (`Web Speech API`). (DONE; `backend/app/main.py`, `backend/tests/test_ask_stream.py`, `assets/js/modules/nusa-voice.js`, `assets/js/modules/nusa-chat.js`, `assets/css/nusa-agent.css`, `tests/nusa-voice-and-stream.test.mjs`, detail di `tasks/active/T085-sse-streaming-and-voice-ui.md`)
+- [x] T086 Curated health-domain web search (`curatedOnly`) & live Admin observability panel. (DONE; `backend/app/search/curated_domains.py`, `backend/app/schemas.py`, `backend/app/main.py`, `backend/tests/test_curated_web_search.py`, `admin/admin-observability.js`, `admin/index.html`, `tests/admin-observability.test.mjs`, detail di `tasks/active/T086-admin-observability-and-curated-search.md`)
 
 ## Autonomous completion rule
 

@@ -63,6 +63,7 @@ from .schemas import (
 )
 from .verification import review_answer_before_release
 from .search.config import WebSearchConfig
+from .search.curated_domains import filter_router_response_curated
 from .search.guard import build_blocked_search_response, build_search_guard_context, evaluate_search_guard
 from .search.models import SearchQuery, SearchRouterResponse
 from .search.normalizer import clean_whitespace
@@ -291,7 +292,10 @@ async def search_preview(request: SearchPreviewRequest, http_request: Request = 
     if not guard.allowed:
         return build_blocked_search_response(mode=config.mode, strategy=guard.strategy, query=query_text, reason=guard.reason)
     search_query = SearchQuery(query=query_text, language=config.language, country=config.country, category=guard.category, max_results=request.maxResults, safe_search=config.safe_search)
-    return await SearchRouter(config).route(search_query, provider=request.provider, providers=guard.providers, strategy=guard.strategy)
+    router_response = await SearchRouter(config).route(search_query, provider=request.provider, providers=guard.providers, strategy=guard.strategy)
+    if request.curatedOnly:
+        return filter_router_response_curated(router_response)
+    return router_response
 
 
 def _run_post_answer_verification(

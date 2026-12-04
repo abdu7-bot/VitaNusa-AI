@@ -76,6 +76,7 @@ class SearchPreviewRequest(BaseModel):
     provider: str | None = Field(default=None, min_length=1, max_length=50)
     strategy: Literal["priority", "fallback", "aggregate"] | None = None
     maxResults: int = Field(default=5, ge=1, le=10)
+    curatedOnly: bool = False
 
 
 class NavigatorRequest(BaseModel):
