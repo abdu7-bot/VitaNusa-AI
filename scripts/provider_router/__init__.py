@@ -1,5 +1,11 @@
 """Non-runtime Provider Router orchestration tools for VitaNusa-AI."""
 
+from .circuit_breaker import (
+    CircuitBreakerConfig,
+    CircuitBreakerRegistry,
+    CircuitSnapshot,
+    VALID_CIRCUIT_STATES,
+)
 from .health import HealthCheckResult, ProviderHealthChecker, VALID_HEALTH_STATUSES
 from .quota import QuotaPolicy, QuotaSnapshot, QuotaTracker, VALID_QUOTA_WINDOWS, period_key_for
 from .registry import ProviderRegistry, ProviderSpec, VALID_TIERS, default_vitanusa_registry
@@ -15,6 +21,9 @@ from .retry import (
 
 __all__ = [
     "AttemptRecord",
+    "CircuitBreakerConfig",
+    "CircuitBreakerRegistry",
+    "CircuitSnapshot",
     "FallbackOutcome",
     "HealthCheckResult",
     "PermanentProviderError",
@@ -26,6 +35,7 @@ __all__ = [
     "QuotaSnapshot",
     "QuotaTracker",
     "RetryPolicy",
+    "VALID_CIRCUIT_STATES",
     "VALID_HEALTH_STATUSES",
     "VALID_QUOTA_WINDOWS",
     "VALID_TIERS",
