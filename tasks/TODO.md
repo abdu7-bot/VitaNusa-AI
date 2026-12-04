@@ -96,7 +96,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 - [x] T051 Exact Arabic text verification. (DONE; `backend/app/arabic/exact_verifier.py` + `backend/tests/test_arabic_exact_verifier.py`, detail di `tasks/active/T051-exact-arabic-verification.md`)
 - [x] T052 Tokenization. (DONE; `backend/app/arabic/tokenizer.py` + `backend/tests/test_arabic_tokenizer.py`, detail di `tasks/active/T052-arabic-tokenization.md`)
 - [x] T053 Lemma/root analysis. (DONE; `backend/app/arabic/lemma_root.py` + `backend/tests/test_arabic_lemma_root.py`, detail di `tasks/active/T053-arabic-lemma-root.md`)
-- [ ] T054 Morphology/sharf verification.
+- [x] T054 Morphology/sharf verification. (DONE; `backend/app/arabic/morphology.py` + `backend/tests/test_arabic_morphology.py`, detail di `tasks/active/T054-arabic-morphology-sharf.md`)
 - [ ] T055 Syntax/nahwu verification.
 - [ ] T056 Arabic dictionary lookup.
 - [ ] T057 Contextual semantic verification.

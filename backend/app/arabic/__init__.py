@@ -11,6 +11,12 @@ from .lemma_root import (
     analyze_verse_lemmas_and_roots,
     lookup_word_lemma_root,
 )
+from .morphology import (
+    SharfClaimCheck,
+    SharfVerificationResult,
+    verify_verse_sharf,
+    verify_word_sharf_claim,
+)
 from .normalizer import (
     ARABIC_DIACRITICS_RE,
     TATWEEL,
@@ -25,6 +31,8 @@ __all__ = [
     "ArabicToken",
     "ExactArabicVerificationResult",
     "LemmaRootAnalysis",
+    "SharfClaimCheck",
+    "SharfVerificationResult",
     "TATWEEL",
     "VALID_MATCH_LEVELS",
     "analyze_verse_lemmas_and_roots",
@@ -33,4 +41,6 @@ __all__ = [
     "tokenize_arabic",
     "verify_against_quran_corpus",
     "verify_exact_arabic_text",
+    "verify_verse_sharf",
+    "verify_word_sharf_claim",
 ]
