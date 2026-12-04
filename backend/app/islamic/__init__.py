@@ -2,6 +2,16 @@
 
 from __future__ import annotations
 
+from .conflict_detector import (
+    ConflictReport,
+    SourceConflict,
+    VALID_CONFLICT_SEVERITIES,
+    VALID_CONFLICT_TYPES,
+    detect_hadith_conflicts,
+    detect_scholarly_conflicts,
+    detect_verse_conflicts,
+    run_conflict_detection,
+)
 from .corpus import (
     REQUIRED_M1_TABLES,
     CorpusError,
@@ -89,6 +99,7 @@ __all__ = [
     "ARABIC_SCRIPT_PATTERN",
     "ArabicPrimaryLayer",
     "CANONICAL_TAFSIR_REGISTRY",
+    "ConflictReport",
     "ContentAuditReport",
     "CorpusError",
     "CorpusIntegrityError",
@@ -109,10 +120,13 @@ __all__ = [
     "ScholarlyClaim",
     "SeparatedHadithPayload",
     "SeparatedVersePayload",
+    "SourceConflict",
     "TafsirSourceMetadata",
     "TextSeparationError",
     "TopicConsensusBundle",
     "TranslationLayer",
+    "VALID_CONFLICT_SEVERITIES",
+    "VALID_CONFLICT_TYPES",
     "VALID_EPISTEMIC_LEVELS",
     "VALID_TAFSIR_METHODOLOGIES",
     "VALID_TAFSIR_VERIFICATION_STATUSES",
@@ -131,6 +145,9 @@ __all__ = [
     "classify_scholarly_positions",
     "compute_file_sha256",
     "compute_verse_sha256",
+    "detect_hadith_conflicts",
+    "detect_scholarly_conflicts",
+    "detect_verse_conflicts",
     "format_epistemic_summary_id",
     "format_separated_verse_markdown",
     "is_allowed_arabic_codepoint",
@@ -139,6 +156,7 @@ __all__ = [
     "normalize_epistemic_level",
     "reject_duplicate_verse_keys",
     "resolve_tafsir_metadata",
+    "run_conflict_detection",
     "separate_hadith_layers",
     "separate_verse_layers",
     "validate_arabic_quran_text",

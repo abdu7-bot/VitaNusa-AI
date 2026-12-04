@@ -88,7 +88,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 - [x] T043 Audit metadata hadits: kitab, nomor, matan, sanad bila tersedia, dan status kualitas. (DONE; `docs/architecture/hadith-metadata-audit.md` + `backend/tests/test_hadith_metadata_audit.py`, detail di `tasks/active/T043-audit-hadith-metadata.md`)
 - [x] T044 Implementasikan metadata tafsir dan sumber ulama. (DONE; `backend/app/islamic/tafsir_metadata.py` + `backend/tests/test_tafsir_metadata.py`, detail di `tasks/active/T044-tafsir-scholar-metadata.md`)
 - [x] T045 Implementasikan pemisahan ijma', ikhtilaf, dan pendapat ulama. (DONE; `backend/app/islamic/scholarly_taxonomy.py` + `backend/tests/test_scholarly_taxonomy.py`, detail di `tasks/active/T045-scholarly-epistemic-taxonomy.md`)
-- [ ] T046 Implementasikan conflict detection antar sumber.
+- [x] T046 Implementasikan conflict detection antar sumber. (DONE; `backend/app/islamic/conflict_detector.py` + `backend/tests/test_islamic_conflict_detector.py`, detail di `tasks/active/T046-islamic-conflict-detection.md`)
 
 ## P5 — Arabic Verification
 
