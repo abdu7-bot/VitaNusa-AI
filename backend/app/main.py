@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 import asyncio
+import json
 import os
 import time
 import uuid
@@ -7,7 +8,7 @@ from hmac import compare_digest
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 
 from .audit_log import log_ask_event
 from .client_identity import resolve_feedback_client
@@ -353,9 +354,7 @@ async def _generate_llm_answer(*, question: str, intent: str, safety_level: str,
     return rule_based_answer, None
 
 
-@app.post("/ask", response_model=AskResponse)
-async def ask_ai(request: AskRequest, http_request: Request = None) -> AskResponse:
-    _enforce_rate_limit(http_request, ASK_RATE_LIMITER)
+async def _compute_ask_response(request: AskRequest) -> AskResponse:
     question = request.question.strip()
     if not question:
         raise HTTPException(status_code=400, detail="Pertanyaan tidak boleh kosong.")
@@ -410,6 +409,70 @@ async def ask_ai(request: AskRequest, http_request: Request = None) -> AskRespon
     log_ask_event(intent=intent, safety_level=safety_level, response_blocked=decision.response_blocked, dominant_policy=decision.dominant_policy.policy_id if decision.dominant_policy else None, llm_used=llm_provider is not None, llm_provider=llm_provider, llm_mode=LocalLlmConfig.from_env().mode)
     sources = sources_for_navigator(navigator_topic) if intent == "health_navigator" else []
     return AskResponse(question=question, intent=intent, safetyLevel=safety_level, answer=answer, disclaimer=DISCLAIMER, recommendedAction=decision.recommended_action or intent_result["recommendedAction"], actions=build_actions(intent, decision), sources=sources, quranicReflection=build_quranic_reflection() if include_reflection else None, policyDecision=serialize_policy_decision(decision), islamicEvidence=islamic_result.evidence, verificationSummary=verification_summary, sessionId=session_id)
+
+
+def _format_sse_event(event_name: str, data_json: str) -> str:
+    return f"event: {event_name}\ndata: {data_json}\n\n"
+
+
+def _iter_answer_deltas(text: str, chunk_size: int = 48):
+    if not text:
+        return
+    words = text.split(" ")
+    current: list[str] = []
+    current_len = 0
+    for idx, word in enumerate(words):
+        piece = word if idx == 0 else f" {word}"
+        if current and current_len + len(piece) > chunk_size:
+            yield "".join(current)
+            current = [piece]
+            current_len = len(piece)
+        else:
+            current.append(piece)
+            current_len += len(piece)
+    if current:
+        yield "".join(current)
+
+
+@app.post("/ask", response_model=AskResponse)
+async def ask_ai(request: AskRequest, http_request: Request = None) -> AskResponse:
+    _enforce_rate_limit(http_request, ASK_RATE_LIMITER)
+    return await _compute_ask_response(request)
+
+
+@app.post("/ask/stream")
+async def ask_ai_stream(request: AskRequest, http_request: Request = None):
+    _enforce_rate_limit(http_request, ASK_RATE_LIMITER)
+    if not request.question.strip():
+        raise HTTPException(status_code=400, detail="Pertanyaan tidak boleh kosong.")
+
+    async def event_stream():
+        yield _format_sse_event(
+            "status",
+            json.dumps(
+                {
+                    "phase": "analyzing",
+                    "message": "Memeriksa keamanan medis, dalil terverifikasi, dan rujukan...",
+                },
+                ensure_ascii=False,
+            ),
+        )
+        response_model = await _compute_ask_response(request)
+        for delta in _iter_answer_deltas(response_model.answer):
+            yield _format_sse_event(
+                "delta",
+                json.dumps({"delta": delta}, ensure_ascii=False),
+            )
+        yield _format_sse_event("done", response_model.model_dump_json())
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @app.post("/feedback", response_model=FeedbackReceipt)

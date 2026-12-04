@@ -1,6 +1,7 @@
 import { getNusaReply } from './nusa-knowledge.js?v=20260712-product-claim-v1';
 import { getVitaNusaBaseUrl } from './pwa-install.js?v=20260716-android-pwa-v1';
 import { createSanitizedContentFragment } from './content-sanitizer.js?v=20260725-content-rendering-security-v1';
+import { createVoiceController } from './nusa-voice.js?v=20261204-voice-v1';
 
 const ROUTE_OVERRIDES = Object.freeze({
   '#vitacheck': 'vitacheck.html',
@@ -38,7 +39,7 @@ const DEFAULT_LOCAL_BACKENDS = Object.freeze([
 
 const ACTIVE_BACKEND_STORAGE_KEY = 'VITANUSA_ACTIVE_BACKEND_ASK_URL';
 const CHAT_SESSION_STORAGE_KEY = 'VITANUSA_CHAT_SESSION_ID';
-const BACKEND_TIMEOUT_MS = 7000;
+const BACKEND_TIMEOUT_MS = 60000;
 const UNORDERED_LIST_PATTERN = /^-\s+(.+)$/;
 const ORDERED_LIST_PATTERN = /^\d+\.\s+(.+)$/;
 const CHAT_CONTROLLERS = new WeakMap();
@@ -192,21 +193,104 @@ function appendKnowledgeDetail(container, html) {
   container.append(detail);
 }
 
-function appendMessage(log, role, text, actions = [], html = '') {
-  const message = document.createElement('article');
-  message.className = `nusa-message ${role}`;
+export function parseSseChunk(rawChunk) {
+  const text = String(rawChunk || '').replace(/\r\n/g, '\n');
+  const blocks = text.split('\n\n');
+  const rest = blocks.pop() ?? '';
+  const events = [];
 
-  const bubble = document.createElement('div');
-  bubble.className = 'nusa-bubble';
-
-  if (role === 'assistant') {
-    appendFormattedText(bubble, text);
-  } else {
-    appendPlainText(bubble, text);
+  for (const block of blocks) {
+    if (!block.trim()) continue;
+    let eventName = 'message';
+    const dataLines = [];
+    for (const line of block.split('\n')) {
+      if (line.startsWith('event:')) {
+        eventName = line.slice(6).trim();
+      } else if (line.startsWith('data:')) {
+        dataLines.push(line.slice(5).trim());
+      }
+    }
+    if (!dataLines.length) continue;
+    const rawData = dataLines.join('\n');
+    try {
+      events.push({ event: eventName, data: JSON.parse(rawData) });
+    } catch {
+      events.push({ event: eventName, data: rawData });
+    }
   }
 
-  appendKnowledgeDetail(bubble, html);
+  return { events, rest };
+}
 
+function createVerificationSummaryElement(summary, doc) {
+  if (!summary || !doc) return null;
+  const action = String(summary.action || 'release');
+  const status = summary.approved === false || action === 'block_and_replace'
+    ? 'blocked'
+    : action === 'qualify'
+      ? 'caution'
+      : 'verified';
+  const label = status === 'blocked'
+    ? 'Diblokir & Diamankan'
+    : status === 'caution'
+      ? 'Perlu Kehati-hatian'
+      : 'Terverifikasi Aman';
+  const details = [];
+  if (typeof summary.evidenceCount === 'number' && summary.evidenceCount > 0) {
+    details.push(`${summary.evidenceCount} rujukan`);
+  }
+  if (summary.hasPrimaryDalil) {
+    details.push('dalil primer');
+  }
+
+  const badge = doc.createElement('div');
+  badge.className = 'nusa-verification-badge';
+  badge.setAttribute('data-status', status);
+
+  const labelEl = doc.createElement('strong');
+  labelEl.textContent = label;
+  badge.append(labelEl);
+
+  if (details.length) {
+    const metaEl = doc.createElement('span');
+    metaEl.textContent = ` · ${details.join(' · ')}`;
+    badge.append(metaEl);
+  }
+  return badge;
+}
+
+function createSpeakButton(text, doc, voiceController) {
+  if (!voiceController?.getCapabilities?.().ttsSupported || !doc || !text) return null;
+  const btn = doc.createElement('button');
+  btn.type = 'button';
+  btn.className = 'nusa-speak-btn';
+  btn.setAttribute('data-nusa-speak', 'true');
+  btn.setAttribute('aria-label', 'Bacakan jawaban dengan suara lokal');
+  btn.textContent = '🔊 Dengarkan';
+  btn.addEventListener('click', () => {
+    if (voiceController.getCapabilities().speaking) {
+      voiceController.stopSpeaking();
+      btn.textContent = '🔊 Dengarkan';
+      return;
+    }
+    if (voiceController.speak(text)) {
+      btn.textContent = '⏹️ Hentikan';
+    }
+  });
+  return btn;
+}
+
+function populateAssistantBubble(bubble, reply, voiceController = null) {
+  bubble.replaceChildren();
+  appendFormattedText(bubble, reply?.text || '');
+  appendKnowledgeDetail(bubble, reply?.html || '');
+
+  const badge = createVerificationSummaryElement(reply?.verificationSummary, bubble.ownerDocument);
+  if (badge) {
+    bubble.append(badge);
+  }
+
+  const actions = Array.isArray(reply?.actions) ? reply.actions : [];
   if (actions.length) {
     const actionRow = document.createElement('div');
     actionRow.className = 'nusa-route-actions';
@@ -214,14 +298,81 @@ function appendMessage(log, role, text, actions = [], html = '') {
     bubble.append(actionRow);
   }
 
+  const speakBtn = createSpeakButton(reply?.text || '', bubble.ownerDocument, voiceController);
+  if (speakBtn) {
+    const voiceBar = bubble.ownerDocument.createElement('div');
+    voiceBar.className = 'nusa-voice-controls';
+    voiceBar.append(speakBtn);
+    bubble.append(voiceBar);
+  }
+}
+
+function appendMessage(log, role, text, actions = [], html = '', verificationSummary = null, voiceController = null) {
+  const message = document.createElement('article');
+  message.className = `nusa-message ${role}`;
+
+  const bubble = document.createElement('div');
+  bubble.className = 'nusa-bubble';
+
+  if (role === 'assistant') {
+    populateAssistantBubble(bubble, { text, actions, html, verificationSummary }, voiceController);
+  } else {
+    appendPlainText(bubble, text);
+  }
+
   message.append(bubble);
   log.append(message);
   log.hidden = false;
   scrollLogToBottom(log);
+  return message;
 }
 
-function renderReply(log, reply) {
-  appendMessage(log, 'assistant', reply.text, getContextActions(reply), reply.html || '');
+function createStreamingAssistantMessage(log, voiceController = null) {
+  const message = document.createElement('article');
+  message.className = 'nusa-message assistant is-streaming';
+
+  const bubble = document.createElement('div');
+  bubble.className = 'nusa-bubble';
+  appendPlainText(bubble, 'Menyiapkan jawaban terverifikasi...');
+
+  message.append(bubble);
+  log.append(message);
+  log.hidden = false;
+  scrollLogToBottom(log);
+
+  return {
+    message,
+    updateStatus(statusText) {
+      bubble.replaceChildren();
+      appendPlainText(bubble, statusText || 'Memproses...');
+      scrollLogToBottom(log);
+    },
+    updateText(partialText) {
+      bubble.replaceChildren();
+      appendFormattedText(bubble, partialText || '');
+      scrollLogToBottom(log);
+    },
+    finalize(reply) {
+      message.classList.remove('is-streaming');
+      populateAssistantBubble(bubble, reply || SAFE_FALLBACK_REPLY, voiceController);
+      scrollLogToBottom(log);
+    },
+    remove() {
+      message.remove();
+    },
+  };
+}
+
+function renderReply(log, reply, voiceController = null) {
+  appendMessage(
+    log,
+    'assistant',
+    reply.text,
+    getContextActions(reply),
+    reply.html || '',
+    reply.verificationSummary || null,
+    voiceController,
+  );
   scrollLogToBottom(log);
 }
 
@@ -263,6 +414,14 @@ function getBackendAskUrls() {
 
   const envUrl = import.meta.env?.VITE_NUSA_BACKEND_ASK_URL;
   pushUniqueUrl(urls, envUrl);
+
+  if (
+    typeof window !== 'undefined' &&
+    ['http:', 'https:'].includes(window.location?.protocol || '') &&
+    window.location?.origin
+  ) {
+    pushUniqueUrl(urls, `${window.location.origin}/ask`);
+  }
 
   try {
     pushUniqueUrl(urls, window.sessionStorage?.getItem(ACTIVE_BACKEND_STORAGE_KEY));
@@ -371,6 +530,7 @@ function mapBackendAnswer(data) {
     text: data.answer || 'Maaf, backend belum memberikan jawaban.',
     html: buildBackendReflectionHtml(data),
     actions: Array.isArray(data.actions) ? data.actions : [],
+    verificationSummary: data.verificationSummary || null,
   };
 }
 
@@ -396,6 +556,40 @@ export function initNusaChat({
     hasConversation: false,
     backendState: navigator.onLine === false ? 'offline' : 'unknown',
   };
+
+  let micButton = form.querySelector('[data-nusa-mic]');
+  const voiceController = createVoiceController({
+    win: root.ownerDocument?.defaultView || globalThis,
+    onTranscript(transcript) {
+      input.value = transcript;
+      resizeChatInput(input);
+    },
+    onStateChange(voiceState) {
+      if (micButton) {
+        micButton.setAttribute('aria-pressed', voiceState.listening ? 'true' : 'false');
+        micButton.textContent = voiceState.listening ? '🔴' : '🎙️';
+      }
+    },
+  });
+
+  if (!micButton && voiceController.getCapabilities().sttSupported && form.ownerDocument) {
+    micButton = form.ownerDocument.createElement('button');
+    micButton.type = 'button';
+    micButton.className = 'nusa-voice-btn';
+    micButton.setAttribute('data-nusa-mic', 'true');
+    micButton.setAttribute('aria-label', 'Bicara ke Nusa AI');
+    micButton.setAttribute('aria-pressed', 'false');
+    micButton.textContent = '🎙️';
+    const submitBtn = form.querySelector('button[type="submit"]');
+    if (submitBtn && submitBtn.parentNode === form) {
+      form.insertBefore(micButton, submitBtn);
+    } else {
+      form.append(micButton);
+    }
+  }
+  micButton?.addEventListener('click', () => {
+    voiceController.toggleListening();
+  });
 
   const emitState = () => {
     const EventConstructor = root.ownerDocument?.defaultView?.CustomEvent || CustomEvent;
@@ -459,6 +653,7 @@ export function initNusaChat({
 
     setTimeout(async () => {
       if (requestId !== state.requestId) return;
+      let streamBubble = null;
       try {
         let reply;
 
@@ -467,21 +662,45 @@ export function initNusaChat({
           reply = await getNusaReply(question);
         } else {
           try {
-            reply = await getNusaBackendReply(question);
+            streamBubble = createStreamingAssistantMessage(log, voiceController);
+            let accumulated = '';
+            reply = await getNusaBackendReplyStream(question, {
+              onStatus(msg) {
+                if (requestId === state.requestId && !accumulated) {
+                  streamBubble.updateStatus(msg);
+                }
+              },
+              onDelta(chunk) {
+                if (requestId === state.requestId) {
+                  accumulated += chunk;
+                  streamBubble.updateText(accumulated);
+                }
+              },
+            });
             state.backendState = 'online';
           } catch (backendError) {
+            streamBubble?.remove();
+            streamBubble = null;
             state.backendState = navigator.onLine === false ? 'offline' : 'unavailable';
             console.warn('Backend belum bisa dipakai, pakai jawaban lokal:', backendError);
             reply = await getNusaReply(question);
           }
         }
 
-        if (requestId !== state.requestId) return;
-        renderReply(log, reply || SAFE_FALLBACK_REPLY);
+        if (requestId !== state.requestId) {
+          streamBubble?.remove();
+          return;
+        }
+        if (streamBubble) {
+          streamBubble.finalize(reply || SAFE_FALLBACK_REPLY);
+        } else {
+          renderReply(log, reply || SAFE_FALLBACK_REPLY, voiceController);
+        }
       } catch (error) {
+        streamBubble?.remove();
         if (requestId !== state.requestId) return;
         console.warn('Nusa reply failed:', error);
-        renderReply(log, SAFE_FALLBACK_REPLY);
+        renderReply(log, SAFE_FALLBACK_REPLY, voiceController);
       } finally {
         if (requestId === state.requestId) {
           state.busy = false;
@@ -591,4 +810,89 @@ async function getNusaBackendReply(question) {
   }
 
   throw lastError || new Error('Tidak ada URL backend yang bisa dipakai.');
+}
+
+async function getNusaBackendReplyStream(question, { onStatus = () => {}, onDelta = () => {} } = {}) {
+  const urls = getBackendAskUrls();
+  const sessionId = getOrCreateChatSessionId();
+  let lastError = null;
+
+  for (const url of urls) {
+    const streamUrl = url.replace(/\/ask\/?$/, '/ask/stream');
+    try {
+      const response = await fetchJsonWithTimeout(streamUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'text/event-stream, application/json',
+        },
+        body: JSON.stringify({
+          question,
+          includeQuranicReflection: false,
+          sessionId,
+        }),
+      });
+
+      if (!response.ok) {
+        if (response.status === 404 || response.status === 405) {
+          return await getNusaBackendReply(question);
+        }
+        throw new Error(`Backend stream error ${response.status} dari ${streamUrl}`);
+      }
+
+      const contentType = String(response.headers?.get?.('content-type') || '');
+      if (!contentType.includes('text/event-stream') || !response.body?.getReader) {
+        const data = await response.json();
+        rememberActiveBackendUrl(url);
+        rememberChatSessionId(data.sessionId);
+        return mapBackendAnswer(data);
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let buffer = '';
+      let donePayload = null;
+      let streamedText = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const parsed = parseSseChunk(buffer);
+        buffer = parsed.rest;
+
+        for (const item of parsed.events) {
+          if (item.event === 'status' && item.data?.message) {
+            onStatus(item.data.message);
+          } else if (item.event === 'delta' && item.data?.delta) {
+            streamedText += item.data.delta;
+            onDelta(item.data.delta);
+          } else if (item.event === 'done' && item.data) {
+            donePayload = item.data;
+          }
+        }
+      }
+
+      if (buffer.trim()) {
+        const flushed = parseSseChunk(`${buffer}\n\n`);
+        for (const item of flushed.events) {
+          if (item.event === 'done' && item.data) {
+            donePayload = item.data;
+          }
+        }
+      }
+
+      const finalData = donePayload || { intent: 'answer', answer: streamedText };
+      rememberActiveBackendUrl(url);
+      if (finalData.sessionId) {
+        rememberChatSessionId(finalData.sessionId);
+      }
+      return mapBackendAnswer(finalData);
+    } catch (error) {
+      lastError = error;
+      console.warn('Backend stream candidate gagal:', streamUrl, error);
+    }
+  }
+
+  return getNusaBackendReply(question);
 }
