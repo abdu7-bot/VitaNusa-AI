@@ -55,8 +55,8 @@ class TaskStateParserLiveRepoTests(unittest.TestCase):
             self.assertEqual(snapshot.tasks_by_id[tid].effective_state, "DONE")
 
         self.assertIn("VG001", snapshot.tasks_by_id)
-        self.assertEqual(snapshot.tasks_by_id["VG001"].effective_state, "READY")
-        self.assertEqual(snapshot.tasks_by_id["VG001"].active_record.approval_status, "PENDING")
+        self.assertEqual(snapshot.tasks_by_id["VG001"].effective_state, "DONE")
+        self.assertIsNotNone(snapshot.tasks_by_id["VG001"].active_record)
 
         self.assertIn("T010", snapshot.tasks_by_id)
         self.assertIn(snapshot.tasks_by_id["T010"].effective_state, CANONICAL_STATES)

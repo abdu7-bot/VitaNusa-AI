@@ -1,6 +1,6 @@
 # VG001 — VitaGame Quality, Safety, and Evaluation
 
-**Status:** ACTIVE
+**Status:** DONE
 **Owner:** Kilo
 **Priority:** P1
 **Class:** DOC (done) + CODE + TEST

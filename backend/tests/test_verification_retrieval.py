@@ -8,17 +8,17 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from app.islamic import IslamicCorpus  # noqa: E402
 from app.verification import (  # noqa: E402
     classify_verified_intent,
     retrieve_verified_evidence,
 )
+from tests.corpus_test_helpers import open_local_corpus_or_skip  # noqa: E402
 
 
 class VerificationEvidenceRetrieverTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.corpus = IslamicCorpus.open(BACKEND_DIR / "data" / "islamic")
+        cls.corpus = open_local_corpus_or_skip(BACKEND_DIR / "data" / "islamic")
 
     @classmethod
     def tearDownClass(cls) -> None:

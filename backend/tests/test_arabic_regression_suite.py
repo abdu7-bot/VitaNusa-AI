@@ -14,13 +14,14 @@ from app.arabic import (  # noqa: E402
     verify_case_claim,
     verify_word_sharf_claim,
 )
-from app.islamic import IslamicCorpus, validate_arabic_quran_text  # noqa: E402
+from app.islamic import validate_arabic_quran_text  # noqa: E402
+from tests.corpus_test_helpers import open_local_corpus_or_skip  # noqa: E402
 
 
 class ArabicVerificationRegressionSuiteTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.corpus = IslamicCorpus.open(BACKEND_DIR / "data" / "islamic")
+        cls.corpus = open_local_corpus_or_skip(BACKEND_DIR / "data" / "islamic")
 
     @classmethod
     def tearDownClass(cls) -> None:

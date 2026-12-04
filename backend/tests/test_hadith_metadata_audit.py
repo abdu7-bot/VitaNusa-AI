@@ -9,7 +9,7 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from app.islamic import IslamicCorpus  # noqa: E402
+from tests.corpus_test_helpers import open_local_corpus_or_skip  # noqa: E402
 
 
 class HadithMetadataAuditTests(unittest.TestCase):
@@ -17,7 +17,7 @@ class HadithMetadataAuditTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.data_dir = BACKEND_DIR / "data" / "islamic"
         cls.db_path = cls.data_dir / "islamic_core.sqlite"
-        cls.corpus = IslamicCorpus.open(cls.data_dir)
+        cls.corpus = open_local_corpus_or_skip(cls.data_dir)
         cls.conn = sqlite3.connect(f"file:{cls.db_path}?mode=ro", uri=True)
 
     @classmethod

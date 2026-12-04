@@ -15,6 +15,7 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 from app.main import app
+from tests.corpus_test_helpers import require_local_corpus_db
 
 
 class LiveVerificationIntegrationTests(unittest.TestCase):
@@ -58,6 +59,7 @@ class LiveVerificationIntegrationTests(unittest.TestCase):
         self.assertTrue(len(summary["blockingReasons"]) > 0)
 
     def test_arabic_verify_endpoint_success_and_validation_errors(self) -> None:
+        require_local_corpus_db()
         ok_response = self.client.post(
             "/arabic/verify",
             json={

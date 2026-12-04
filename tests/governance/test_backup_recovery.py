@@ -12,6 +12,10 @@ from scripts.test_backup_recovery import run_backup_recovery_drill  # noqa: E402
 
 
 class BackupRecoveryDrillTests(unittest.TestCase):
+    @unittest.skipUnless(
+        (REPO_ROOT / "backend" / "data" / "islamic" / "islamic_core.sqlite").is_file(),
+        "Local built Islamic SQLite corpus is not present in clean CI checkout.",
+    )
     def test_snapshot_online_backup_and_tamper_rejection_pass(self) -> None:
         report = run_backup_recovery_drill()
         self.assertEqual(report["status"], "passed")

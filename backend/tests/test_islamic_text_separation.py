@@ -9,7 +9,6 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 from app.islamic import (  # noqa: E402
-    IslamicCorpus,
     TextSeparationError,
     TranslationLayer,
     assert_strict_script_separation,
@@ -17,12 +16,13 @@ from app.islamic import (  # noqa: E402
     separate_hadith_layers,
     separate_verse_layers,
 )
+from tests.corpus_test_helpers import open_local_corpus_or_skip  # noqa: E402
 
 
 class IslamicTextSeparationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.corpus = IslamicCorpus.open(BACKEND_DIR / "data" / "islamic")
+        cls.corpus = open_local_corpus_or_skip(BACKEND_DIR / "data" / "islamic")
 
     @classmethod
     def tearDownClass(cls) -> None:

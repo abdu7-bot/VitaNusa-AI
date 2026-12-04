@@ -13,13 +13,13 @@ from app.arabic import (  # noqa: E402
     analyze_verse_lemmas_and_roots,
     lookup_word_lemma_root,
 )
-from app.islamic import IslamicCorpus  # noqa: E402
+from tests.corpus_test_helpers import open_local_corpus_or_skip  # noqa: E402
 
 
 class ArabicLemmaRootTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.corpus = IslamicCorpus.open(BACKEND_DIR / "data" / "islamic")
+        cls.corpus = open_local_corpus_or_skip(BACKEND_DIR / "data" / "islamic")
 
     @classmethod
     def tearDownClass(cls) -> None:

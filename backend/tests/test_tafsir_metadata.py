@@ -100,16 +100,17 @@ class TafsirMetadataTests(unittest.TestCase):
 
         # Check any existing rows in sqlite also satisfy metadata contract
         db_path = BACKEND_DIR / "data" / "islamic" / "islamic_core.sqlite"
-        conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
-        conn.row_factory = sqlite3.Row
-        rows = conn.execute(
-            "SELECT entry_id, surah_number, ayah_start, ayah_end, book_title, scholar_name, entry_type, content_text, lang, source_id FROM tafsir_entries"
-        ).fetchall()
-        conn.close()
-        for r in rows:
-            item = VerifiedTafsirEntry(**dict(r))
-            row_ok, row_errs = validate_tafsir_entry_metadata(item)
-            self.assertTrue(row_ok, f"Bad SQLite tafsir row {r['entry_id']}: {row_errs}")
+        if db_path.is_file():
+            conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+            conn.row_factory = sqlite3.Row
+            rows = conn.execute(
+                "SELECT entry_id, surah_number, ayah_start, ayah_end, book_title, scholar_name, entry_type, content_text, lang, source_id FROM tafsir_entries"
+            ).fetchall()
+            conn.close()
+            for r in rows:
+                item = VerifiedTafsirEntry(**dict(r))
+                row_ok, row_errs = validate_tafsir_entry_metadata(item)
+                self.assertTrue(row_ok, f"Bad SQLite tafsir row {r['entry_id']}: {row_errs}")
 
 
 if __name__ == "__main__":

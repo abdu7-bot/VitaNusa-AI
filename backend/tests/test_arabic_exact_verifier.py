@@ -12,13 +12,13 @@ from app.arabic import (  # noqa: E402
     verify_against_quran_corpus,
     verify_exact_arabic_text,
 )
-from app.islamic import IslamicCorpus  # noqa: E402
+from tests.corpus_test_helpers import open_local_corpus_or_skip  # noqa: E402
 
 
 class ExactArabicVerifierTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.corpus = IslamicCorpus.open(BACKEND_DIR / "data" / "islamic")
+        cls.corpus = open_local_corpus_or_skip(BACKEND_DIR / "data" / "islamic")
 
     @classmethod
     def tearDownClass(cls) -> None:

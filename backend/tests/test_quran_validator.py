@@ -9,17 +9,17 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 from app.islamic import (  # noqa: E402
-    IslamicCorpus,
     audit_quran_verses,
     validate_arabic_quran_text,
     verify_exact_quran_quote,
 )
+from tests.corpus_test_helpers import open_local_corpus_or_skip  # noqa: E402
 
 
 class QuranArabicValidatorTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.corpus = IslamicCorpus.open(BACKEND_DIR / "data" / "islamic")
+        cls.corpus = open_local_corpus_or_skip(BACKEND_DIR / "data" / "islamic")
 
     @classmethod
     def tearDownClass(cls) -> None:
