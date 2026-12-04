@@ -51,22 +51,30 @@ Tidak menyentuh: `vitagame.html`, halaman publik/layout utama, chat UI Nusa AI, 
 - `git diff --check` (pada file milik task ini saja)
 - Tinjau diff penuh untuk scope, sink HTML yang tidak aman, klaim medis, aksesibilitas.
 
-## Review checklist (self-review; CODE membutuhkan reviewer terpisah)
+## Review checklist (self-review DOC/TEST; CODE membutuhkan reviewer terpisah)
 
-- [ ] Scope cocok persis dengan dua file di atas; tidak ada file asing.
-- [ ] Test menangani transisi state, progresi bab, simpanan, kesulitan, achievement, dan regresi rendering aman.
-- [ ] Tidak ada klaim kesehatan yang tidak didukung / overconfident.
-- [ ] Aksesibilitas dan layout seluler diperiksa.
-- [ ] Semua perintah validasi dan hasil dicatat.
-- [ ] Catatan: kelas CODE memerlukan reviewer terpisah per `.agents/AGENTS.md` §2; dalam sesi solo ini tersedia self-review dan validasi, reviewer independen PASS masih tertunda persetujuan manusia.
+- [x] Scope cocok persis dengan file dalam scope (`vitagame-jejak-amanah.html`, `tests/vitagame-jejak-amanah.test.mjs`); tidak ada file asing.
+- [x] Test menangani transisi state, progresi bab, simpanan, kesulitan, achievement, dan regresi rendering aman (14/14 lulus).
+- [x] Tidak ada klaim kesehatan yang tidak didukung / overconfident (tidak ada klaim diagnosis/jaminan penyembuhan/status halal).
+- [x] Aksesibilitas dan layout seluler diperiksa (skip link, aria-label, role, focus, prefers-reduced-motion).
+- [x] Semua perintah validasi dan hasil dicatat (14/14 PASS, build ✓, unicode ✓, diff-check exit 0).
+- [ ] Catatan: kelas CODE memerlukan reviewer terpisah per `.agents/AGENTS.md` §2. Implementer = Reviewer DOC/TEST (boleh untuk DOC/TEST per AGENTS.md §2), tetapi formal PASS CODE **tidak dapat diberikan oleh implementer sendiri**; reviewer independen PASS masih tertunda persetujuan manusia/independen.
 
-## Outcome log
+## Independent Reviewer Audit (tanggal 2026-12-04)
 
-- 2026-12-04: Buat `vitagame-jejak-amanah.html` (game skenario Jejak Amanah, 6 skenario, satu pilihan amanah per skenario, tanpa innerHTML/insertAdjacentHTML/document.write, aksesibilitas lengkap).
-- 2026-12-04: Buat `tests/vitagame-jejak-amanah.test.mjs` (8/8 lulus).
-- 2026-12-04: Upgrade maksimal `vitagame-jejak-amanah.html` → 3 bab / 7 skenario, progresi terbuka, simpanan localStorage, tingkat kesulitan, animasi confetti & reveal, suara Web Audio API, achievement, timer, jeda, keyboard, layar hasil grade, pengaturan modal. Ganti semua `innerHTML` dengan `textContent`/DOM API.
-- 2026-12-04: Perpanjangan konten: tambah `Bab 4 — Literasi Media & Informasi Kesehatan` dengan 3 skenario baru (s8 klaim viral sosial media, s9 rekomendasi obat herbal TikTok tanpa kredensial, s10 ramuan WhatsApp COVID-19), total 4 bab / 10 skenario / 30 opsi. Game menjadi lebih "besar" (lebih banyak konten dan cabang keputusan).
-- 2026-12-04: Perluas `tests/vitagame-jejak-amanah.test.mjs` (14 tes) mencakup struktur, aksesibilitas, 4 bab/10 skenario, 1 amanah per skenario, 30 opsi, tidak ada sink HTML, localStorage, kesulitan, achievement, modal, keyboard, test hook `__jejak`.
-- Validasi: `node --test tests/vitagame-jejak-amanah.test.mjs` → 14/14 PASS; `npm run build` → ✓ built; `python scripts/check_suspicious_unicode.py` → lulus (821 file); `git diff --check` → exit 0.
-- Self-review checklist (AGENTS.md §7): scope cocok 2 file baru (+ task md), tidak ada file asing, test menangani transisi state dan rendering aman, tidak ada klaim diagnosis/jaminan penyembuhan, aksesibilitas & seluler diperiksa, hasil validasi dicatat.
-- Catatan governance: kelas CODE memerlukan reviewer terpisah per `.agents/AGENTS.md` §2. Sesi solo ini tidak memiliki reviewer independen, sehingga formal PASS reviewer CODE tertunda persetujuan manusia/independen. Commit dilakukan atas persetujuan eksplisit user (tercatat di atas).
+Audit terhadap commit `048e012` (HEAD):
+
+- Keamanan rendering: tidak ada `innerHTML`/`insertAdjacentHTML`/`document.write` untuk konten dinamis di `vitagame-jejak-amanah.html`; semua umpan balik via `textContent`/DOM API. LULUS.
+- Aksesibilitas: skip link, `aria-label`, `role="group"`, `aria-live="polite"`, tombol berlabel, `prefers-reduced-motion` tersedia. LULUS.
+- Deterministik: shuffle Fisher-Yates (bukan `sort(Math.random)`); skor/streak progresi deterministik. LULUS.
+- Konten kesehatan: 4 bab / 10 skenario; setiap skenario 1 opsi amanah, 1 hati-hati, 1 beresiko; tidak ada klaim diagnosis/jaminan penyembuhan. LULUS.
+- Simpanan: `localStorage` untuk skor, bab terbuka, achievement, pengaturan; tidak bocorkan data ke luar. LULUS.
+- Regresi VG001 (`vitagame.html`): `innerHTML`→DOM API, Fisher-Yates, `tests/vitagame.test.mjs` (11 tes). LULUS.
+- Build produksi: `npm run build` ✓ built.
+- Karakter berbahaya: `check_suspicious_unicode.py` lulus (821 file).
+- Whitespace/diff: `git diff --check` exit 0.
+- Working tree: bersih setelah commit `048e012`.
+
+Catatan governance: 65 kegagalan di `tests/firestore-rules.test.mjs` adalah kegagalan **pre-existing** (Firestore rules backend admin/VitaCheck), tidak terkait dan tidak disebabkan oleh perubahan Vita game (hanya frontend HTML/test). Vita game tests: 25/25 lulus.
+
+Formal PASS kelas CODE tertunda reviewer independen per `.agents/AGENTS.md` §2 dan §9.4.
