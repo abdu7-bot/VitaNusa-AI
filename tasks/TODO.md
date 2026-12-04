@@ -78,7 +78,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 - [x] T032 Implementasikan provenance per chunk. (DONE; `backend/app/knowledge/provenance.py` + `backend/tests/test_knowledge_provenance.py`, detail di `tasks/active/T032-chunk-provenance.md`)
 - [x] T033 Implementasikan deduplication. (DONE; `backend/app/knowledge/dedup.py` + `backend/tests/test_knowledge_dedup.py`, detail di `tasks/active/T033-knowledge-deduplication.md`)
 - [x] T034 Implementasikan structured chunking. (DONE; `backend/app/knowledge/chunker.py` + `backend/tests/test_knowledge_chunker.py`, detail di `tasks/active/T034-structured-chunking.md`)
-- [ ] T035 Implementasikan hybrid retrieval.
+- [x] T035 Implementasikan hybrid retrieval. (DONE; `backend/app/knowledge/retrieval.py` + `backend/app/knowledge_base.py` + `backend/tests/test_knowledge_retrieval.py`, detail di `tasks/active/T035-hybrid-retrieval.md`)
 
 ## P4 — Islamic Knowledge Layer
 

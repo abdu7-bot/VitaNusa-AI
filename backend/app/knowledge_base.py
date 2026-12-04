@@ -156,14 +156,68 @@ def retrieve_knowledge(intent: str, normalized_question: str) -> tuple[Knowledge
     return tuple(matches)
 
 
+SAFE_RETRIEVAL_INTENTS = frozenset(
+    {
+        "health_general",
+        "health_navigator",
+        "article_search",
+        "vitacheck",
+        "identity",
+        "product_claim",
+        "quranic_reflection",
+    }
+)
+
+
+def _truncate_snippet(text: str, max_chars: int = 260) -> str:
+    cleaned = " ".join(text.split())
+    if len(cleaned) <= max_chars:
+        return cleaned
+    clipped = cleaned[: max_chars - 3].rsplit(" ", 1)[0].strip()
+    return f"{clipped}..." if clipped else f"{cleaned[: max_chars - 3]}..."
+
+
+def _retrieve_hybrid_citations(intent: str, normalized_question: str, limit: int = 2) -> list[str]:
+    if intent not in SAFE_RETRIEVAL_INTENTS:
+        return []
+    cleaned = normalized_question.strip()
+    if not cleaned:
+        return []
+    from app.knowledge.retrieval import get_default_vitanusa_index
+
+    index = get_default_vitanusa_index()
+    hits = index.search(
+        cleaned,
+        top_k=limit + 3,
+        verification_statuses=("verified", "reviewed"),
+        min_score=0.12,
+    )
+    lines: list[str] = []
+    seen_texts: set[str] = set()
+    for hit in hits:
+        if hit.chunk.provenance.source_id.startswith("kb."):
+            continue
+        snippet = _truncate_snippet(hit.chunk.text, max_chars=260)
+        if not snippet or snippet in seen_texts:
+            continue
+        seen_texts.add(snippet)
+        label = hit.chunk.provenance.citation_label or hit.chunk.provenance.source_title
+        lines.append(f"- [Rujukan: {label}] {snippet}")
+        if len(lines) >= limit:
+            break
+    return lines
+
+
 def build_knowledge_context(intent: str, normalized_question: str) -> str | None:
     entries = retrieve_knowledge(intent, normalized_question)
-    if not entries:
+    citation_lines = _retrieve_hybrid_citations(intent, normalized_question, limit=2)
+    if not entries and not citation_lines:
         return LOW_CONFIDENCE_NOTE
 
     lines = [
         "Catatan terverifikasi yang boleh kamu jadikan dasar jawaban (jangan bertentangan dengan ini):",
     ]
     lines.extend(f"- {entry.verified_text}" for entry in entries)
+    lines.extend(citation_lines)
     lines.append(LOW_CONFIDENCE_NOTE)
     return "\n".join(lines)
