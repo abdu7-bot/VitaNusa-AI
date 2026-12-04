@@ -1,5 +1,10 @@
 """VitaNusa Arabic Verification Engine package (P5: T050+)."""
 
+from .dictionary import (
+    LEXICON_SOURCE_ID,
+    ArabicLexiconEntry,
+    lookup_arabic_dictionary,
+)
 from .exact_verifier import (
     ExactArabicVerificationResult,
     VALID_MATCH_LEVELS,
@@ -35,10 +40,12 @@ from .tokenizer import ArabicToken, tokenize_arabic
 
 __all__ = [
     "ARABIC_DIACRITICS_RE",
+    "ArabicLexiconEntry",
     "ArabicNormalizationResult",
     "ArabicToken",
     "CASE_ROLE_LABELS_ID",
     "ExactArabicVerificationResult",
+    "LEXICON_SOURCE_ID",
     "LemmaRootAnalysis",
     "NahwuClaimCheck",
     "NahwuWordRole",
@@ -47,6 +54,7 @@ __all__ = [
     "TATWEEL",
     "VALID_MATCH_LEVELS",
     "analyze_verse_lemmas_and_roots",
+    "lookup_arabic_dictionary",
     "lookup_word_lemma_root",
     "normalize_arabic_script",
     "normalize_nahwu_case",
