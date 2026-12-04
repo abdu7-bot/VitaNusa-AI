@@ -12,6 +12,7 @@ from typing import Sequence
 
 from .chunker import ingest_vitanusa_articles
 from .dedup import deduplicate_chunks
+from .embeddings import OllamaEmbeddingClient, SQLiteEmbeddingCache, cosine_similarity
 from .provenance import KnowledgeChunk, build_knowledge_chunk
 from .schema import SOURCE_ID_PATTERN, SourceMetadata, compute_content_sha256
 
@@ -63,6 +64,7 @@ class RetrievalHit:
     score: float
     lexical_score: float
     vector_score: float
+    dense_score: float = 0.0
 
 
 class HybridKnowledgeIndex:
@@ -76,12 +78,18 @@ class HybridKnowledgeIndex:
         vector_weight: float = 0.40,
         k1: float = 1.5,
         b: float = 0.75,
+        embedding_client: OllamaEmbeddingClient | None = None,
+        embedding_cache: SQLiteEmbeddingCache | None = None,
+        dense_weight: float = 0.25,
     ) -> None:
         self.chunks: tuple[KnowledgeChunk, ...] = tuple(chunks)
         self.lexical_weight = float(lexical_weight)
         self.vector_weight = float(vector_weight)
         self.k1 = float(k1)
         self.b = float(b)
+        self.embedding_client = embedding_client
+        self.embedding_cache = embedding_cache
+        self.dense_weight = max(0.0, min(1.0, float(dense_weight)))
 
         self._doc_count = len(self.chunks)
         self._doc_word_tf: list[Counter[str]] = []
@@ -208,9 +216,16 @@ class HybridKnowledgeIndex:
             else frozenset()
         )
 
+        query_dense = (
+            self.embedding_client.embed_text(query)
+            if self.embedding_client is not None and self.embedding_client.config.enabled
+            else None
+        )
+
         candidate_indices: list[int] = []
         raw_lexical: list[float] = []
         raw_vector: list[float] = []
+        raw_dense: list[float] = []
 
         for idx, chunk in enumerate(self.chunks):
             status = chunk.provenance.verification_status
@@ -226,25 +241,39 @@ class HybridKnowledgeIndex:
             lex = self._raw_bm25(idx, query_terms)
             doc_vec = self._doc_gram_vectors[idx]
             vec = sum(w * doc_vec[g] for g, w in query_vec.items() if g in doc_vec) if query_vec else 0.0
-            if lex <= 0.0 and vec <= 0.0:
+            dense = 0.0
+            if query_dense is not None and self.embedding_client is not None:
+                chunk_vec = self.embedding_client.embed_chunk_with_cache(
+                    chunk,
+                    cache=self.embedding_cache,
+                )
+                if chunk_vec is not None:
+                    dense = cosine_similarity(query_dense, chunk_vec)
+            if lex <= 0.0 and vec <= 0.0 and dense <= 0.25:
                 continue
             candidate_indices.append(idx)
             raw_lexical.append(lex)
             raw_vector.append(vec)
+            raw_dense.append(dense)
 
         if not candidate_indices:
             return ()
 
         max_lex = max(raw_lexical) if raw_lexical else 0.0
+        dense_active = query_dense is not None and any(score > 0.0 for score in raw_dense)
         hits: list[RetrievalHit] = []
-        for idx, lex, vec in zip(candidate_indices, raw_lexical, raw_vector):
+        for idx, lex, vec, dense in zip(candidate_indices, raw_lexical, raw_vector, raw_dense):
             norm_lex = (lex / max_lex) if max_lex > 0.0 else 0.0
             status = self.chunks[idx].provenance.verification_status
-            combined = (
-                self.lexical_weight * norm_lex
-                + self.vector_weight * vec
-                + _VERIFICATION_BOOST.get(status, 0.0)
-            )
+            base_score = self.lexical_weight * norm_lex + self.vector_weight * vec
+            if dense_active:
+                combined = (
+                    (1.0 - self.dense_weight) * base_score
+                    + self.dense_weight * dense
+                    + _VERIFICATION_BOOST.get(status, 0.0)
+                )
+            else:
+                combined = base_score + _VERIFICATION_BOOST.get(status, 0.0)
             if combined < min_score:
                 continue
             hits.append(
@@ -253,6 +282,7 @@ class HybridKnowledgeIndex:
                     score=round(combined, 6),
                     lexical_score=round(norm_lex, 6),
                     vector_score=round(vec, 6),
+                    dense_score=round(dense, 6),
                 )
             )
 

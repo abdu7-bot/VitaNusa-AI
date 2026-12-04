@@ -124,6 +124,7 @@ Jika terblokir: `ACTIVE → BLOCKED`.
 ## P8 — Local-First Modern AI Stack Integration
 
 - [x] T083 Integrasi live P5 Arabic Verification & P6 Answer Safety Gate ke `/ask` serta endpoint `POST /arabic/verify` dan proxy Vite `/arabic`, `/search`. (DONE; `backend/app/schemas.py`, `backend/app/main.py`, `vite.config.js`, `backend/tests/test_live_verification_integration.py`, detail di `tasks/active/T083-live-p5-p6-ask-integration.md`)
+- [x] T084 Dense local semantic embeddings via Ollama (`/api/embeddings`) dengan SQLite vector cache pada `HybridKnowledgeIndex`. (DONE; `backend/app/knowledge/embeddings.py`, `backend/app/knowledge/retrieval.py`, `backend/app/knowledge/__init__.py`, `backend/tests/test_knowledge_embeddings.py`, detail di `tasks/active/T084-local-semantic-embeddings.md`)
 
 ## Autonomous completion rule
 

@@ -16,6 +16,12 @@ from .dedup import (
     normalized_fingerprint,
     token_shingles,
 )
+from .embeddings import (
+    LocalEmbeddingConfig,
+    OllamaEmbeddingClient,
+    SQLiteEmbeddingCache,
+    cosine_similarity,
+)
 from .provenance import ChunkProvenance, KnowledgeChunk, build_knowledge_chunk
 from .retrieval import (
     HybridKnowledgeIndex,
@@ -38,7 +44,11 @@ __all__ = [
     "DuplicateRecord",
     "HybridKnowledgeIndex",
     "KnowledgeChunk",
+    "LocalEmbeddingConfig",
+    "OllamaEmbeddingClient",
     "RetrievalHit",
+    "SQLiteEmbeddingCache",
+    "cosine_similarity",
     "SHA256_PATTERN",
     "SKIP_ARTICLE_FILES",
     "SOURCE_ID_PATTERN",
