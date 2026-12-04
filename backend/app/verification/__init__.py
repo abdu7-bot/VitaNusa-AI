@@ -1,5 +1,10 @@
 """VitaNusa Answer Verification Pipeline package (P6: T060+)."""
 
+from .claim_mapper import (
+    ClaimMappingReport,
+    MappedClaim,
+    map_claims_to_evidence,
+)
 from .evidence_retriever import (
     VALID_EVIDENCE_TYPES,
     EvidenceBundle,
@@ -12,10 +17,13 @@ from .intent_classifier import (
 )
 
 __all__ = [
+    "ClaimMappingReport",
     "EvidenceBundle",
+    "MappedClaim",
     "VALID_EVIDENCE_TYPES",
     "VerifiedEvidenceItem",
     "VerifiedIntentClassification",
     "classify_verified_intent",
+    "map_claims_to_evidence",
     "retrieve_verified_evidence",
 ]
