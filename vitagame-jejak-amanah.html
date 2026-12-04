@@ -4,11 +4,29 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>VitaGame: Jejak Amanah | VitaNusa AI</title>
-  <meta name="description" content="Main VitaGame Jejak Amanah untuk melatih keputusan amanah dalam situasi kesehatan, produk, dan refleksi sehari-hari.">
+  <meta name="description" content="VitaGame Jejak Amanah — game skenario pilihan & konsekuensi untuk melatih keputusan amanah dalam kesehatan, produk, dan refleksi sehari-hari.">
   <link rel="stylesheet" href="style.css?v=20260704-vitanusa-master-map-v1">
   <link rel="stylesheet" href="assets/css/vitanusa-upgrade.css?v=20260704-vitanusa-master-map-v1">
   <link rel="stylesheet" href="assets/css/vitanusa-public.css?v=20260709-vitagame-unify-v2">
   <style>
+    :root {
+      --jejak-accent: var(--vn-green-700, #2f7d52);
+      --jejak-accent-light: var(--vn-green-500, #52a86d);
+      --jejak-bg: #f7fbf9;
+      --jejak-card: #ffffff;
+      --jejak-line: var(--vn-line, #d8e6de);
+      --jejak-text: var(--vn-text, #1a332a);
+      --jejak-muted: var(--vn-muted, #5a7a68);
+      --jejak-correct: #14532d;
+      --jejak-correct-bg: #e7f8ed;
+      --jejak-neutral: #7a5a12;
+      --jejak-neutral-bg: #fff7df;
+      --jejak-wrong: #9f2f2f;
+      --jejak-wrong-bg: #fff0ec;
+      --jejak-shadow: 0 10px 30px rgba(20, 83, 45, 0.10);
+      --jejak-radius: 20px;
+    }
+
     .jejak-hero .vn-container {
       grid-template-columns: minmax(0, 1fr) minmax(120px, 180px);
       align-items: center;
@@ -31,8 +49,9 @@
     }
 
     .jejak-board {
-      grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+      grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
       align-items: start;
+      gap: 20px;
     }
 
     .jejak-stage,
@@ -42,22 +61,80 @@
 
     .jejak-stage {
       overflow: hidden;
+      display: grid;
+      grid-template-rows: 1fr;
     }
 
     .jejak-play {
       display: grid;
-      gap: 16px;
+      gap: 14px;
       padding: clamp(14px, 3vw, 24px);
+      align-self: start;
+      justify-self: stretch;
     }
 
-    .jejak-status {
+    .jejak-chapter-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      scrollbar-width: none;
+      margin-bottom: 2px;
+    }
+    .jejak-chapter-bar::-webkit-scrollbar { display: none; }
+
+    .jejak-chapter {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border: 1px solid var(--jejak-line);
+      border-radius: 999px;
+      background: #fff;
+      color: var(--jejak-muted);
+      font-size: .8rem;
+      font-weight: 800;
+      white-space: nowrap;
+      user-select: none;
+    }
+    .jejak-chapter.is-active {
+      border-color: var(--jejak-accent);
+      background: #eef8f3;
+      color: var(--jejak-accent);
+    }
+    .jejak-chapter.is-locked {
+      opacity: .55;
+      filter: grayscale(.6);
+      pointer-events: none;
+      background: #eef2f1;
+    }
+    .jejak-chapter.is-complete {
+      color: #14532d;
+      border-color: #45a86d;
+      background: #e7f8ed;
+    }
+    .jejak-chapter-badge {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 2px solid currentColor;
+      display: inline-block;
+    }
+    .jejak-chapter-badge.is-done {
+      background: currentColor;
+      border-color: currentColor;
+    }
+
+    .jejak-hud {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 10px;
+      margin-bottom: 4px;
     }
 
     .jejak-stat {
-      border: 1px solid var(--vn-line);
+      border: 1px solid var(--jejak-line);
       border-radius: 16px;
       padding: 10px;
       background: #f8fbfa;
@@ -65,7 +142,7 @@
 
     .jejak-stat span {
       display: block;
-      color: var(--vn-muted);
+      color: var(--jejak-muted);
       font-size: .76rem;
       font-weight: 800;
       text-transform: uppercase;
@@ -73,47 +150,81 @@
 
     .jejak-stat strong {
       display: block;
-      color: var(--vn-green-900);
-      font-size: 1.25rem;
+      color: var(--jejak-accent);
+      font-size: 1.3rem;
       line-height: 1.15;
     }
 
-    .jejak-progress {
-      height: 10px;
-      overflow: hidden;
-      border-radius: 999px;
-      background: #e9f0ec;
+    .jejak-timer-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
     }
 
+    .jejak-timer {
+      border: 1px solid var(--jejak-line);
+      border-radius: 999px;
+      padding: 6px 12px;
+      background: #fff;
+      color: var(--jejak-text);
+      font-weight: 900;
+      font-size: .95rem;
+      white-space: nowrap;
+    }
+    .jejak-timer.is-warning { color: #b3541e; border-color: #ead59e; background: #fff7df; }
+
+    .jejak-progress {
+      height: 10px;
+      border-radius: 999px;
+      background: #e9f0ec;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
     .jejak-progress span {
       display: block;
       width: 0%;
       height: 100%;
       border-radius: inherit;
-      background: linear-gradient(90deg, var(--vn-green-700), var(--vn-green-500));
-      transition: width .28s ease;
+      background: linear-gradient(90deg, var(--jejak-accent-light), var(--jejak-accent));
+      transition: width .3s ease;
     }
 
     .jejak-card {
       display: grid;
       gap: 14px;
       min-height: 0;
-      padding: clamp(16px, 3vw, 24px);
+      padding: clamp(16px, 3vw, 26px);
+      border-radius: var(--jejak-radius);
+      box-shadow: var(--jejak-shadow);
+      background: var(--jejak-card);
+      border: 1px solid var(--jejak-line);
     }
 
-    .jejak-scene {
+    .jejak-category {
       margin: 0;
-      color: var(--vn-green-900);
-      font-size: clamp(1.18rem, 3vw, 1.72rem);
-      line-height: 1.24;
-      overflow-wrap: anywhere;
+      color: var(--jejak-accent);
+      font-size: .85rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: .06em;
     }
 
     .jejak-situation {
       margin: 0 0 10px 0;
-      color: var(--vn-text);
-      font-size: clamp(1rem, 2.5vw, 1.15rem);
-      line-height: 1.5;
+      color: var(--jejak-text);
+      font-size: clamp(1rem, 2.6vw, 1.18rem);
+      line-height: 1.55;
+    }
+
+    .jejak-scene-text {
+      margin: 0 0 16px 0;
+      color: var(--jejak-accent);
+      font-size: clamp(1.2rem, 3vw, 1.8rem);
+      line-height: 1.3;
+      font-weight: 900;
+      overflow-wrap: anywhere;
     }
 
     .jejak-options {
@@ -123,88 +234,85 @@
     }
 
     .jejak-option {
-      min-height: 54px;
-      border: 1px solid var(--vn-line);
-      border-radius: 16px;
+      min-height: 60px;
+      border: 1px solid var(--jejak-line);
+      border-radius: 14px;
       background: #fbfefc;
-      color: var(--vn-green-900);
+      color: var(--jejak-text);
       cursor: pointer;
       font: inherit;
-      font-weight: 900;
-      padding: 12px;
+      font-weight: 800;
+      padding: 12px 14px;
       text-align: left;
-      line-height: 1.35;
+      line-height: 1.4;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      transition: transform .06s ease, border-color .15s ease, background .15s ease;
     }
-
+    .jejak-option:active { transform: scale(.985); }
     .jejak-option:hover,
     .jejak-option:focus-visible {
-      border-color: var(--vn-green-700);
-      background: var(--vn-green-100);
+      border-color: var(--jejak-accent-light);
+      background: var(--vn-green-100, #eef8f3);
       outline: none;
     }
 
+    .jejak-option-badge {
+      flex: 0 0 auto;
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      font-size: .85rem;
+      font-weight: 900;
+      color: #fff;
+      border: 1px solid rgba(255,255,255,.5);
+      box-shadow: 0 1px 2px rgba(0,0,0,.1);
+    }
+    .jejak-option.is-correct .jejak-option-badge { background: #45a86d; border-color: #14532d; }
+    .jejak-option.is-neutral .jejak-option-badge { background: #d9a423; border-color: #7a5a12; }
+    .jejak-option.is-wrong .jejak-option-badge { background: #d9534f; border-color: #9f2f2f; }
+
     .jejak-option.is-correct {
       border-color: #45a86d;
-      background: #e7f8ed;
-      color: #14532d;
+      background: var(--jejak-correct-bg);
+      color: var(--jejak-correct);
     }
-
-    .jejak-option.is-wrong {
-      border-color: #e3aaa0;
-      background: #fff0ec;
-      color: #9f2f2f;
-    }
-
     .jejak-option.is-neutral {
       border-color: #ead59e;
-      background: #fff7df;
-      color: #7a5a12;
+      background: var(--jejak-neutral-bg);
+      color: var(--jejak-neutral);
     }
-
-    .jejak-option:disabled {
-      cursor: default;
-      opacity: .54;
+    .jejak-option.is-wrong {
+      border-color: #d9534f;
+      background: var(--jejak-wrong-bg);
+      color: var(--jejak-wrong);
     }
+    .jejak-option:disabled { cursor: default; opacity: .72; pointer-events: none; }
 
     .jejak-feedback {
-      min-height: 64px;
-      border: 1px solid var(--vn-line);
+      min-height: 72px;
+      border: 1px solid var(--jejak-line);
       border-radius: 18px;
       padding: 12px 14px;
+      color: var(--jejak-text);
+      line-height: 1.6;
       background: #f8fbfa;
-      color: var(--vn-text);
-      line-height: 1.55;
     }
-
     .jejak-feedback strong {
       display: block;
-      color: var(--vn-green-900);
+      margin-bottom: 4px;
     }
-
-    .jejak-feedback.is-neutral {
-      border-color: #ead59e;
-      background: #fff7df;
-    }
-
-    .jejak-feedback.is-danger {
-      border-color: #e3aaa0;
-      background: #fff0ec;
-    }
+    .jejak-feedback.is-neutral { border-color: #ead59e; background: #fff7df; }
+    .jejak-feedback.is-danger { border-color: #d9534f; background: #fff0ec; }
 
     .jejak-actions {
-      align-items: center;
-    }
-
-    .jejak-card-actions {
-      order: 3;
-    }
-
-    .jejak-options {
-      order: 4;
-    }
-
-    .jejak-feedback {
-      order: 5;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 6px;
     }
 
     .jejak-button,
@@ -213,31 +321,38 @@
       align-items: center;
       justify-content: center;
       min-height: 44px;
-      border: 1px solid var(--vn-line);
+      border: 1px solid var(--jejak-line);
       border-radius: 999px;
       background: #ffffff;
-      color: var(--vn-green-900);
+      color: var(--jejak-text);
       cursor: pointer;
       font: inherit;
       font-weight: 900;
-      padding: 10px 16px;
+      padding: 8px 16px;
       text-align: center;
       text-decoration: none;
+      transition: transform .06s ease, border-color .15s ease, background .15s ease;
     }
+    .jejak-button:active { transform: scale(.985); }
+    .jejak-button:hover,
+    .jejak-button:focus-visible { border-color: var(--jejak-accent-light); outline: none; }
 
     .jejak-button-primary {
-      border-color: var(--vn-green-700);
-      background: var(--vn-green-700);
+      border-color: var(--jejak-accent);
+      background: var(--jejak-accent);
       color: #ffffff;
     }
 
     .jejak-button-light {
       background: #fffaf0;
+      border-color: #ead59e;
+      color: #7a5a12;
     }
 
     .jejak-button:disabled {
       cursor: default;
-      opacity: .6;
+      opacity: .62;
+      pointer-events: none;
     }
 
     .jejak-panel {
@@ -246,18 +361,19 @@
       position: sticky;
       top: 16px;
       padding: clamp(16px, 3vw, 22px);
+      align-self: start;
     }
 
     .jejak-panel h2,
     .jejak-panel h3 {
       margin: 0;
-      color: var(--vn-green-900);
+      color: var(--jejak-accent);
       line-height: 1.2;
     }
 
     .jejak-panel p {
       margin: 0;
-      color: var(--vn-muted);
+      color: var(--jejak-muted);
     }
 
     .jejak-rules {
@@ -269,115 +385,223 @@
     }
 
     .jejak-rules li {
-      border: 1px solid var(--vn-line);
+      border: 1px solid var(--jejak-line);
       border-radius: 14px;
       background: #f8fbfa;
       padding: 10px 12px;
-      color: var(--vn-text);
-      font-weight: 700;
-      line-height: 1.45;
+      color: var(--jejak-text);
+      font-weight: 800;
+      font-size: .95rem;
+      line-height: 1.5;
+    }
+
+    .jejak-achievements {
+      display: grid;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .jejak-achievement {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border: 1px solid var(--jejak-line);
+      border-radius: 12px;
+      background: #f8fbfa;
+      color: var(--jejak-text);
+      font-size: .9rem;
+      font-weight: 800;
+    }
+    .jejak-achievement.is-locked { opacity: .5; filter: grayscale(.7); }
+    .jejak-achievement .jejak-achievement-icon {
+      flex: 0 0 auto;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      font-size: 1.1rem;
     }
 
     .jejak-result {
       display: none;
-      gap: 12px;
+      gap: 14px;
       border: 1px solid #b8dcc7;
-      border-radius: 18px;
+      border-radius: 20px;
       background: #eef8f3;
-      padding: 14px;
+      padding: 16px;
+      text-align: center;
     }
 
-    .jejak-result.is-visible {
-      display: grid;
-    }
+    .jejak-result.is-visible { display: grid; }
 
     .jejak-result strong {
-      color: var(--vn-green-900);
-      font-size: 1.2rem;
+      color: var(--jejak-correct);
+      font-size: 1.5rem;
     }
+
+    .jejak-grade {
+      font-size: clamp(2.5rem, 8vw, 4rem);
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: -.04em;
+    }
+    .jejak-grade.is-a { color: #14532d; }
+    .jejak-grade.is-b { color: #2f7d52; }
+    .jejak-grade.is-c { color: #7a5a12; }
+    .jejak-grade.is-d { color: #b3541e; }
+
+    .jejak-stat-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 6px 0;
+      font-size: .95rem;
+      color: var(--jejak-text);
+      border-bottom: 1px solid var(--jejak-line);
+    }
+    .jejak-stat-row strong { color: var(--jejak-accent); }
 
     .jejak-note {
       padding: 12px 14px;
-      font-weight: 700;
+      font-weight: 800;
+      border-top: 1px solid var(--jejak-line);
+      margin-top: 8px;
     }
+
+    /* Modal */
+    .jejak-modal {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 40;
+      padding: 16px;
+    }
+    .jejak-modal.is-open { display: flex; }
+    .jejak-modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 35, 28, .45);
+      backdrop-filter: blur(4px);
+      z-index: -1;
+    }
+    .jejak-modal-card {
+      position: relative;
+      width: min(640px, 92vw);
+      max-height: 90vh;
+      overflow: auto;
+      background: #fff;
+      border: 1px solid var(--jejak-line);
+      border-radius: 24px;
+      box-shadow: 0 20px 60px rgba(15, 35, 28, .18);
+      padding: 24px;
+      outline: none;
+    }
+    .jejak-modal-close {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      width: 36px;
+      height: 36px;
+      border: none;
+      border-radius: 10px;
+      background: #f1f5f3;
+      color: var(--jejak-muted);
+      cursor: pointer;
+      font-size: 1.2rem;
+      line-height: 1;
+      display: grid;
+      place-items: center;
+    }
+    .jejak-modal-close:hover { background: #e3e9e7; color: var(--jejak-text); }
+    .jejak-modal h2 { margin: 0 0 10px 0; color: var(--jejak-accent); font-size: 1.4rem; }
+    .jejak-modal-section { margin-bottom: 16px; }
+    .jejak-modal-section h3 { margin: 0 0 8px 0; font-size: 1rem; color: var(--jejak-text); }
+    .jejak-setting {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid #eef3f0;
+    }
+    .jejak-setting:last-child { border-bottom: none; }
+    .jejak-setting label { font-size: .95rem; color: var(--jejak-text); cursor: pointer; user-select: none; }
+    .jejak-setting select,
+    .jejak-setting button {
+      font: inherit;
+      padding: 6px 10px;
+      border: 1px solid var(--jejak-line);
+      border-radius: 10px;
+      background: #fff;
+      color: var(--jejak-text);
+      cursor: pointer;
+    }
+
+    .jejak-confetti {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 50;
+      display: none;
+    }
+    .jejak-confetti.is-active { display: block; }
+
+    .jejak-toast {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%) translateY(120px);
+      background: #1a332a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: .9rem;
+      font-weight: 800;
+      box-shadow: 0 8px 24px rgba(0,0,0,.2);
+      z-index: 55;
+      opacity: 0;
+      transition: transform .25s ease, opacity .25s ease;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .jejak-toast.is-show { transform: translateX(-50%) translateY(0); opacity: 1; }
 
     @media (max-width: 900px) {
       .jejak-hero .vn-container,
-      .jejak-board {
-        grid-template-columns: 1fr;
-      }
-
-      .jejak-panel {
-        position: static;
-      }
+      .jejak-board { grid-template-columns: 1fr; }
+      .jejak-panel { position: static; }
     }
 
     @media (max-width: 760px) {
-      .jejak-status {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-
-      .jejak-actions {
-        align-items: stretch;
-        flex-direction: column;
-      }
-
-      .jejak-button,
-      .jejak-link,
-      .jejak-hero .btn {
-        width: 100%;
-      }
+      .jejak-hud { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .jejak-options { grid-template-columns: 1fr; }
+      .jejak-actions { flex-direction: column; }
+      .jejak-button, .jejak-link, .jejak-hero .btn { width: 100%; }
     }
 
     @media (max-width: 640px) {
-      .jejak-hero {
-        padding-block: 30px 24px;
-      }
+      .jejak-hero { padding-block: 30px 24px; }
+      .jejak-hero h1 { font-size: clamp(1.8rem, 9vw, 2.55rem); line-height: 1.08; }
+      .jejak-hero p { font-size: 1rem; }
+      .jejak-hero .vn-actions { display: none; }
+      .jejak-mark { display: none; }
+      .jejak-section { padding-block: 20px 46px; }
+      .jejak-play { gap: 12px; padding: 12px; }
+      .jejak-stat { padding: 9px; }
+      .jejak-card { gap: 12px; padding: 14px; border-radius: 20px; }
+      .jejak-option { min-height: 52px; padding: 10px 12px; }
+      .jejak-modal-card { width: 94vw; padding: 18px; }
+    }
 
-      .jejak-hero h1 {
-        font-size: clamp(1.8rem, 9vw, 2.55rem);
-        line-height: 1.08;
-      }
-
-      .jejak-hero p {
-        font-size: 1rem;
-      }
-
-      .jejak-hero .vn-actions {
-        display: none;
-      }
-
-      .jejak-mark {
-        display: none;
-      }
-
-      .jejak-section {
-        padding-block: 20px 46px;
-      }
-
-      .jejak-options {
-        grid-template-columns: 1fr;
-      }
-
-      .jejak-play {
-        gap: 12px;
-        padding: 12px;
-      }
-
-      .jejak-stat {
-        padding: 9px;
-      }
-
-      .jejak-card {
-        gap: 12px;
-        padding: 14px;
-        border-radius: 20px;
-      }
-
-      .jejak-option {
-        min-height: 48px;
-        padding: 10px;
-      }
+    @media (prefers-reduced-motion: reduce) {
+      .jejak-option, .jejak-button, .jejak-link,
+      .jejak-progress span, .jejak-feedback { transition: none !important; animation: none !important; }
+      .jejak-option:active { transform: none; }
+      .jejak-button:active { transform: none; }
     }
   </style>
 </head>
@@ -408,48 +632,62 @@
         <div class="jejak-board vn-grid">
           <section class="jejak-stage vn-card" aria-label="Area permainan VitaGame Jejak Amanah">
             <div class="jejak-play" data-jejak-root>
-              <div class="jejak-status" aria-label="Status permainan">
+
+              <!-- Chapter selector -->
+              <div class="jejak-chapter-bar" data-chapter-bar role="tablist" aria-label="Pilih bab"></div>
+
+              <!-- HUD -->
+              <div class="jejak-hud" data-hud>
                 <div class="jejak-stat"><span>Skor</span><strong data-score>0</strong></div>
-                <div class="jejak-stat"><span>Adegan</span><strong data-scene>1/6</strong></div>
+                <div class="jejak-stat"><span>Skenario</span><strong data-scenario>0/0</strong></div>
                 <div class="jejak-stat"><span>Streak</span><strong data-streak>0</strong></div>
                 <div class="jejak-stat"><span>Benar</span><strong data-correct>0</strong></div>
               </div>
-
+              <div class="jejak-timer-wrap">
+                <div class="jejak-timer" data-timer aria-label="Waktu tersisa">--</div>
+                <button class="jejak-button" type="button" data-pause aria-label="Jeda permainan">⏸ Jeda</button>
+              </div>
               <div class="jejak-progress" aria-hidden="true"><span data-progress></span></div>
 
-              <article class="jejak-card vn-card" aria-live="polite">
+              <!-- Scene card -->
+              <article class="jejak-card vn-card" aria-live="polite" data-scene-card>
                 <p class="eyebrow vn-eyebrow" data-category>Skenario</p>
-                <p class="jejak-situation" data-situation>Tekan Mulai Jejak untuk bermain.</p>
-                <h2 class="jejak-scene" data-scene-text></h2>
+                <p class="jejak-situation" data-situation>Pilih bab untuk memulai jejak.</p>
+                <h2 class="jejak-scene-text" data-scene-text></h2>
                 <div class="jejak-actions jejak-card-actions vn-actions">
-                  <button class="jejak-button jejak-button-primary" type="button" data-start>Mulai Jejak</button>
-                  <button class="jejak-button jejak-button-light" type="button" data-next disabled>Adegan Berikutnya</button>
-                  <button class="jejak-button" type="button" data-reset>Ulangi</button>
+                  <button class="jejak-button jejak-button-primary" type="button" data-start>Mulai Bab</button>
+                  <button class="jejak-button jejak-button-light" type="button" data-next disabled>Skenario Berikutnya</button>
+                  <button class="jejak-button" type="button" data-reset>Ulangi Semua</button>
                 </div>
                 <div class="jejak-options" role="group" aria-label="Pilihan keputusan">
-                  <button class="jejak-option" type="button" data-choice="amanah">Keputusan Amanah</button>
-                  <button class="jejak-option" type="button" data-choice="hati-hati">Hati-hati / Tabayyun</button>
-                  <button class="jejak-option" type="button" data-choice="beresiko">Beresiko</button>
+                  <button class="jejak-option" type="button" data-choice="amanah"><span class="jejak-option-badge" data-badge>A</span><span class="jejak-option-label">Keputusan Amanah</span></button>
+                  <button class="jejak-option" type="button" data-choice="hati-hati"><span class="jejak-option-badge" data-badge>B</span><span class="jejak-option-label">Hati-hati / Tabayyun</span></button>
+                  <button class="jejak-option" type="button" data-choice="beresiko"><span class="jejak-option-badge" data-badge>C</span><span class="jejak-option-label">Beresiko</span></button>
                 </div>
-                <div class="jejak-feedback" data-feedback>
-                  <strong>Siap main?</strong>
-                  Tekan Mulai Jejak dulu. Setelah skenario muncul, pilih keputusan yang paling amanah.
-                </div>
+                <div class="jejak-feedback" data-feedback></div>
               </article>
+
             </div>
           </section>
 
-          <aside class="jejak-panel vn-card" aria-label="Panduan VitaGame Jejak Amanah">
+          <aside class="jejak-panel vn-card" aria-label="Panduan & pencapaian VitaGame Jejak Amanah">
             <h2>Cara Bermain</h2>
-            <p>Setiap skenario menunjukkan situasi. Pilih satu keputusan, lalu lihat konsekuensinya dan keputusan yang amanah.</p>
+            <p>Pilih bab, baca skenario, lalu ambil satu keputusan. Lihat konsekuensi, kumpulkan poin, dan buktikan jejakmu amanah.</p>
             <ul class="jejak-rules">
-              <li><strong>Keputusan Amanah:</strong> sesuai edukasi umum, tabayyun, atau cari tenaga profesional.</li>
+              <li><strong>Keputusan Amanah:</strong> sesuai edukasi umum, tabayyun, atau cari tenaga profesional. Nilai tertinggi.</li>
               <li><strong>Hati-hati / Tabayyun:</strong> perlu verifikasi lebih lanjut sebelum dijalankan.</li>
-              <li><strong>Beresiko:</strong> keputusan yang berbahaya atau klaim berlebihan, hindari.</li>
+              <li><strong>Beresiko:</strong> keputusan berbahaya atau klaim berlebihan. Hindari.</li>
             </ul>
+            <h3>Pencapaian</h3>
+            <div class="jejak-achievements" data-achievements></div>
             <div class="jejak-result" data-result>
               <strong data-result-title>Hasil jejak</strong>
+              <div class="jejak-grade" data-grade>A</div>
               <p data-result-copy>-</p>
+              <div class="jejak-stat-row"><span>Skor akhir</span><strong data-final-score>0</strong></div>
+              <div class="jejak-stat-row"><span>Skenario benar</span><strong data-final-correct>0/0</strong></div>
+              <div class="jejak-stat-row"><span>Streak maksimal</span><strong data-final-streak>0</strong></div>
+              <div class="jejak-stat-row"><span>Waktu</span><strong data-final-time>0s</strong></div>
             </div>
             <div class="jejak-actions vn-actions">
               <a class="jejak-link" href="prinsip-amanah.html">Baca Prinsip Amanah</a>
@@ -457,11 +695,72 @@
               <a class="jejak-link" href="articles/index.html">Baca Artikel</a>
             </div>
             <div class="jejak-note vn-note">VitaGame Jejak Amanah bersifat edukatif dan bukan diagnosis. Untuk keluhan serius, segera konsultasikan kepada tenaga kesehatan profesional.</div>
+            <button class="jejak-button" type="button" data-open-settings style="margin-top:10px">⚙ Pengaturan</button>
           </aside>
         </div>
       </div>
     </section>
   </main>
+
+  <!-- Settings modal -->
+  <div class="jejak-modal" data-modal settings role="dialog" aria-modal="true" aria-labelledby="modalSettingsTitle">
+    <div class="jejak-modal-backdrop" data-modal-backdrop></div>
+    <div class="jejak-modal-card" data-modal-card>
+      <button class="jejak-modal-close" data-modal-close aria-label="Tutup pengaturan">✕</button>
+      <h2 id="modalSettingsTitle">Pengaturan</h2>
+      <div class="jejak-modal-section">
+        <h3>Suara</h3>
+        <div class="jejak-setting">
+          <label>Efek suara <span>(toggle)</span></label>
+          <button class="jejak-button" type="button" data-setting-sound>ON</button>
+        </div>
+      </div>
+      <div class="jejak-modal-section">
+        <h3>Gerakan & animasi</h3>
+        <div class="jejak-setting">
+          <label>Hormati pengurangan gerakan sistem</label>
+          <button class="jejak-button" type="button" data-setting-reduce>Auto</button>
+        </div>
+      </div>
+      <div class="jejak-modal-section">
+        <h3>Tingkat kesulitan</h3>
+        <div class="jejak-setting">
+          <label>Pilih tantangan</label>
+          <select data-setting-difficulty>
+            <option value="easy">Mudah — waktu longgar, poin standar</option>
+            <option value="medium">Sedang — waktu standar, poin +20%</option>
+            <option value="hard">Sulit — waktu ketat, poin +50%</option>
+          </select>
+        </div>
+      </div>
+      <div class="jejak-modal-section">
+        <h3>Progres</h3>
+        <div class="jejak-setting">
+          <label>Simpan progres di peramban (localStorage)</label>
+          <button class="jejak-button" type="button" data-setting-save>ON</button>
+        </div>
+        <button class="jejak-button" type="button" data-reset-progress style="width:100%; background:#fff4f4; border-color:#e3aaa0; color:#9f2f2f">🗑 Hapus semua progres tersimpan</button>
+      </div>
+      <div class="jejak-actions" style="justify-content:flex-end; margin-top:12px">
+        <button class="jejak-button jejak-button-light" type="button" data-modal-close>Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause modal -->
+  <div class="jejak-modal" data-modal pause role="dialog" aria-modal="true" aria-labelledby="modalPauseTitle">
+    <div class="jejak-modal-backdrop" data-modal-backdrop></div>
+    <div class="jejak-modal-card" data-modal-card>
+      <button class="jejak-modal-close" data-modal-close aria-label="Tutup jeda">✕</button>
+      <h2 id="modalPauseTitle">Dijeda</h2>
+      <p style="color:var(--jejak-muted); margin-bottom:16px">Waktu berhenti saat jeda. Lanjutkan bila siap.</p>
+      <div class="jejak-actions" style="flex-direction:column; gap:8px">
+        <button class="jejak-button jejak-button-primary" type="button" data-resume style="width:100%">▶ Lanjutkan</button>
+        <button class="jejak-button jejak-button-light" type="button" data-open-settings-pause style="width:100%">⚙ Pengaturan</button>
+        <button class="jejak-button" type="button" data-exit-game style="width:100%">🏁 Keluar ke menu</button>
+      </div>
+    </div>
+  </div>
 
   <footer class="vn-footer">
     <div class="wrap vn-container">
@@ -470,280 +769,786 @@
     </div>
   </footer>
 
+  <div class="jejak-confetti" data-confetti></div>
+  <div class="jejak-toast" data-toast></div>
+
   <script>
     (() => {
-      const scenes = [
+      /* ---------- Sound (Web Audio API, no external files) ---------- */
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      let audioCtx = null;
+      let soundOn = true;
+      function ensureAudio() {
+        if (!audioCtx && AudioCtx) {
+          try { audioCtx = new AudioCtx(); } catch (e) { audioCtx = null; }
+        }
+        return audioCtx;
+      }
+      function playTone(type, freq, dur, vol = 0.06) {
+        if (!soundOn || !ensureAudio()) return;
+        const t = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(vol, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(t); osc.stop(t + dur);
+      }
+      const sfx = {
+        click: () => playTone('square', 660, .06, .04),
+        correct: () => { playTone('sine', 880, .12, .07); playTone('sine', 1046, .12, .06); },
+        wrong: () => playTone('sawtooth', 220, .25, .05),
+        neutral: () => playTone('sine', 520, .1, .05),
+        level: () => { playTone('sine', 660, .1, .06); playTone('sine', 990, .12, .06); },
+        confetti: () => { for (let i=0;i<4;i++) setTimeout(()=>playTone('sine', 700+i*120, .08,.05), i*60); },
+        button: () => playTone('square', 500, .05, .03),
+      };
+
+      /* ---------- Constants / data ---------- */
+      const STORAGE_KEY = 'vitanusa:jejak-amanah:v1';
+      const DIFFICULTY = {
+        easy:   { label: 'Mudah', timeLimit: 9999, multiplier: 1.0,   streakBonus: 2 },
+        medium: { label: 'Sedang', timeLimit: 20, multiplier: 1.2,   streakBonus: 3 },
+        hard:   { label: 'Sulit', timeLimit: 12, multiplier: 1.5,   streakBonus: 5 },
+      };
+
+      const chapters = [
         {
-          id: 'budi-darurat',
-          category: 'Kondisi Darurat',
-          situation: 'Budi merasa nyeri dada dan sesak berat sejak tadi pagi. Dia mencari cara mengatasinya di internet.',
-          text: 'Apa keputusan amanah bagi Budi?',
-          choices: [
-            { value: 'amanah', label: 'Segera hubungi tenaga kesehatan atau layanan darurat terdekat.', points: 12, consequence: 'Tepat. Nyeri dada dan sesak berat butuh penanganan profesional segera, bukan tips internet.' },
-            { value: 'hati-hati', label: 'Baca informasi kesehatan dulu, baru ke klinik jika tidak membaik.', points: 5, consequence: 'Hati-hati. Informasi membantu, tapi jangan menunda penanganan keluhan serius.' },
-            { value: 'beresiko', label: 'Ikuti tips internet dan istirahat di rumah.', points: 0, consequence: 'Beresiko. Keluhan serius seperti ini harus ditangani tenaga kesehatan atau layanan darurat.' },
+          id: 'bab1',
+          title: 'Bab 1 — Kondisi Darurat',
+          lockReason: 'Selesaikan tutorial dulu.',
+          scenes: [
+            {
+              id: 's1', category: 'Kondisi Darurat',
+              situation: 'Budi merasa nyeri dada dan sesak berat sejak tadi pagi. Dia mencari cara mengatasinya di internet.',
+              text: 'Apa keputusan amanah bagi Budi?',
+              choices: [
+                { value: 'amanah', label: 'Segera hubungi tenaga kesehatan atau layanan darurat terdekat.', points: 12, consequence: 'Tepat. Nyeri dada dan sesak berat butuh penanganan profesional segera, bukan tips internet.' },
+                { value: 'hati-hati', label: 'Baca informasi kesehatan dulu, baru ke klinik jika tidak membaik.', points: 4, consequence: 'Hati-hati. Informasi membantu, tapi jangan menunda penanganan keluhan serius.' },
+                { value: 'beresiko', label: 'Ikuti tips internet dan istirahat di rumah.', points: 0, consequence: 'Beresiko. Keluhan serius seperti ini harus ditangani tenaga kesehatan atau layanan darurat.' },
+              ]
+            },
+            {
+              id: 's2', category: 'Kondisi Darurat',
+              situation: 'Anak di taman bercutar dan terlihat pusing panas. Orang tua tidak tahu penyebab pasti.',
+              text: 'Apa keputusan amanah bagi orang tua?',
+              choices: [
+                { value: 'amanah', label: 'Bawa ke fasilitas kesehatan terdekat segera dan pantau nafas.', points: 12, consequence: 'Tepat. Anak kecil dengan pusing panas butuh pemeriksaan langsung.' },
+                { value: 'hati-hati', label: 'Berikan obat demam dari rumah dulu, lihat hari ini.', points: 4, consequence: 'Hati-hati. Memberi obat tanpa usia/berat badan yang tepat berisiko.' },
+                { value: 'beresiko', label: 'Tunggu sembirim sendiri sambil minta saran grup chat.', points: 0, consequence: 'Beresiko. Saran chat bukan pengganti pemeriksaan tenaga kesehatan.' },
+              ]
+            }
           ]
         },
         {
-          id: 'siti-produk',
-          category: 'Klaim Produk',
-          situation: 'Siti lihat iklan produk yang klaim "100% sembuh kolesterol dalam 3 hari, tanpa efek samping".',
-          text: 'Apa keputusan amanah bagi Siti?',
-          choices: [
-            { value: 'amanah', label: 'Cek izin edar, label, kedaluwarsa, dan tanya dokter sebelum minum.', points: 12, consequence: 'Tepat. Periksa izin resmi dan konsultasi dokter; jangan percaya klaim berlebihan.' },
-            { value: 'hati-hati', label: 'Cari ulasan pengguna lain dulu sebelum memutuskan.', points: 5, consequence: 'Hati-hati. Testimoni bukan bukti klinis. Tetap periksa izin resmi dan konsultasi dokter.' },
-            { value: 'beresiko', label: 'Beli langsung dan minum sebagai pengganti obat.', points: 0, consequence: 'Beresiko. Klaim "100% sembuh tanpa efek samping" adalah klaim berlebihan. Produk bukan jaminan penyembuhan.' },
+          id: 'bab2',
+          title: 'Bab 2 — Klaim Produk',
+          lockReason: 'Selesaikan Bab 1.',
+          scenes: [
+            {
+              id: 's3', category: 'Klaim Produk',
+              situation: 'Siti lihat iklan produk yang klaim “100% sembuh kolesterol dalam 3 hari, tanpa efek samping”.',
+              text: 'Apa keputusan amanah bagi Siti?',
+              choices: [
+                { value: 'amanah', label: 'Cek izin edar, label, kedaluwarsa, dan tanya dokter sebelum minum.', points: 12, consequence: 'Tepat. Periksa izin resmi dan konsultasi dokter; jangan percaya klaim berlebihan.' },
+                { value: 'hati-hati', label: 'Cari ulasan pengguna lain dulu sebelum memutuskan.', points: 5, consequence: 'Hati-hati. Testimoni bukan bukti klinis. Tetap periksa izin resmi dan konsultasi dokter.' },
+                { value: 'beresiko', label: 'Beli langsung dan minum sebagai pengganti obat.', points: 0, consequence: 'Beresiko. Klaim “100% sembuh tanpa efek samping” adalah klaim berlebihan. Produk bukan jaminan penyembuhan.' },
+              ]
+            },
+            {
+              id: 's4', category: 'Klaim Produk',
+              situation: 'Teman menjual suplemen “alami” yang janji menurunkan berat badan 5 kg dalam seminggu tanpa diet.',
+              text: 'Apa keputusan amanah bagi Anda?',
+              choices: [
+                { value: 'amanah', label: 'Tolak dan konsultasi dokter atau ahli gizi untuk pola makan sehat.', points: 12, consequence: 'Tepat. Janji penurunan berat badan cepat ekstrem berisiko dan biasanya tidak berkelanjutan.' },
+                { value: 'hati-hati', label: 'Beli sedikit untuk dicoba sambil mencari informasi.', points: 4, consequence: 'Hati-hati. Mencoba suplemen tanpa klarifikasi aman masih bisa berisiko.' },
+                { value: 'beresiko', label: 'Beli banyak dan ganti semua makanannya dengan suplemen itu.', points: 0, consequence: 'Beresiko. Mengganti pola makan dengan satu produk berbahaya bagi gizi dan kesehatan.' },
+              ]
+            }
           ]
         },
         {
-          id: 'andi-obat',
-          category: 'Obat & Suplemen',
-          situation: 'Pak Andi minum obat kolesterol dari dokter. Teman sarankan ganti dengan suplemen "alami" yang lebih aman.',
-          text: 'Apa keputusan amanah bagi Pak Andi?',
-          choices: [
-            { value: 'amanah', label: 'Tetap minum obat dokter dan tanya dokter sebelum mengubah apa pun.', points: 12, consequence: 'Tepat. Jangan berhenti atau ganti obat tanpa nasihat dokter.' },
-            { value: 'hati-hati', label: 'Baca manfaat suplemen di internet dulu.', points: 5, consequence: 'Hati-hati. Informasi adalah edukasi umum, tapi perubahan obat harus melalui dokter.' },
-            { value: 'beresiko', label: 'Segera ganti obat dengan suplemen "alami".', points: 0, consequence: 'Beresiko. Menghentikan obat tanpa nasihat dokter dapat membahayakan kesehatan.' },
-          ]
-        },
-        {
-          id: 'lina-artikel',
-          category: 'Artikel Kesehatan',
-          situation: 'Lina baca artikel kesehatan yang menyebut sumber resmi tentang manfaat pola makan sehat.',
-          text: 'Apa keputusan amanah bagi Lina?',
-          choices: [
-            { value: 'amanah', label: 'Sumber penting, tapi baca konteks dan batas informasi; bukan diagnosis.', points: 12, consequence: 'Tepat. Sumber menambah kepercayaan, tapi konteks dan batas informasi tetap dipahami.' },
-            { value: 'hati-hati', label: 'Percaya seluruh isi artikel karena ada sumber resmi.', points: 5, consequence: 'Hati-hati. Sumber resmi belum berarti semua isi berlaku untuk kondisi pribadi.' },
-            { value: 'beresiko', label: 'Gunakan artikel sebagai pengganti konsultasi dokter untuk keluhan sendiri.', points: 0, consequence: 'Beresiko. Artikel adalah edukasi umum, bukan diagnosis atau pengganti konsultasi profesional.' },
-          ]
-        },
-        {
-          id: 'rina-islami',
-          category: 'Refleksi Islami',
-          situation: 'Rina baca konten refleksi Islami tentang kesabaran saat sakit dan ingin tahu hukum medisnya.',
-          text: 'Apa keputusan amanah bagi Rina?',
-          choices: [
-            { value: 'amanah', label: 'Konten itu refleksi, bukan fatwa final; untuk hukum rinci tanya ustadz atau ulama kompeten.', points: 12, consequence: 'Tepat. Refleksi Islami bukan fatwa final dan bukan nasihat medis resmi.' },
-            { value: 'hati-hati', label: 'Terapkan langsung sebagai pedoman agama dan kesehatan.', points: 5, consequence: 'Hati-hati. Refleksi bukan pengganti fatwa atau diagnosis profesional.' },
-            { value: 'beresiko', label: 'Anggap konten itu fatwa final dan nasihat medis resmi.', points: 0, consequence: 'Beresiko. Konten Islami adalah refleksi, bukan fatwa final atau diagnosis medis.' },
-          ]
-        },
-        {
-          id: 'dedi-kebiasaan',
-          category: 'Kebiasaan Sehat',
-          situation: 'Dedi ingin hidup lebih sehat tapi kesulitan mengubah semua kebiasaan sekaligus.',
-          text: 'Apa keputusan amanah bagi Dedi?',
-          choices: [
-            { value: 'amanah', label: 'Mulai dari satu langkah kecil realistis: air, gerak ringan, tidur teratur.', points: 12, consequence: 'Tepat. Satu langkah kecil lebih mudah dijaga dan aman sebagai awal.' },
-            { value: 'hati-hati', label: 'Ikuti pola diet ekstrem yang janji hasil cepat.', points: 5, consequence: 'Hati-hati. Pola ekstrem janji cepat sering tidak berkelanjutan dan bisa beresiko tanpa pengawasan.' },
-            { value: 'beresiko', label: 'Ganti makan, tidur, dan konsultasi dokter dengan satu suplemen.', points: 0, consequence: 'Beresiko. Suplemen bukan pengganti pola makan, tidur, atau konsultasi tenaga kesehatan.' },
+          id: 'bab3',
+          title: 'Bab 3 — Kebiasaan & Refleksi',
+          lockReason: 'Selesaikan Bab 2.',
+          scenes: [
+            {
+              id: 's5', category: 'Kebiasaan Sehat',
+              situation: 'Pak Andi minum obat kolesterol dari dokter. Teman sarankan ganti dengan suplemen “alami” yang lebih aman.',
+              text: 'Apa keputusan amanah bagi Pak Andi?',
+              choices: [
+                { value: 'amanah', label: 'Tetap minum obat dokter dan tanya dokter sebelum mengubah apa pun.', points: 12, consequence: 'Tepat. Jangan berhenti atau ganti obat tanpa nasihat dokter.' },
+                { value: 'hati-hati', label: 'Baca manfaat suplemen di internet dulu.', points: 4, consequence: 'Hati-hati. Informasi adalah edukasi umum, tapi perubahan obat harus melalui dokter.' },
+                { value: 'beresiko', label: 'Segera ganti obat dengan suplemen “alami”.', points: 0, consequence: 'Beresiko. Menghentikan obat tanpa nasihat dokter dapat membahayakan kesehatan.' },
+              ]
+            },
+            {
+              id: 's6', category: 'Refleksi Islami',
+              situation: 'Rina baca konten refleksi Islami tentang kesabaran saat sakit dan ingin tahu hukum medisnya.',
+              text: 'Apa keputusan amanah bagi Rina?',
+              choices: [
+                { value: 'amanah', label: 'Konten itu refleksi, bukan fatwa final; untuk hukum rinci tanya ustadz atau ulama kompeten.', points: 12, consequence: 'Tepat. Refleksi Islami bukan fatwa final dan bukan nasihat medis resmi.' },
+                { value: 'hati-hati', label: 'Terapkan langsung sebagai pedoman agama dan kesehatan.', points: 5, consequence: 'Hati-hati. Refleksi bukan pengganti fatwa atau diagnosis profesional.' },
+                { value: 'beresiko', label: 'Anggap konten itu fatwa final dan nasihat medis resmi.', points: 0, consequence: 'Beresiko. Konten Islami adalah refleksi, bukan fatwa final atau diagnosis medis.' },
+              ]
+            },
+            {
+              id: 's7', category: 'Kebiasaan Sehat',
+              situation: 'Dedi ingin hidup lebih sehat tapi kesulitan mengubah semua kebiasaan sekaligus.',
+              text: 'Apa keputusan amanah bagi Dedi?',
+              choices: [
+                { value: 'amanah', label: 'Mulai dari satu langkah kecil realistis: air, gerak ringan, tidur teratur.', points: 12, consequence: 'Tepat. Satu langkah kecil lebih mudah dijaga dan aman sebagai awal.' },
+                { value: 'hati-hati', label: 'Ikuti pola diet ekstrem yang janji hasil cepat.', points: 4, consequence: 'Hati-hati. Pola ekstrem janji cepat sering tidak berkelanjutan dan bisa beresiko tanpa pengawasan.' },
+                { value: 'beresiko', label: 'Ganti makan, tidur, dan konsultasi dokter dengan satu suplemen.', points: 0, consequence: 'Beresiko. Suplemen bukan pengganti pola makan, tidur, atau konsultasi tenaga kesehatan.' },
+              ]
+            }
           ]
         }
       ];
 
-      const typeLabels = {
-        amanah: 'Keputusan Amanah',
-        'hati-hati': 'Hati-hati / Tabayyun',
-        beresiko: 'Beresiko'
+      const ACHIEVEMENTS = [
+        { id: 'first',   icon: '🏁', title: 'Langkah Pertama',  desc: 'Selesaikan skenario pertama.', test: (g) => g.correctTotal >= 1 },
+        { id: 'streak3', icon: '🔥', title: 'Nada Konsisten',   desc: 'Raih streak 3 kali berturut-turut.', test: (g) => g.maxStreak >= 3 },
+        { id: 'perfect1',icon: '💯', title: 'Bab Sempurna',     desc: 'Selesaikan Bab 1 dengan semua benar.', test: (g) => (g.chapterScores['bab1']||0) === (g.chapterTotal['bab1']||0) && (g.chapterTotal['bab1']||0) > 0 },
+        { id: 'all',     icon: '🏆', title: 'Penjaga Amanah',   desc: 'Selesaikan semua bab.', test: (g) => g.chaptersUnlocked >= chapters.length },
+        { id: 'survivor',icon: '🆘', title: 'Penanggung Darurat',desc: 'Pilih keputusan amanah pada semua skenario darurat.', test: (g) => g.emergencyCorrect >= 2 },
+      ];
+
+      /* ---------- State ---------- */
+      const state = {
+        started: false,
+        chapterIndex: 0,
+        sceneIndex: 0,
+        score: 0,
+        streak: 0,
+        maxStreak: 0,
+        correct: 0,
+        correctTotal: 0,
+        answered: false,
+        chapterScores: {},
+        chapterTotal: {},
+        chaptersUnlocked: 1,
+        difficulty: 'medium',
+        soundOn: true,
+        saveOn: true,
+        timerOn: false,
+        timeLeft: 0,
+        timerId: null,
+        startTime: null,
+        totalTime: 0,
+        emergencyCorrect: 0,
+        finished: false,
       };
 
       const root = document.querySelector('[data-jejak-root]');
       if (!root) return;
 
       const nodes = {
+        chapterBar: document.querySelector('[data-chapter-bar]'),
+        hud: root.querySelector('[data-hud]'),
         score: root.querySelector('[data-score]'),
-        scene: root.querySelector('[data-scene]'),
+        scenario: root.querySelector('[data-scenario]'),
         streak: root.querySelector('[data-streak]'),
         correct: root.querySelector('[data-correct]'),
+        timerWrap: root.querySelector('.jejak-timer-wrap'),
+        timer: root.querySelector('[data-timer]'),
+        pauseBtn: root.querySelector('[data-pause]'),
         progress: root.querySelector('[data-progress]'),
+        progressSpan: root.querySelector('[data-progress] span'),
         category: root.querySelector('[data-category]'),
         situation: root.querySelector('[data-situation]'),
         sceneText: root.querySelector('[data-scene-text]'),
-        feedback: root.querySelector('[data-feedback]'),
-        start: root.querySelector('[data-start]'),
-        next: root.querySelector('[data-next]'),
-        reset: root.querySelector('[data-reset]'),
+        sceneCard: root.querySelector('[data-scene-card]'),
+        startBtn: root.querySelector('[data-start]'),
+        nextBtn: root.querySelector('[data-next]'),
+        resetBtn: root.querySelector('[data-reset]'),
         options: Array.from(root.querySelectorAll('[data-choice]')),
+        badges: Array.from(root.querySelectorAll('[data-badge]')),
+        feedback: root.querySelector('[data-feedback]'),
         result: document.querySelector('[data-result]'),
         resultTitle: document.querySelector('[data-result-title]'),
-        resultCopy: document.querySelector('[data-result-copy]')
+        resultCopy: document.querySelector('[data-result-copy]'),
+        grade: document.querySelector('[data-grade]'),
+        finalScore: document.querySelector('[data-final-score]'),
+        finalCorrect: document.querySelector('[data-final-correct]'),
+        finalStreak: document.querySelector('[data-final-streak]'),
+        finalTime: document.querySelector('[data-final-time]'),
+        achievements: document.querySelector('[data-achievements]'),
+        confetti: document.querySelector('[data-confetti]'),
+        toast: document.querySelector('[data-toast]'),
+        modal: document.querySelector('[data-modal]'),
+        modalCard: document.querySelector('[data-modal-card]'),
+        modalBackdrop: document.querySelector('[data-modal-backdrop]'),
+        modalClose: document.querySelectorAll('[data-modal-close]'),
+        settingsBtn: root.querySelector('[data-open-settings]'),
+        settingsPause: root.querySelector('[data-open-settings-pause]'),
+        resumeBtn: document.querySelector('[data-resume]'),
+        exitBtn: document.querySelector('[data-exit-game]'),
+        soundBtn: document.querySelector('[data-setting-sound]'),
+        difficultySel: document.querySelector('[data-setting-difficulty]'),
+        saveBtn: document.querySelector('[data-setting-save]'),
+        resetProgressBtn: document.querySelector('[data-reset-progress]'),
+        toastEl: document.querySelector('[data-toast]'),
       };
 
-      const state = {
-        deck: [],
-        index: 0,
-        score: 0,
-        streak: 0,
-        correct: 0,
-        answered: false,
-        started: false
-      };
-
-      function shuffle(items) {
-        return [...items].sort(() => Math.random() - 0.5);
+      /* ---------- Persistence ---------- */
+      function loadState() {
+        if (!state.saveOn) return;
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          state.chaptersUnlocked = Math.min(Math.max(parsed.chaptersUnlocked || 1, 1), chapters.length);
+          state.score = parsed.score || 0;
+          state.correctTotal = parsed.correctTotal || 0;
+          state.maxStreak = parsed.maxStreak || 0;
+          state.chapterScores = parsed.chapterScores || {};
+          state.chapterTotal = parsed.chapterTotal || {};
+          state.soundOn = parsed.soundOn !== false;
+          state.difficulty = parsed.difficulty || 'medium';
+          if (parsed.achievements) state.achievementsDone = parsed.achievementsDone;
+        } catch (e) { /* ignore storage errors */ }
       }
-
-      function startGame() {
-        state.deck = shuffle(scenes);
-        state.index = 0;
+      function saveState() {
+        if (!state.saveOn) return;
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            chaptersUnlocked: state.chaptersUnlocked,
+            score: state.score,
+            correctTotal: state.correctTotal,
+            maxStreak: state.maxStreak,
+            chapterScores: state.chapterScores,
+            chapterTotal: state.chapterTotal,
+            soundOn: state.soundOn,
+            difficulty: state.difficulty,
+            achievementsDone: state.achievementsDone || [],
+          }));
+        } catch (e) { /* ignore */ }
+      }
+      function resetProgress() {
+        state.chaptersUnlocked = 1;
         state.score = 0;
-        state.streak = 0;
-        state.correct = 0;
-        state.answered = false;
-        state.started = true;
-        nodes.result.classList.remove('is-visible');
-        nodes.start.textContent = 'Jejak Berjalan';
-        nodes.start.disabled = true;
-        renderScene();
+        state.correctTotal = 0;
+        state.maxStreak = 0;
+        state.chapterScores = {};
+        state.chapterTotal = {};
+        state.achievementsDone = [];
+        saveState();
+        renderChapterBar();
+        renderHUD();
+        renderAchievements();
+        showToast('Progres dihapus.');
       }
 
-      function renderScene() {
-        const scene = state.deck[state.index];
+      /* ---------- Achievements ---------- */
+      state.achievementsDone = state.achievementsDone || [];
+      function checkAchievements() {
+        const newly = [];
+        for (const a of ACHIEVEMENTS) {
+          if (state.achievementsDone.includes(a.id)) continue;
+          if (a.test(state)) {
+            state.achievementsDone.push(a.id);
+            newly.push(a);
+          }
+        }
+        if (newly.length) {
+          saveState();
+          renderAchievements();
+          sfx.level();
+          newly.forEach((a) => showToast(`Pencapaian: ${a.title}`));
+        }
+      }
+      function renderAchievements() {
+        const frag = document.createDocumentFragment();
+        for (const a of ACHIEVEMENTS) {
+          const done = state.achievementsDone.includes(a.id);
+          const el = document.createElement('div');
+          el.className = `jejak-achievement ${done ? '' : 'is-locked'}`;
+          el.textContent = ''; // clear container, then append safe DOM nodes
+          const icon = document.createElement('span');
+          icon.className = 'jejak-achievement-icon';
+          icon.textContent = done ? a.icon : '🔒';
+          el.appendChild(icon);
+          const text = document.createElement('span');
+          text.textContent = `${done ? '' : '??? '}${a.title}${done ? ` — ${a.desc}` : ''}`;
+          el.appendChild(text);
+          frag.appendChild(el);
+        }
+        nodes.achievements.textContent = '';
+        nodes.achievements.appendChild(frag);
+      }
+
+      /* ---------- Rendering helpers (DOM-only, tidak ada sink HTML untuk konten dinamis) ---------- */
+      function setText(el, text) {
+        if (!el) return;
+        el.textContent = text;
+      }
+      function renderChapterBar() {
+        const frag = document.createDocumentFragment();
+        chapters.forEach((chap, i) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.role = 'tab';
+          btn.className = `jejak-chapter ${i === state.chapterIndex ? 'is-active' : ''} ${i >= state.chaptersUnlocked ? 'is-locked' : ''} ${i < state.chapterIndex ? 'is-complete' : ''}`;
+          btn.ariaSelected = i === state.chapterIndex ? 'true' : 'false';
+          btn.setAttribute('aria-disabled', i >= state.chaptersUnlocked ? 'true' : 'false');
+          btn.disabled = i >= state.chaptersUnlocked;
+          // badge
+          const badge = document.createElement('span');
+          badge.className = `jejak-chapter-badge ${doneBadge(i) ? 'is-done' : ''}`;
+          btn.appendChild(badge);
+          const label = document.createElement('span');
+          label.textContent = chap.title;
+          btn.appendChild(label);
+          if (i < state.chaptersUnlocked) {
+            btn.addEventListener('click', () => { sfx.button(); selectChapter(i); });
+          }
+          frag.appendChild(btn);
+        });
+        nodes.chapterBar.textContent = '';
+        nodes.chapterBar.appendChild(frag);
+      }
+      function doneBadge(chIdx) {
+        const total = chapters[chIdx].scenes.length;
+        return (state.chapterTotal[chapters[chIdx].id] || 0) >= total && total > 0;
+      }
+      function selectChapter(i) {
+        if (i >= state.chaptersUnlocked) return;
+        sfx.click();
+        state.chapterIndex = i;
+        state.sceneIndex = 0;
         state.answered = false;
-        nodes.category.textContent = scene.category;
-        nodes.situation.textContent = scene.situation;
-        nodes.sceneText.textContent = scene.text;
-        nodes.feedback.className = 'jejak-feedback';
+        state.timerOn = false;
+        clearTimer();
+        resetSceneUI();
+        renderChapterBar();
+        renderHUD();
+        loadScene();
+      }
+
+      function renderHUD() {
+        const chap = chapters[state.chapterIndex];
+        const total = chap.scenes.length;
+        const cur = Math.min(state.sceneIndex + 1, total);
+        setText(nodes.score, state.score);
+        setText(nodes.scenario, `${cur}/${total}`);
+        setText(nodes.streak, state.streak);
+        setText(nodes.correct, state.correct);
+        setProgress((state.sceneIndex / total) * 100);
+        setTimerDisplay(0);
+      }
+      function setProgress(pct) {
+        nodes.progressSpan.style.width = `${Math.round(pct)}%`;
+      }
+
+      /* ---------- Timer ---------- */
+      function setTimerDisplay(sec) {
+        setText(nodes.timer, sec >= 999 ? '∞' : `${sec}s`);
+        nodes.timer.classList.toggle('is-warning', sec < 6 && sec > 0);
+        if (nodes.timerWrap) nodes.timerWrap.style.display = state.timerOn ? 'flex' : 'none';
+      }
+      function startTimer() {
+        clearTimer();
+        if (!state.timerOn) return;
+        const limit = DIFFICULTY[state.difficulty].timeLimit;
+        state.timeLeft = limit;
+        setTimerDisplay(state.timeLeft);
+        state.timerId = setInterval(() => {
+          state.timeLeft -= 1;
+          setTimerDisplay(state.timeLeft);
+          if (state.timeLeft <= 0) {
+            clearTimer();
+            autoWrong('Waktu habis.');
+          }
+        }, 1000);
+      }
+      function clearTimer() {
+        if (state.timerId) { clearInterval(state.timerId); state.timerId = null; }
+      }
+      function pauseTimer() { clearTimer(); }
+      function resumeTimer() { startTimer(); }
+
+      /* ---------- Scene ---------- */
+      function loadScene() {
+        const chap = chapters[state.chapterIndex];
+        const scene = chap.scenes[state.sceneIndex];
+        if (!scene) { finishChapter(); return; }
+        state.answered = false;
+        // reset option styles
+        nodes.options.forEach((btn) => {
+          btn.disabled = false;
+          btn.classList.remove('is-correct', 'is-wrong', 'is-neutral');
+        });
+        nodes.nextBtn.disabled = true;
+        setText(nodes.category, scene.category);
+        setText(nodes.situation, scene.situation);
+        setText(nodes.sceneText, scene.text);
+        // badge letters A/B/C
+        nodes.badges.forEach((b, i) => { b.textContent = String.fromCharCode(65 + i); });
+        // feedback cleared via textContent only
         nodes.feedback.textContent = '';
         const lead = document.createElement('strong');
         lead.textContent = 'Pilih keputusanmu.';
         nodes.feedback.appendChild(lead);
-        const rest = document.createTextNode(' Baca skenario, lalu tentukan keputusan yang paling amanah.');
-        nodes.feedback.appendChild(rest);
-        nodes.next.disabled = true;
-        nodes.options.forEach((button) => {
-          button.disabled = false;
-          button.classList.remove('is-correct', 'is-wrong', 'is-neutral');
+        const sep = document.createTextNode(' Baca skenario, lalu tentukan keputusan yang paling amanah.');
+        nodes.feedback.appendChild(sep);
+        // HUD + timer
+        renderHUD();
+        startTimer();
+        nodes.sceneCard.setAttribute('aria-hidden', 'false');
+        nodes.result.classList.remove('is-visible');
+      }
+      function resetSceneUI() {
+        nodes.options.forEach((btn) => { btn.disabled = true; btn.classList.remove('is-correct','is-wrong','is-neutral'); });
+        nodes.nextBtn.disabled = true;
+        setText(nodes.sceneText, '');
+        setText(nodes.situation, 'Pilih bab untuk memulai jejak.');
+        setText(nodes.category, 'Skenario');
+        nodes.feedback.textContent = '';
+        setText(nodes.timer, '--');
+        setProgress(0);
+      }
+
+      function applyResultUI(isCorrect, type, consequence) {
+        state.answered = true;
+        clearTimer();
+        nodes.options.forEach((btn) => {
+          btn.disabled = true;
+          const val = btn.dataset.choice;
+          if (val === 'amanah') btn.classList.add('is-correct');
+          if (val === type && !isCorrect) {
+            btn.classList.add(type === 'beresiko' ? 'is-wrong' : 'is-neutral');
+          }
         });
-        updateStats();
+        renderFeedback(isCorrect, type, consequence);
+        nodes.nextBtn.disabled = false;
+        renderHUD();
+        checkAchievements();
       }
-
-      function updateStats() {
-        const total = state.deck.length || 6;
-        nodes.score.textContent = state.score;
-        nodes.scene.textContent = `${Math.min(state.index + 1, total)}/${total}`;
-        nodes.streak.textContent = state.streak;
-        nodes.correct.textContent = state.correct;
-        nodes.progress.style.width = `${Math.round((state.index / total) * 100)}%`;
-      }
-
-      function setFeedback(isCorrect, type, consequence) {
-        nodes.feedback.className = `jejak-feedback ${isCorrect ? '' : type === 'beresiko' ? 'is-danger' : 'is-neutral'}`;
+      function renderFeedback(isCorrect, type, consequence) {
         nodes.feedback.textContent = '';
         const lead = document.createElement('strong');
         lead.textContent = isCorrect ? 'Tepat.' : type === 'beresiko' ? 'Hindari.' : 'Hati-hati.';
         nodes.feedback.appendChild(lead);
-        const sep = document.createTextNode(' ');
-        nodes.feedback.appendChild(sep);
-        const typeText = document.createTextNode(`${typeLabels[type]}. `);
-        nodes.feedback.appendChild(typeText);
-        const cons = document.createTextNode(consequence);
-        nodes.feedback.appendChild(cons);
+        nodes.feedback.appendChild(document.createTextNode(' '));
+        const t = document.createTextNode(`${typeLabels[type]}. `);
+        nodes.feedback.appendChild(t);
+        nodes.feedback.appendChild(document.createTextNode(consequence));
+        nodes.feedback.className = `jejak-feedback ${isCorrect ? '' : type === 'beresiko' ? 'is-danger' : 'is-neutral'}`;
+        if (isCorrect) sfx.correct();
+        else if (type === 'beresiko') sfx.wrong();
+        else sfx.neutral();
       }
 
-      function answerChoice(choice) {
+      const typeLabels = { amanah: 'Keputusan Amanah', 'hati-hati': 'Hati-hati / Tabayyun', beresiko: 'Beresiko' };
+
+      function answer(choice) {
         if (!state.started || state.answered) return;
-        const scene = state.deck[state.index];
+        const chap = chapters[state.chapterIndex];
+        const scene = chap.scenes[state.sceneIndex];
         const picked = scene.choices.find((c) => c.value === choice);
         const isCorrect = choice === 'amanah';
-        state.answered = true;
+        const base = picked ? picked.points : 0;
+        const mult = DIFFICULTY[state.difficulty].multiplier;
+        const streakBonus = isCorrect ? DIFFICULTY[state.difficulty].streakBonus * (state.streak + 1) : 0;
+        const points = Math.round((base + streakBonus) * mult);
         if (isCorrect) {
           state.streak += 1;
+          if (state.streak > state.maxStreak) state.maxStreak = state.streak;
           state.correct += 1;
-          state.score += picked.points;
+          state.correctTotal += 1;
+          state.score += points;
+          if (chap.id === 'bab1') state.emergencyCorrect += 1;
+          sfx.correct();
         } else {
           state.streak = 0;
-          state.score += picked.points;
+          state.score += Math.round(points * 0.3);
+          if (type === 'beresiko') sfx.wrong();
+          else sfx.neutral();
         }
-        setFeedback(isCorrect, picked.value, picked.consequence);
-        nodes.options.forEach((button) => {
-          const value = button.dataset.choice;
-          button.disabled = true;
-          if (value === 'amanah') button.classList.add('is-correct');
-          if (value === choice && !isCorrect) {
-            button.classList.add(value === 'beresiko' ? 'is-wrong' : 'is-neutral');
-          }
-        });
-        nodes.next.disabled = false;
-        updateStats();
+        // chapter bookkeeping
+        state.chapterTotal[chap.id] = (state.chapterTotal[chap.id] || 0) + 1;
+        if (isCorrect) state.chapterScores[chap.id] = (state.chapterScores[chap.id] || 0) + 1;
+        saveState();
+        applyResultUI(isCorrect, picked ? picked.value : choice, picked ? picked.consequence : 'Pilihan dicatat.');
+        renderHUD();
       }
 
       function nextScene() {
         if (!state.started || !state.answered) return;
-        state.index += 1;
-        if (state.index >= state.deck.length) {
-          finishGame();
+        state.sceneIndex += 1;
+        const chap = chapters[state.chapterIndex];
+        if (state.sceneIndex >= chap.scenes.length) {
+          finishChapter();
           return;
         }
-        renderScene();
-      }
-
-      function finishGame() {
-        nodes.progress.style.width = '100%';
-        nodes.options.forEach((button) => { button.disabled = true; });
-        nodes.next.disabled = true;
-        nodes.start.disabled = false;
-        nodes.start.textContent = 'Main Lagi';
-        state.started = false;
-        const title = getResultTitle();
-        nodes.feedback.className = 'jejak-feedback';
-        nodes.feedback.textContent = '';
-        const lead = document.createElement('strong');
-        lead.textContent = title;
-        nodes.feedback.appendChild(lead);
-        const rest = document.createTextNode(` Skor akhir kamu ${state.score}. Terus tabayyun dan cari tenaga profesional bila perlu.`);
-        nodes.feedback.appendChild(rest);
-        nodes.resultTitle.textContent = title;
-        nodes.resultCopy.textContent = `Kamu membuat ${state.correct} dari ${state.deck.length} keputusan amanah. Skor: ${state.score}.`;
-        nodes.result.classList.add('is-visible');
-      }
-
-      function getResultTitle() {
-        if (state.score >= 60) return 'Pelindung Amanah';
-        if (state.score >= 35) return 'Pemula Tabayyun';
-        return 'Mulai dari Sini';
-      }
-
-      function resetGame() {
-        state.deck = [];
-        state.index = 0;
-        state.score = 0;
-        state.streak = 0;
-        state.correct = 0;
         state.answered = false;
-        state.started = false;
-        nodes.score.textContent = '0';
-        nodes.scene.textContent = '1/6';
-        nodes.streak.textContent = '0';
-        nodes.correct.textContent = '0';
-        nodes.progress.style.width = '0%';
-        nodes.category.textContent = 'Skenario';
-        nodes.situation.textContent = 'Tekan Mulai Jejak untuk bermain.';
-        nodes.sceneText.textContent = '';
-        nodes.feedback.className = 'jejak-feedback';
-        nodes.feedback.textContent = '';
-        const lead = document.createElement('strong');
-        lead.textContent = 'Siap main?';
-        nodes.feedback.appendChild(lead);
-        const rest = document.createTextNode(' Tekan Mulai Jejak dulu. Setelah skenario muncul, pilih keputusan yang paling amanah.');
-        nodes.feedback.appendChild(rest);
-        nodes.options.forEach((button) => {
-          button.disabled = true;
-          button.classList.remove('is-correct', 'is-wrong', 'is-neutral');
-        });
-        nodes.next.disabled = true;
-        nodes.start.disabled = false;
-        nodes.start.textContent = 'Mulai Jejak';
-        nodes.result.classList.remove('is-visible');
+        loadScene();
       }
 
-      nodes.options.forEach((button) => {
-        button.addEventListener('click', () => answerChoice(button.dataset.choice));
+      function finishChapter() {
+        state.started = false;
+        clearTimer();
+        const chap = chapters[state.chapterIndex];
+        const total = chap.scenes.length;
+        const done = state.chapterTotal[chap.id] || 0;
+        const score = state.chapterScores[chap.id] || 0;
+        // unlock next chapter
+        if (state.chapterIndex + 1 < chapters.length && state.chaptersUnlocked <= state.chapterIndex + 1) {
+          state.chaptersUnlocked = state.chapterIndex + 1;
+          saveState();
+          sfx.level();
+          showToast(`Bab ${state.chapterIndex + 2} terbuka.`);
+        }
+        renderChapterBar();
+        renderAchievements();
+        // show result overlay within panel
+        const grade = getGrade();
+        nodes.resultTitle.textContent = `Bab selesai — ${chap.title}`;
+        nodes.grade.textContent = grade.letter;
+        nodes.grade.className = `jejak-grade is-${grade.key}`;
+        setText(nodes.resultCopy, `Skor bab ${state.score}. Kamu benar ${score} dari ${total} skenario.`);
+        setText(nodes.finalScore, state.score);
+        setText(nodes.finalCorrect, `${score}/${total}`);
+        setText(nodes.finalStreak, state.maxStreak);
+        setText(nodes.finalTime, `${Math.floor(state.totalTime / 1000)}s`);
+        nodes.result.classList.add('is-visible');
+        if (grade.key === 'a') { triggerConfetti(); sfx.confetti(); }
+      }
+
+      function getGrade() {
+        const pct = state.correctTotal > 0 ? (state.correct / Math.max(state.correctTotal,1)) : 0;
+        if (pct >= 0.85) return { letter: 'A', key: 'a' };
+        if (pct >= 0.65) return { letter: 'B', key: 'b' };
+        if (pct >= 0.45) return { letter: 'C', key: 'c' };
+        return { letter: 'D', key: 'd' };
+      }
+
+      function autoWrong(reason) {
+        if (state.answered || !state.started) return;
+        const chap = chapters[state.chapterIndex];
+        const scene = chap.scenes[state.sceneIndex];
+        const picked = scene.choices.find((c) => c.value === 'beresiko');
+        state.answered = true;
+        state.streak = 0;
+        state.chapterTotal[chap.id] = (state.chapterTotal[chap.id] || 0) + 1;
+        saveState();
+        nodes.options.forEach((btn) => {
+          btn.disabled = true;
+          if (btn.dataset.choice === 'amanah') btn.classList.add('is-correct');
+          if (btn.dataset.choice === 'beresiko') btn.classList.add('is-wrong');
+        });
+        renderFeedback(false, 'beresiko', `${reason} ${picked ? picked.consequence : ''}`);
+        nodes.nextBtn.disabled = false;
+        renderHUD();
+        checkAchievements();
+      }
+
+      /* ---------- Confetti ---------- */
+      function triggerConfetti() {
+        const el = nodes.confetti;
+        el.style.display = 'block';
+        el.classList.add('is-active');
+        const colors = ['#45a86d','#2f7d52','#d9a423','#f4c54d'];
+        for (let i = 0; i < 40; i++) {
+          const p = document.createElement('div');
+          p.style.position = 'absolute';
+          p.style.left = Math.random() * 100 + 'vw';
+          p.style.top = '-10px';
+          p.style.width = '8px';
+          p.style.height = '8px';
+          p.style.background = colors[Math.floor(Math.random() * colors.length)];
+          p.style.borderRadius = '2px';
+          p.style.opacity = '.9';
+          p.style.animation = `fall ${(3 + Math.random() * 2)}s linear forwards`;
+          el.appendChild(p);
+        }
+        const style = document.createElement('style');
+        style.textContent = `@keyframes fall { to { transform: translateY(110vh) rotate(720deg); opacity: 0; } }`;
+        document.head.appendChild(style);
+        setTimeout(() => { el.classList.remove('is-active'); el.textContent = ''; }, 5000);
+      }
+
+      /* ---------- Toast ---------- */
+      function showToast(msg) {
+        const t = nodes.toastEl;
+        t.textContent = msg;
+        t.classList.add('is-show');
+        setTimeout(() => t.classList.remove('is-show'), 2200);
+      }
+
+      /* ---------- Game flow ---------- */
+      function startGame() {
+        if (state.finished && state.sceneIndex >= chapters[state.chapterIndex].scenes.length) {
+          // restart current chapter
+          state.score = 0; state.streak = 0; state.correct = 0;
+          state.chapterIndex = 0; state.sceneIndex = 0;
+          state.chapterScores = {}; state.chapterTotal = {};
+          state.finished = false;
+          state.emergencyCorrect = 0;
+          state.totalTime = 0;
+          state.startTime = Date.now();
+          state.chaptersUnlocked = 1;
+          saveState();
+        } else {
+          state.started = true;
+          state.startTime = Date.now();
+        }
+        renderChapterBar();
+        renderHUD();
+        loadScene();
+        nodes.result.classList.remove('is-visible');
+        nodes.nextBtn.disabled = true;
+        nodes.startBtn.disabled = true;
+        nodes.startBtn.textContent = 'Jejak Berjalan';
+        showToast('Jejak dimulai.');
+        sfx.click();
+      }
+      function resetAll() {
+        state.started = false;
+        state.chapterIndex = 0; state.sceneIndex = 0;
+        state.score = 0; state.streak = 0; state.correct = 0; state.correctTotal = 0;
+        state.maxStreak = 0; state.answered = false; state.finished = false;
+        state.chapterScores = {}; state.chapterTotal = {}; state.emergencyCorrect = 0;
+        state.totalTime = 0; clearTimer();
+        resetSceneUI();
+        renderChapterBar(); renderHUD(); renderAchievements();
+        nodes.result.classList.remove('is-visible');
+        nodes.nextBtn.disabled = true;
+        nodes.startBtn.disabled = false;
+        nodes.startBtn.textContent = 'Mulai Jejak';
+        showToast('Direset.');
+        sfx.click();
+      }
+
+      /* ---------- Modals ---------- */
+      function openModal(modal) {
+        modal.style.display = 'flex';
+        requestAnimationFrame(() => modal.classList.add('is-open'));
+        pauseTimer();
+        sfx.click();
+      }
+      function closeModal(modal) {
+        modal.classList.remove('is-open');
+        setTimeout(() => { modal.style.display = 'none'; resumeTimer(); }, 220);
+        sfx.click();
+      }
+      nodes.modalClose.forEach((btn) => btn.addEventListener('click', () => {
+        const m = btn.closest('[data-modal]');
+        if (m) closeModal(m);
+      }));
+      nodes.modalBackdrop.addEventListener('click', () => closeModal(nodes.modal));
+
+      nodes.settingsBtn.addEventListener('click', () => openModal(nodes.modal));
+      nodes.settingsPause && nodes.settingsPause.addEventListener('click', () => {
+        closeModal(document.querySelector('[data-modal pause]'));
+        openModal(nodes.modal);
       });
-      nodes.start.addEventListener('click', startGame);
-      nodes.next.addEventListener('click', nextScene);
-      nodes.reset.addEventListener('click', resetGame);
-      resetGame();
+      nodes.resumeBtn && nodes.resumeBtn.addEventListener('click', () => {
+        closeModal(document.querySelector('[data-modal pause]'));
+        resumeTimer();
+      });
+      nodes.pauseBtn.addEventListener('click', () => {
+        openModal(document.querySelector('[data-modal pause]'));
+      });
+      nodes.exitBtn && nodes.exitBtn.addEventListener('click', () => {
+        closeModal(document.querySelector('[data-modal pause]'));
+        resetAll();
+      });
+
+      /* Settings controls */
+      nodes.soundBtn.addEventListener('click', () => {
+        state.soundOn = !state.soundOn;
+        soundOn = state.soundOn;
+        saveState();
+        setText(nodes.soundBtn, state.soundOn ? 'ON' : 'OFF');
+        sfx.click();
+      });
+      nodes.saveBtn.addEventListener('click', () => {
+        state.saveOn = !state.saveOn;
+        saveState();
+        setText(nodes.saveBtn, state.saveOn ? 'ON' : 'OFF');
+        sfx.click();
+      });
+      nodes.difficultySel.value = state.difficulty;
+      nodes.difficultySel.addEventListener('change', (e) => {
+        state.difficulty = e.target.value;
+        saveState();
+        sfx.click();
+      });
+      nodes.resetProgressBtn.addEventListener('click', () => {
+        if (confirm('Hapus semua progres tersimpan? Tindakan tidak dapat diurungkan.')) {
+          resetProgress();
+        }
+      });
+
+      /* ---------- Input wiring ---------- */
+      nodes.options.forEach((btn) => {
+        btn.addEventListener('click', () => { sfx.click(); answer(btn.dataset.choice); });
+      });
+      nodes.startBtn.addEventListener('click', () => { sfx.click(); startGame(); });
+      nodes.nextBtn.addEventListener('click', () => { sfx.click(); nextScene(); });
+      nodes.resetBtn.addEventListener('click', () => { sfx.click(); resetAll(); });
+
+      /* ---------- Keyboard ---------- */
+      document.addEventListener('keydown', (e) => {
+        const mOpen = nodes.modal.classList.contains('is-open') && nodes.modal.style.display === 'flex';
+        if (mOpen) {
+          if (e.key === 'Escape') { closeModal(nodes.modal); return; }
+          return;
+        }
+        if (e.key === 'Escape') {
+          if (state.started && !state.finished) { pauseBtn && openModal(document.querySelector('[data-modal pause]')); }
+          return;
+        }
+        if (!state.started || state.answered || state.finished) return;
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          focusOption((findFocused() - 1 + 3) % 3);
+        } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          focusOption((findFocused() + 1) % 3);
+        } else if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          const idx = findFocused();
+          if (idx >= 0) nodes.options[idx].click();
+        }
+      });
+      function findFocused() {
+        return nodes.options.findIndex((b) => document.activeElement === b);
+      }
+      function focusOption(idx) {
+        if (idx < 0 || idx >= nodes.options.length) return;
+        nodes.options[idx].focus();
+      }
+
+      /* ---------- Init ---------- */
+      loadState();
+      renderChapterBar();
+      renderHUD();
+      renderAchievements();
+      setText(nodes.soundBtn, state.soundOn ? 'ON' : 'OFF');
+      setText(nodes.saveBtn, state.saveOn ? 'ON' : 'OFF');
+      setText(nodes.timer, '--');
+      nodes.result.classList.remove('is-visible');
+
+      // Expose for tests
+      window.__jejak = {
+        chapters,
+        difficulty: () => state.difficulty,
+        setDifficulty: (v) => { state.difficulty = v; saveState(); },
+        getState: () => ({ ...state }),
+        answer,
+        loadScene,
+        resetAll,
+        saveState,
+        loadState,
+        checkAchievements,
+        ACHIEVEMENTS,
+      };
+
     })();
   </script>
   <script type="module">
